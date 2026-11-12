@@ -72,10 +72,18 @@ async def run_source(db, source: Source, organization_id: str | None = None) -> 
     Returns None if a duplicate running run is found.
 
     Auto-paused sources are reactivated after ``_AUTO_PAUSE_COOLDOWN_HOURS``
-    hours since their last attempt, preventing permanent silencing.
+    hours since their last attempt, preventing permanent silencing — unless the
+    pause is backed by zero-yield evidence, in which case the source stays
+    paused (see ``app/scraper/reactivation.py``).
     """
     # Auto-recovery: re-activate paused sources after cooldown
     if getattr(source, "auto_paused", False):
+        from app.scraper.reactivation import is_zero_yield_paused
+
+        if is_zero_yield_paused(source):
+            # Empty by nature: reviving it only burns a scrape and wipes the
+            # evidence behind the pause (migration 0023 disables).
+            return None
         last_run = source.last_run_at
         if last_run is not None:
             elapsed = (datetime.now(UTC).replace(tzinfo=None) - last_run).total_seconds()

@@ -1,22 +1,23 @@
 """Automatic recovery of auto-paused sources.
 
-The scheduler re-tries sources that were paused after a run failure or a run
-that produced nothing (``should_auto_pause`` fires at 5 consecutive empty runs).
-Without a guard, a source that is empty *by nature* — its feed carries no
-open convocatorias — is revived every 24 h and re-scraped forever, and the
-reset of ``consecutive_empty_runs`` erases the evidence that justified the
-pause in the first place.
+A source is paused automatically after 5 consecutive runs that produced no
+usable items (``should_auto_pause``) or after a hard run failure. Two paths can
+revive it: the periodic scheduler and ``dispatcher.run_source`` when a request
+asks for that source directly. Both must apply the same rule, otherwise the
+disable lasts only until the next sweep.
 
-This module owns that decision so the scheduler loop stays a thin caller and
-the rule is unit-testable: zero-yield evidence keeps a source paused until a
-human decides otherwise (``SCHEDULER_REACTIVATE_ZERO_YIELD=true`` restores the
-old unconditional behaviour).
+A source that was paused for *zero yield* is empty by nature — its portal
+carries no open convocatorias — so reviving it re-runs a scrape that cannot
+produce anything and erases the ``consecutive_empty_runs`` evidence that
+justified the pause (this is how migration 0023's disables got undone day after
+day). Such a source stays paused until a human decides otherwise;
+``SCHEDULER_REACTIVATE_ZERO_YIELD=true`` restores the old unconditional
+behaviour.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,6 +28,21 @@ from app.models import Source
 # Keep in sync with ``should_auto_pause`` in app/services/scoring.py: a source
 # is paused once it reaches this many consecutive empty runs.
 ZERO_YIELD_PAUSE_THRESHOLD = 5
+
+
+def zero_yield_reactivation_allowed() -> bool:
+    """Whether the operator opted back into reviving zero-yield sources."""
+    return bool(getattr(get_settings(), "scheduler_reactivate_zero_yield", False))
+
+
+def has_zero_yield_evidence(source: Source) -> bool:
+    """True when the source carries the evidence that justified its pause."""
+    return int(getattr(source, "consecutive_empty_runs", 0) or 0) >= ZERO_YIELD_PAUSE_THRESHOLD
+
+
+def is_zero_yield_paused(source: Source) -> bool:
+    """True when the source must not be revived automatically."""
+    return has_zero_yield_evidence(source) and not zero_yield_reactivation_allowed()
 
 
 def reactivate_cooled_down_sources(
@@ -42,10 +58,8 @@ def reactivate_cooled_down_sources(
     zero-yield evidence. Sources at or above the zero-yield threshold are left
     untouched so the disable decision survives scheduler cycles.
     """
-    settings = get_settings()
     reference = now or datetime.now(UTC)
     cutoff = reference.replace(tzinfo=None) - timedelta(hours=cutoff_hours)
-    allow_zero_yield = bool(getattr(settings, "scheduler_reactivate_zero_yield", False))
 
     paused = list(
         db.scalars(
@@ -61,8 +75,7 @@ def reactivate_cooled_down_sources(
     reactivated: list[Source] = []
 
     for source in paused:
-        empty_runs = int(source.consecutive_empty_runs or 0)
-        if empty_runs >= ZERO_YIELD_PAUSE_THRESHOLD and not allow_zero_yield:
+        if is_zero_yield_paused(source):
             stats["skipped_zero_yield"] += 1
             continue
         source.auto_paused = False
@@ -75,8 +88,3 @@ def reactivate_cooled_down_sources(
         db.flush()
 
     return stats
-
-
-def _log_payload(stats: dict[str, int]) -> dict[str, Any]:
-    """Structured-log fields for the scheduler, kept small and stable."""
-    return {"reactivated": stats["reactivated"], "skipped_zero_yield": stats["skipped_zero_yield"]}

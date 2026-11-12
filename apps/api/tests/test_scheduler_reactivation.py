@@ -115,3 +115,33 @@ def test_zero_yield_reactivation_can_be_enabled_explicitly(db, monkeypatch) -> N
     assert src.auto_paused is False
     assert result["reactivated"] == 1
     assert result["skipped_zero_yield"] == 0
+
+
+def test_dispatcher_does_not_revive_zero_yield_source(db, monkeypatch) -> None:
+    """The dispatch path owns a second auto-recovery branch; it must obey too.
+
+    ``run_source`` used to un-pause any source whose cooldown elapsed and reset
+    ``consecutive_empty_runs``, so the scheduler-only guard above was defeated
+    on the very next sweep.
+    """
+    import asyncio
+
+    import app.scraper.dispatcher as dispatcher
+    from app.scraper.reactivation import reactivate_cooled_down_sources
+
+    async def stub(_db, _source, organization_id=None):
+        return None
+
+    monkeypatch.setattr(dispatcher, "run_source_inline", stub, raising=False)
+
+    src = _source(db, "dispatcher-zero-yield-test", consecutive_empty_runs=5)
+
+    assert reactivate_cooled_down_sources(db)["skipped_zero_yield"] == 1
+    db.flush()
+    assert src.auto_paused is True and src.consecutive_empty_runs == 5
+
+    asyncio.run(dispatcher.run_source(db, src))
+    db.flush()
+
+    assert src.auto_paused is True, "dispatcher.run_source revived a zero-yield source"
+    assert src.consecutive_empty_runs == 5, "dispatcher erased the yield evidence"
