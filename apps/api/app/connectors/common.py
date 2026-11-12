@@ -421,7 +421,9 @@ def _year_guard(dt: datetime | None, allow_past: bool = False) -> datetime | Non
     return dt
 
 
-def extract_dates(text: str, allow_past: bool = False) -> tuple[datetime | None, datetime | None]:
+def extract_dates(
+    text: str, allow_past: bool = False, max_chars: int = 4000
+) -> tuple[datetime | None, datetime | None]:
     """Extract (open_date, close_date) from text using tier fallback + dateparser.
 
     Finds all date candidates via keyword-prefixed tiers and generic sweep,
@@ -429,34 +431,45 @@ def extract_dates(text: str, allow_past: bool = False) -> tuple[datetime | None,
     window 2024-2028, then assigns earliest→open, latest→close. Single
     candidate → (None, that). No candidates → (None, None). With
     ``allow_past=True`` the past side of the window opens (merge/backfill);
-    the future side stays guarded.
+    the future side stays guarded. ``max_chars`` bounds how much text is swept:
+    an HTML page keeps the 4000-char default, while a PDF edital (whose
+    cronograma sits several pages in) asks for a wider window.
     """
     if not text:
         return None, None
-    _text = text[:4000]
+    _text = text[:max_chars]
+    # FAPERJ (and some Brazilian editais) flatten a schedule into text and write
+    # the year after a slash: "13 de março / 2027". Normalising it to the usual
+    # "de <mes> de <año>" keeps every date pattern below unchanged.
+    _text = re.sub(
+        r"\bde\s+([^\W\d_]+)\s*/\s*(\d{4})\b",
+        r"de \1 de \2",
+        _text,
+        flags=re.IGNORECASE,
+    )
     candidates: list[datetime] = []
     seen: set[str] = set()
 
     # Tier patterns that capture a date string group(1)
     tier_patterns = [
-        r"(?:fecha\s+(?:de\s+)?(?:\w+\s+)?(?:cierre|limite|maxima|tope))\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
+        r"(?:fecha\s+(?:de\s+)?(?:\w+\s+)?(?:cierre|limite|maxima|tope))\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
         r"(?:fecha\s+(?:de\s+)?(?:\w+\s+)?(?:cierre|limite)\s+(?:de\s+la\s+)?(?:convocatoria|presentacion|presentación|solicitud))\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
-        r"(?:data\s+(?:de\s+)?encerramento|prazo\s+(?:maximo|máximo|final|)?|data\s+limite|data\s+final)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
-        r"(?:inscrições?|inscricao|inscrição)\s+(?:ate|até|encerram|finalizam)\s*(?:\:)?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
-        r"(?:cierra|vence|finaliza|termina)\s+(?:el\s+)?(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
+        r"(?:data\s+(?:de\s+)?encerramento|prazo\s+(?:maximo|máximo|final|)?|data\s+limite|data\s+final)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
+        r"(?:inscrições?|inscricao|inscrição)\s+(?:ate|até|encerram|finalizam)\s*(?:\:)?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
+        r"(?:cierra|vence|finaliza|termina)\s+(?:el\s+)?(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
         r"(?:deadline|closing\s+date|submission\s+deadline|application\s+deadline|applications?\s+due|proposals?\s+due)\s*[:\-]?\s*([a-z]+\s+\d{1,2},?\s+\d{4})",
-        r"(?:hasta\s+(?:el\s+)?(?:dia\s+)?)(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
-        r"(?:postulacion|postulación|aplicacion|aplicación|envio|envío|recepcion|recepción|inscripcion|inscripción)\s+(?:hasta|cierra|finaliza)\s*(?:\:)?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
+        r"(?:hasta\s+(?:el\s+)?(?:dia\s+)?)(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
+        r"(?:postulacion|postulación|aplicacion|aplicación|envio|envío|recepcion|recepción|inscripcion|inscripción)\s+(?:hasta|cierra|finaliza)\s*(?:\:)?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
         r"(?:convocatoria\s+)(?:cierre|cierra|finaliza|vence)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
-        r"(?:plazo\s+(?:maximo|máximo|tope|max|)?)\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
+        r"(?:plazo\s+(?:maximo|máximo|tope|max|)?)\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
         r"(?:presentacion|presentación)\s+(?:de\s+)?(?:ofertas|solicitudes|propuestas)\s+(?:hasta|cierra|finaliza)\s*(?:\:)?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
         r"(?:cierre|fecha\s+de\s+cierre)\s*[:\-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
-        r"(?:apertura|inicio|abre|abierta)\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
-        r"(?:desde|del)\s+(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
-        r"(\d{1,2}\s+(?:de\s+)?[a-záéíóúñ]+,?\s+(?:de\s+)?\d{4})",
-        r"(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+de\s+\d{4})",
-        r"(\d{1,2}\s+de\s+[a-záéíóúñ]+\s+\d{4})",
-        r"(\d{1,2}\s+[a-záéíóúñ]+\s+\d{4})",
+        r"(?:apertura|inicio|abre|abierta)\s*[:\-]?\s*(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
+        r"(?:desde|del)\s+(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
+        r"(\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+,?\s+(?:de\s+)?\d{4})",
+        r"(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+de\s+\d{4})",
+        r"(\d{1,2}\s+de\s+[a-záéíóúñç]+\s+\d{4})",
+        r"(\d{1,2}\s+[a-záéíóúñç]+\s+\d{4})",
         r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
         r"([a-z]+\s+\d{1,2},?\s+\d{4})",
         r"(\d{4}-\d{2}-\d{2})",
@@ -474,7 +487,7 @@ def extract_dates(text: str, allow_past: bool = False) -> tuple[datetime | None,
 
     # Generic desde...hasta explicit pair fallback (permissive month form)
     hasta_match = re.search(
-        r"desde\s+(\d{1,2}\s+(?:de\s+)?[a-záéíóúñ]+\s+(?:de\s+)?\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+(?:hasta|al)\s+(\d{1,2}\s+(?:de\s+)?[a-záéíóúñ]+\s+(?:de\s+)?\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
+        r"desde\s+(\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+\s+(?:de\s+)?\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+(?:hasta|al)\s+(\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+\s+(?:de\s+)?\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
         _text,
         flags=re.IGNORECASE,
     )
@@ -2114,8 +2127,8 @@ _DASH_DATE = re.compile(r"\b(\d{1,2}-\d{1,2}-\d{4})\b")
 _DATE_VALUE_ALT = (
     r"\d{4}-\d{2}-\d{2}"
     r"|\d{1,2}[/-]\d{1,2}[/-]\d{4}"
-    r"|\d{1,2}\s+(?:de\s+)?[a-záéíóúñ]+,?\s+(?:de\s+)?\d{4}"
-    r"|[a-záéíóúñ]+\s+\d{1,2},?\s+\d{4}"
+    r"|\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+,?\s+(?:de\s+)?\d{4}"
+    r"|[a-záéíóúñç]+\s+\d{1,2},?\s+\d{4}"
 )
 
 # Tier-1 labelled open-date patterns (Spanish, English, Portuguese).

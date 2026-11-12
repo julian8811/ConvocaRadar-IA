@@ -288,6 +288,28 @@ class HtmlConnectorConfig:
 # ── Connector class ──────────────────────────────────────────────────────────
 
 
+# An edital's schedule lives several pages in; sweep enough text to reach it.
+PDF_DATE_SCAN_CHARS = 40000
+
+
+
+_RESULT_DOCUMENT_MARKERS = (
+    "resultado preliminar",
+    "resultado final",
+    "resultado do julgamento",
+    "lista das propostas aprovadas",
+    "propostas aprovadas",
+    "resultado da selecao",
+    "resultado da seleção",
+)
+
+
+def _is_result_document(text: str) -> bool:
+    """True when a PDF is a result/approval list, not a call."""
+    head = text[:600].lower()
+    return any(marker in head for marker in _RESULT_DOCUMENT_MARKERS)
+
+
 def _is_pdf_url(url: str) -> bool:
     """True when the URL points at a PDF document rather than a page."""
     path = url.split("?", 1)[0].split("#", 1)[0].lower()
@@ -872,15 +894,20 @@ class ConfigurableHtmlConnector:
     async def _enrich_from_pdf(self, url: str) -> dict | None:
         """Extract fields from a PDF edital (dates live in the document)."""
         try:
-            _, raw, _content_type = await common.fetch_httpx_bytes(
-                url,
-                timeout_seconds=DETAIL_PAGE_TIMEOUT,
-                retries=1,
-            )
+            # fetch_httpx_bytes usa scraping_timeout_seconds del settings;
+            # no acepta un timeout propio.
+            _, raw, _content_type = await common.fetch_httpx_bytes(url, retries=1)
         except Exception:
             return None
         text = common.pdf_bytes_to_text(raw)
         if not text.strip():
             return None
+        if _is_result_document(text):
+            return None
+        # El cronograma de un edital cae varias paginas adentro: se barre mas
+        # texto que en una pagina HTML (4000 por defecto).
+        _open, close = common.extract_dates(text, max_chars=PDF_DATE_SCAN_CHARS)
         result = common.extract_page_fields(text=text, page_url=url)
+        if close is not None:
+            result["close_date"] = close
         return result if result.get("close_date") else None
