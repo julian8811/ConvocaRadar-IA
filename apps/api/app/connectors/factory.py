@@ -1,4 +1,5 @@
 from app.connectors.configurable_html import ConfigurableHtmlConnector
+from app.connectors.cultured_api import CulturedConvocatoriasConnector  # noqa: F401 — @register side effect
 from app.connectors.registry import get_connector
 from app.connectors.generic_html import GenericHtmlConnector
 from app.connectors.grants_gov import (  # noqa: F401 — @register side effect
@@ -129,10 +130,15 @@ def _wordpress_connector(source_key: str, base_url: str) -> WordPressGrantsConne
             # Catalog ~136 grants / 2 pages; 3 pages (300 items) cover it with
             # margin while keeping worst-case fetch ~= 45s (was ~150s).
             "max_pages": 3,
-            # T4: the WP list carries ``acf: []`` (no funding/dates) while
-            # detail fichas render Amount + Call opens/closes (E19). Opt-in
-            # here only; every other WP-routed source keeps legacy behavior.
-            "detail_enrichment": True,
+        },
+        "ascun-convocatorias": {
+            "entity_name": "ASCUN Colombia",
+            "default_country": "Colombia",
+            "allowed_domains": ["ascun.org.co", "www.ascun.org.co"],
+            # WP paginates ~9 pages x100 posts; 3 pages (newest 300) bound
+            # fetch (~45s worst) while parse caps at 200 and persist
+            # timeboxes the rest — same precedent as novo.
+            "max_pages": 3,
         },
     }
     config = defaults.get(source_key, {})
@@ -143,7 +149,6 @@ def _wordpress_connector(source_key: str, base_url: str) -> WordPressGrantsConne
         default_country=config.get("default_country", "Por validar"),
         allowed_domains=config.get("allowed_domains"),
         max_pages=config.get("max_pages"),
-        detail_enrichment=bool(config.get("detail_enrichment", False)),
     )
 
 
