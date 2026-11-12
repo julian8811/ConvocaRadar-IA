@@ -84,7 +84,7 @@ def test_select_undated_only_returns_rows_without_close_date(db) -> None:
     _opp(db, source, "sin-fecha-2")
     _opp(db, source, "con-fecha", datetime.now(UTC).replace(tzinfo=None) + timedelta(days=10))
 
-    rows = purge.select_undated(db)
+    rows = [row for row in purge.select_undated(db) if row.source_id == source.id]
 
     assert sorted(row.title for row in rows) == ["sin-fecha-1", "sin-fecha-2"]
 
@@ -94,7 +94,7 @@ def test_backup_records_rows_and_source_breakdown(db, tmp_path: Path) -> None:
     source = _source(db)
     _opp(db, source, "sin-fecha-1")
 
-    rows = purge.select_undated(db)
+    rows = [row for row in purge.select_undated(db) if row.source_id == source.id]
     info = purge.backup(db, rows, tmp_path / "u.json")
 
     payload = json.loads(Path(info["path"]).read_text(encoding="utf-8"))
@@ -113,13 +113,22 @@ def test_apply_deletes_undated_and_keeps_dated(db, tmp_path: Path) -> None:
     _opp(db, source, "sin-fecha-1")
     dated = _opp(db, source, "con-fecha", datetime.now(UTC).replace(tzinfo=None) + timedelta(days=10))
 
-    rows = purge.select_undated(db)
+    # Scope to this test's rows: the suite shares one SQLite database and
+    # other tests also leave undated opportunities behind.
+    rows = [row for row in purge.select_undated(db) if row.source_id == source.id]
     purge.backup(db, rows, tmp_path / "u.json")
     deleted = purge.apply(db, rows)
 
     assert deleted["opportunities"] == 1
-    assert db.scalar(select(func.count()).select_from(Opportunity)) == 1
     assert db.get(Opportunity, dated.id) is not None
+    assert (
+        db.scalar(
+            select(func.count())
+            .select_from(Opportunity)
+            .where(Opportunity.source_id == source.id)
+        )
+        == 1
+    )
 
 
 def test_children_are_removed_with_their_parent(db, tmp_path: Path) -> None:
@@ -143,9 +152,16 @@ def test_children_are_removed_with_their_parent(db, tmp_path: Path) -> None:
     )
     db.flush()
 
-    rows = purge.select_undated(db)
+    rows = [row for row in purge.select_undated(db) if row.source_id == source.id]
     purge.backup(db, rows, tmp_path / "u.json")
     deleted = purge.apply(db, rows)
 
     assert deleted["opportunity_scores"] == 1
-    assert db.scalar(select(func.count()).select_from(OpportunityScore)) == 0
+    assert (
+        db.scalar(
+            select(func.count())
+            .select_from(OpportunityScore)
+            .where(OpportunityScore.opportunity_id == item.id)
+        )
+        == 0
+    )
