@@ -1,4 +1,4 @@
-﻿"""Export utilities: CSV, XLSX, PDF, HTML report generation.
+"""Export utilities: CSV, XLSX, PDF, HTML report generation.
 
 Extracted from ``app/services.py`` (Change 3 — Architecture Refactor).
 """
@@ -171,6 +171,17 @@ _LOGO_IMG = (
     f'alt="Colegio Mayor de Antioquia" '
     f'style="height:56px;width:auto;max-width:200px;object-fit:contain;" />'
 )
+
+
+# Badge labels in Spanish (visual localization; classes keep English keys).
+_BADGE_LABEL_ES = {
+    "open": "Abierta",
+    "closing_soon": "Por cerrar",
+    "closed": "Cerrada",
+    "unknown": "Sin validar",
+    "draft": "Borrador",
+    "archived": "Archivada",
+}
 
 
 # ── T5 sector-grouped report ─────────────────────────────────────────────
@@ -557,14 +568,21 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             ) + '</div>'
         # Show domain when both entity and summary are generic
         show_domain = (not has_summary) and domain_str and (not entity_str or entity_str in ('Findeter', 'Universidad de los Andes'))
+        _status_key = item.status or 'unknown'
+        _badge_label = _BADGE_LABEL_ES.get(_status_key, _status_key.replace('_', ' '))
+        _title_esc = safe_escape(repair_mojibake(item.title or 'Sin t\u00edtulo'))
+        _title_attr = _title_esc.replace('"', '&quot;')
+        _body_attr = safe_escape(repair_mojibake(body_text)).replace('"', '&quot;') if has_summary else ''
+        _close_txt = item.close_date.date().isoformat() if has_close else '\u2014'
+        _amount_txt = _display_amount(item) or 'No disponible'
         return f"""
         <article class="story-card{' story-card--compact' if not has_summary else ''}">
           <div class="story-card__top">
-            <span class="badge badge--{safe_escape(item.status or 'unknown')}">{safe_escape((item.status or 'unknown').replace('_', ' '))}</span>
+            <span class="badge badge--{safe_escape(_status_key)}">{safe_escape(_badge_label)}</span>
             <span class="story-card__country">{safe_escape(item.country or '')}</span>
           </div>
-          <h3 class="story-card__title">{f'<a href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">{safe_escape(repair_mojibake(item.title))}</a>' if url != '#' else safe_escape(repair_mojibake(item.title))}</h3>
-          {f'<p class="story-card__body">{safe_escape(repair_mojibake(body_text))}</p>' if has_summary else ''}
+          <h3 class="story-card__title" title="{_title_attr}">{f'<a href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">{_title_esc}</a>' if url != '#' else _title_esc}</h3>
+          {f'<p class="story-card__body" title="{_body_attr}">{safe_escape(repair_mojibake(body_text))}</p>' if has_summary else ''}
           {chips}
           <div class="story-card__foot">
           <div class="story-card__meta-grid">
@@ -572,13 +590,13 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
               <span class="story-card__label">{'Fuente' if show_domain else 'Entidad'}</span>
               <span class="story-card__value">{entity_str if not show_domain else domain_str}</span>
             </div>
-            <div class="story-card__metaitem">
+            <div class="story-card__metaitem" title="{safe_escape(_close_txt)}">
               <span class="story-card__label">Cierre</span>
-              <span class="story-card__value">{safe_escape(item.close_date.date().isoformat() if has_close else '—')}</span>
+              <span class="story-card__value">{safe_escape(_close_txt)}</span>
             </div>
-            <div class="story-card__metaitem">
+            <div class="story-card__metaitem" title="{safe_escape(_amount_txt)}">
               <span class="story-card__label">Monto</span>
-              <span class="story-card__value">{safe_escape(_display_amount(item)) if _display_amount(item) else 'No disponible'}</span>
+              <span class="story-card__value">{safe_escape(_amount_txt)}</span>
             </div>
           </div>
           <div class="story-card__actions">
@@ -729,7 +747,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
     category_rows = "\n".join(f"<tr><td>{safe_escape(category)}</td><td>{count}</td></tr>" for category, count in top_categories)
     return f"""<!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><title>{safe_escape(title)}</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{safe_escape(title)} \u2014 Observatorio de Convocatorias"><title>{safe_escape(title)}</title>
 <style>
 :root {{
   --primary: {_BRAND_PRIMARY};
@@ -886,13 +904,16 @@ h1 {{
   margin: 0 0 8px; font-size: 1.02rem; font-weight: 700; line-height: 1.3; color: var(--dark);
   overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  line-clamp: 2;
 }}
 .story-card__title a:hover {{ color: var(--primary); }}
+.story-card__title a:focus-visible {{ outline: 2px solid var(--secondary); outline-offset: 2px; border-radius: 4px; }}
 .story-card__body {{
   margin: 0; color: var(--muted); font-size: 0.88rem;
   line-height: 1.5;
   overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  line-clamp: 4;
 }}
 .story-card__foot {{ margin-top: auto; padding-top: 4px; }}
 .story-card__meta-grid {{
@@ -911,7 +932,9 @@ h1 {{
 }}
 .story-card__value {{
   font-size: 0.8rem; font-weight: 600; color: var(--dark); line-height: 1.35;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  line-clamp: 2; white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }}
 .story-card__actions {{
   display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px;
@@ -940,7 +963,7 @@ h1 {{
   display: inline-flex; align-items: center; padding: 4px 10px;
   border-radius: 999px; font-size: 0.75rem; font-weight: 700;
   line-height: 1.3; white-space: nowrap;
-  text-transform: capitalize; letter-spacing: 0.02em;
+  letter-spacing: 0.02em;
   border: 1px solid transparent;
 }}
 .badge--open {{ background: rgba(21,128,61,0.1); color: var(--success); border-color: rgba(21,128,61,0.25); }}
@@ -972,6 +995,11 @@ tbody tr:hover {{ background: rgba(0,174,172,0.03); }}
 .stack {{ display: grid; gap: 14px; }}
 .grid-2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }}
 .note {{ font-size: 0.82rem; color: var(--muted); margin: 0; }}
+.grid-table-wrap {{ overflow-x: auto; }}
+section[id] {{ scroll-margin-top: 84px; }}
+.btn:focus-visible, a:focus-visible {{
+  outline: 2px solid var(--secondary); outline-offset: 2px; border-radius: 6px;
+}}
 
 /* ── Print (PDF renders from this HTML) ────────────────────── */
 /* Flat 1px borders instead of shadows; keep cards unbroken. */
@@ -1053,10 +1081,10 @@ tbody tr:hover {{ background: rgba(0,174,172,0.03); }}
   <div class="section__body stack">
     <p>Se identificaron {total} oportunidades relevantes. {len(_urgent)} vencen en &le;{_OP_URGENT_DAYS} d&iacute;as y requieren atenci&oacute;n inmediata.</p>
     <div class="grid-2">
-      <div>
+      <div class="grid-table-wrap">
         <table><thead><tr><th>Pa&iacute;ses principales</th><th>Oportunidades</th></tr></thead><tbody>{country_rows or '<tr><td colspan="2">Sin datos</td></tr>'}</tbody></table>
       </div>
-      <div>
+      <div class="grid-table-wrap">
         <table><thead><tr><th>Categor&iacute;as principales</th><th>Oportunidades</th></tr></thead><tbody>{category_rows or '<tr><td colspan="2">Sin datos</td></tr>'}</tbody></table>
       </div>
     </div>
