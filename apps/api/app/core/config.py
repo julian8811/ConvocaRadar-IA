@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     bootstrap_sources_on_startup: bool = True
     bootstrap_sources_blocking: bool = False
     bootstrap_source_keys: str = "grants-gov-rss,grants-gov,innpulsa,minciencias,nsf-funding-rss"
+    # T4 (ops-prod-hardening): the scheduler revives auto-paused sources every
+    # 24 h. Zero-yield sources (>= 5 consecutive empty runs) are kept paused by
+    # default because re-running them can only produce nothing and it erases
+    # the evidence behind the disable (migration 0023). Set to true to restore
+    # the previous unconditional revival.
+    scheduler_reactivate_zero_yield: bool = False
     sentry_dsn: str | None = None
     sentry_send_default_pii: bool = False
     scraping_user_agent: str = "Mozilla/5.0 (compatible; ConvocaRadarBot/1.0; +https://github.com/ConvocaRadar/ConvocaRadar-IA)"

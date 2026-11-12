@@ -59,6 +59,49 @@ def test_docker_compose_uses_bash_substitution_for_internal_api_key() -> None:
         )
 
 
+def test_backup_service_ships_python3_and_baked_scripts() -> None:
+    """The backup sidecar must run the image built from apps/backup/Dockerfile.
+
+    Production runs the backup cycle from this compose file. The off-site stage
+    (scripts/backup_offsite.py) needs python3, and the public image
+    (postgres:16-alpine) does not ship it, which silently degraded every cycle
+    to "off-site: skipped". Downloading supercronic at container start also
+    makes the schedule depend on GitHub being reachable at boot.
+    """
+    with COMPOSE_PATH.open() as f:
+        compose = yaml.safe_load(f)
+
+    backup = compose["services"]["backup"]
+    build = backup.get("build") or {}
+    assert build.get("dockerfile") == "apps/backup/Dockerfile", (
+        "backup service must build apps/backup/Dockerfile (python3 + baked "
+        f"scripts for the off-site stage); got build={build!r}"
+    )
+
+    command = backup.get("command") or []
+    command_text = " ".join(str(part) for part in command) if isinstance(command, list) else str(command)
+    assert "supercronic" not in command_text, (
+        "backup service must not install supercronic at runtime; the image bakes it"
+    )
+    assert "wget" not in command_text, (
+        "backup service must not download anything at container start"
+    )
+
+
+def test_backup_service_wires_offsite_environment() -> None:
+    with COMPOSE_PATH.open() as f:
+        compose = yaml.safe_load(f)
+
+    env_block = compose["services"]["backup"].get("environment") or {}
+    env = (
+        {item.split("=", 1)[0]: item.split("=", 1)[1] for item in env_block}
+        if isinstance(env_block, list)
+        else dict(env_block)
+    )
+    for key in ("BACKUP_S3_ENABLED", "S3_ENDPOINT_URL", "S3_BUCKET"):
+        assert key in env, f"backup service is missing {key}; off-site copy cannot run"
+
+
 @pytest.mark.parametrize(
     "env_path",
     [ENV_EXAMPLE, ENV_PROD_EXAMPLE],

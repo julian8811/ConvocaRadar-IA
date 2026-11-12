@@ -92,8 +92,17 @@
 
   backup:
     # Nightly pg_dump sidecar (03:30 UTC, see scripts/crontab-backup).
-    # Client major version MUST match the server (pg_dump 16 <-> pg16).
-    image: postgres:16-alpine
+    # Client major version MUST match the server (pg_dump 16 <-> pg16):
+    # apps/backup/Dockerfile starts from postgres:16-alpine.
+    #
+    # Built rather than pulled: the off-site stage runs scripts/backup_offsite.py,
+    # which needs python3, and the plain postgres image does not ship it — every
+    # cycle silently degraded to "off-site: skipped" on the production VM.
+    # The image also bakes supercronic + scripts, so the schedule no longer
+    # depends on GitHub being reachable when the container starts.
+    build:
+      context: .
+      dockerfile: apps/backup/Dockerfile
     restart: unless-stopped
     depends_on:
       postgres:
@@ -105,18 +114,21 @@
       POSTGRES_DB: convocaradar
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?must be set}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # Off-site copy: best-effort, never fails the local cycle. Point
+      # S3_ENDPOINT_URL at storage that is NOT this host for a real off-site
+      # copy (the bundled MinIO shares the same disk).
+      BACKUP_S3_ENABLED: ${BACKUP_S3_ENABLED:-auto}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minio}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?must be set}
+      S3_BUCKET: ${S3_BUCKET:-convocaradar}
+      S3_REGION: ${S3_REGION:-auto}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-backups}
+      BACKUP_S3_RETENTION_DAYS: ${BACKUP_S3_RETENTION_DAYS:-30}
     volumes:
       - backups-data:/backups
-      - ./scripts:/scripts:ro
-    command:
-      - sh
-      - -ec
-      - |
-        wget -qO /usr/local/bin/supercronic \
-          https://github.com/aptible/supercronic/releases/download/v0.2.33/supercronic-linux-amd64
-        echo '71b0d58cc53f6bd72cf2f293e09e294b79c666d8  /usr/local/bin/supercronic' | sha1sum -c -
-        chmod +x /usr/local/bin/supercronic
-        exec /usr/local/bin/supercronic -passthrough-logs /scripts/crontab-backup
+
 
   web:
     build:
