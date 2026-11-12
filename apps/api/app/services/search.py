@@ -88,6 +88,10 @@ def build_opportunity_query(
         hour=0, minute=0, second=0, microsecond=0, tzinfo=None
     )
     if status == OpportunityStatus.open.value:
+        # Vigencia policy (2026-11-12): an item without a closing date is only
+        # open when the source declared it open. ``unknown`` used to be listed
+        # here, which presented undated news and navigation pages as live
+        # convocatorias (1688 rows in production for 204 real deadlines).
         stmt = stmt.where(
             or_(
                 Opportunity.close_date >= today_start,
@@ -97,7 +101,6 @@ def build_opportunity_query(
                         [
                             OpportunityStatus.open.value,
                             OpportunityStatus.closing_soon.value,
-                            OpportunityStatus.unknown.value,
                         ]
                     ),
                 ),
