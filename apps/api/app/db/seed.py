@@ -1137,6 +1137,11 @@ def seed_default_sources(
                     "Deadline:",
                     "até",
                 ],
+                # T12: el detalle ya lee PDF (pypdf), pero el parser de fechas
+                # no entiende el cronograma FAPERJ ("19 de Fevereiro a 13 de
+                # março / 2026") y la mitad de los PDFs son "Resultado"
+                # (listas de aprobados, no convocatorias). Se activa cuando
+                # ambas cosas esten resueltas.
                 "detail_enrichment": False,
             },
         },

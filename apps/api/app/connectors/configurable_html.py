@@ -288,6 +288,12 @@ class HtmlConnectorConfig:
 # ── Connector class ──────────────────────────────────────────────────────────
 
 
+def _is_pdf_url(url: str) -> bool:
+    """True when the URL points at a PDF document rather than a page."""
+    path = url.split("?", 1)[0].split("#", 1)[0].lower()
+    return path.endswith(".pdf")
+
+
 class ConfigurableHtmlConnector:
     """Scraper that reads its behaviour from ``HtmlConnectorConfig``.
 
@@ -843,7 +849,14 @@ class ConfigurableHtmlConnector:
         return enriched
 
     async def _enrich_from_detail(self, url: str) -> dict | None:
-        """Fetch a detail page and extract every opportunity field we can read."""
+        """Fetch a detail page and extract every opportunity field we can read.
+
+        A PDF target is read as text: publishers such as FAPERJ keep the
+        closing date only inside the edital, so treating the URL as HTML would
+        leave the candidate undated and the vigencia gate would quarantine it.
+        """
+        if _is_pdf_url(url):
+            return await self._enrich_from_pdf(url)
         try:
             _, content, _content_type = await common.fetch_httpx_text(
                 url,
@@ -855,3 +868,19 @@ class ConfigurableHtmlConnector:
 
         result = common.extract_page_fields(html=content, page_url=url)
         return result if result.get("title") else None
+
+    async def _enrich_from_pdf(self, url: str) -> dict | None:
+        """Extract fields from a PDF edital (dates live in the document)."""
+        try:
+            _, raw, _content_type = await common.fetch_httpx_bytes(
+                url,
+                timeout_seconds=DETAIL_PAGE_TIMEOUT,
+                retries=1,
+            )
+        except Exception:
+            return None
+        text = common.pdf_bytes_to_text(raw)
+        if not text.strip():
+            return None
+        result = common.extract_page_fields(text=text, page_url=url)
+        return result if result.get("close_date") else None

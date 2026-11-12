@@ -3023,3 +3023,38 @@ async def enrich_developmentaid_render(
         return enriched
     except Exception:
         return list(candidates)
+
+
+# Cap PDF text extraction: edital PDFs are short; a 300-page catalogue is not
+# worth the parse time and the date lives in the first pages.
+PDF_MAX_PAGES = 8
+
+
+def pdf_bytes_to_text(raw: bytes) -> str:
+    """Extract plain text from a PDF payload, best-effort.
+
+    Several convocatoria publishers (FAPERJ among them) put the closing date
+    only inside the bases/edital PDF. The generic detail enrichment reads HTML,
+    so without this the candidate reaches the vigencia gate with no date and is
+    quarantined. Returns "" when pypdf is missing or the file is unreadable —
+    callers treat that as "no extra fields", never as an error.
+    """
+    if not raw:
+        return ""
+    try:
+        import io
+
+        from pypdf import PdfReader
+    except Exception:
+        return ""
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+        pages: list[str] = []
+        for page in reader.pages[:PDF_MAX_PAGES]:
+            try:
+                pages.append(page.extract_text() or "")
+            except Exception:
+                continue
+        return "\n".join(pages)
+    except Exception:
+        return ""
