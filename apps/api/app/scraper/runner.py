@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import UTC, datetime
 
 import structlog
+from sqlalchemy import select
 import time
 
 from app.core.config import get_settings
@@ -485,6 +486,52 @@ async def _batch_enrich(
     return enriched
 
 
+#: C1 (deriva): cuántas corridas con ítems forman la línea base.
+YIELD_BASELINE_RUNS = 10
+#: Con menos ítems que esto la base es ruido: no se evalúa deriva.
+YIELD_BASELINE_MIN_ITEMS = 5.0
+#: Caída relativa que dispara la alerta (0.8 = perdió 80% o más).
+YIELD_DROP_RATIO = 0.8
+
+
+def _yield_baseline(db, source_id: str, *, exclude_run_id: str | None = None) -> float | None:
+    """Mediana de ``items_found`` en las últimas corridas con ítems (C1)."""
+    from statistics import median
+
+    stmt = (
+        select(SourceRun.items_found)
+        .where(SourceRun.source_id == source_id, SourceRun.items_found > 0)
+        .order_by(SourceRun.started_at.desc())
+        .limit(YIELD_BASELINE_RUNS)
+    )
+    if exclude_run_id is not None:
+        stmt = stmt.where(SourceRun.id != exclude_run_id)
+    try:
+        values = [int(v) for v in db.scalars(stmt).all() if v]
+    except Exception:  # pragma: no cover - defensivo
+        return None
+    if len(values) < 3:
+        return None
+    return float(median(values))
+
+
+def yield_drop_detected(baseline: float | None, current: int) -> bool:
+    """True cuando la corrida cayó >=80% contra su propia base (C1).
+
+    El cero no entra acá: ya lo cubren ``consecutive_empty_runs`` y
+    ``selector_failures``. Esto detecta la fuente que **sigue viva pero dejó
+    de rendir**, que antes pasaba invisible.
+    """
+    if baseline is None or baseline < YIELD_BASELINE_MIN_ITEMS:
+        return False
+    if current <= 0:
+        return False
+    # Comparar la pérdida (no el remanente) evita el error de coma flotante:
+    # 100 * (1 - 0.8) == 19.999999999999996, y 20 no dispararía.
+    lost = baseline - current
+    return lost >= baseline * YIELD_DROP_RATIO
+
+
 def _setup_run(db, source: Source, organization_id: str | None) -> tuple[SourceRun, Task, datetime]:
     """Create SourceRun + Task records for this scrape."""
     started_at = datetime.now(UTC).replace(tzinfo=None)
@@ -816,6 +863,27 @@ def _finalize_run(
         source.selector_failures = (source.selector_failures or 0) + 1
     else:
         source.selector_failures = 0
+    # C1: deriva de rendimiento. Una fuente viva que cae >=80% contra su
+    # mediana histórica antes pasaba invisible (solo se detectaba el cero).
+    if not skipped_unchanged:
+        _baseline = _yield_baseline(db, source.id, exclude_run_id=getattr(run, "id", None))
+        _current = len(opportunities)
+        if yield_drop_detected(_baseline, _current):
+            _drop = round((1 - _current / _baseline) * 100, 1)
+            run.logs.append(
+                {
+                    "level": "warn",
+                    "message": "yield drop",
+                    "baseline": round(_baseline, 1),
+                    "current": _current,
+                    "drop_pct": _drop,
+                }
+            )
+            create_source_health_alert(
+                db,
+                source,
+                reason=f"caida de rendimiento: {_current} items vs base {_baseline:.0f} ({_drop}%)",
+            )
     if (source.selector_failures or 0) >= 5:
         source.auto_paused = True
         run.logs.append(
