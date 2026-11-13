@@ -13,6 +13,9 @@ set -uo pipefail
 cd /srv/apps/convocaradar || exit 1
 SINCE_HOURS="${SINCE_HOURS:-24}"
 BASELINE_OPPS="${BASELINE_OPPS:-346}"
+# Umbrales parametrizables (permite probar el camino de alerta sin tocar código).
+MIN_SOURCES="${MIN_SOURCES:-100}"
+MIN_RUNS="${MIN_RUNS:-150}"
 
 psql_q() {
   docker exec convocaradar-postgres-1 sh -c \
@@ -37,9 +40,9 @@ drained=${drained:-0}; new_opps=${new_opps:-0}; errs=${errs:-0}
 delta=$((opps - BASELINE_OPPS))
 
 verdict="PASS"
-if [ "$sources_run" -lt 100 ] || [ "$new_opps" -lt 1 ]; then
+if [ "$sources_run" -lt "$MIN_SOURCES" ] || [ "$new_opps" -lt 1 ]; then
   verdict="FAIL"
-elif [ "$runs" -lt 150 ]; then
+elif [ "$runs" -lt "$MIN_RUNS" ]; then
   verdict="WARN"
 fi
 
@@ -63,9 +66,25 @@ out="reports/flota-$(date -u +%Y-%m-%dT%H%MZ).md"
   echo "| Disco | $disk |"
   echo
   echo "## Criterio"
-  echo "- **FAIL** si corrieron menos de 100 fuentes o no hubo oportunidades nuevas."
-  echo "- **WARN** si hubo menos de 150 corridas."
+  echo "- **FAIL** si corrieron menos de $MIN_SOURCES fuentes (default 100) o no hubo oportunidades nuevas."
+  echo "- **WARN** si hubo menos de $MIN_RUNS corridas (default 150)."
   echo "- **PASS** en otro caso."
 } > "$out"
 
 cat "$out"
+
+# A3: sin esto el cron solo deja un .md y nadie se entera de un FAIL.
+if [ "$verdict" != "PASS" ]; then
+  alert="reports/ALERTA-flota-$(date -u +%Y-%m-%dT%H%MZ).txt"
+  {
+    echo "ALERTA FLOTA: $verdict"
+    echo "generado: $(date -u '+%Y-%m-%d %H:%M UTC') · ventana: ${SINCE_HOURS}h"
+    echo "corridas=$runs fuentes_ok=$sources_run nuevas=$new_opps catalogo=$opps pausadas=$paused errores=$errs"
+    echo "detalle: $out"
+  } > "$alert"
+  echo
+  echo ">>> ALERTA escrita en $alert"
+  [ "$verdict" = "FAIL" ] && exit 2
+fi
+
+exit 0
