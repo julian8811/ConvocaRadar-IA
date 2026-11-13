@@ -78,6 +78,10 @@ PERSIST_TIME_RESERVE_SECONDS = 5.0
 # covered by PERSIST_TIME_RESERVE_SECONDS, so the outer wait_for(remaining)
 # in run_source_inline can never fire because of one item.
 PERSIST_MIN_ITEM_SECONDS = 2.0
+#: Bytes minimos de pagina para considerar que "no extrajo nada" es una falla
+#: estructural de selector y no una pagina vacia o bloqueada. Mismo criterio
+#: que la auditoria de scraping (fetch vivo >= 20 KB).
+SELECTOR_FAILURE_MIN_CONTENT_BYTES = 20_000
 URL_CHECK_WARMUP_CONCURRENCY = 16
 URL_CHECK_WARMUP_TIMEOUT_SECONDS = 15.0
 
@@ -733,11 +737,20 @@ def _finalize_run(
             source,
             reason="no se detectaron oportunidades nuevas en la ultima corrida",
         )
-    # Track consecutive empty runs and auto-pause
-    source.consecutive_empty_runs = update_consecutive_empty_runs(
-        items_found=len(opportunities),
-        current_count=source.consecutive_empty_runs or 0,
-    )
+    # Track consecutive empty runs and auto-pause.
+    # "Vacio" = el parser no extrajo NADA, no "no se persistio nada": los
+    # rechazos por politica (validacion, vigencia) ocurren aguas abajo y no
+    # son culpa de la fuente. Un tick con la pagina identica (fingerprint) es
+    # saludable: se resetea en vez de acumular.
+    _parsed = scrape_stats.get("candidates_parsed")
+    _extracted = _parsed if isinstance(_parsed, int) else len(opportunities)
+    if skipped_unchanged:
+        source.consecutive_empty_runs = 0
+    else:
+        source.consecutive_empty_runs = update_consecutive_empty_runs(
+            items_found=_extracted,
+            current_count=source.consecutive_empty_runs or 0,
+        )
     if should_auto_pause(source.consecutive_empty_runs):
         source.auto_paused = True
         run.logs.append(
@@ -746,8 +759,19 @@ def _finalize_run(
                 "message": f"Source auto-paused after {source.consecutive_empty_runs} consecutive empty runs",
             }
         )
-    # Track selector failures and auto-pause
-    if len(opportunities) == 0:
+    # Track selector failures and auto-pause.
+    # Falla de selector = se bajo una pagina con contenido real y el parser no
+    # extrajo nada. Rechazos por politica o paginas vacias NO lo son: contarlos
+    # asi fue lo que auto-pauso la flota entera en 2026-10.
+    _content_bytes = scrape_stats.get("raw_content_length")
+    selector_broken = (
+        not skipped_unchanged
+        and isinstance(_parsed, int)
+        and _parsed == 0
+        and isinstance(_content_bytes, (int, float))
+        and _content_bytes >= SELECTOR_FAILURE_MIN_CONTENT_BYTES
+    )
+    if selector_broken:
         source.selector_failures = (source.selector_failures or 0) + 1
     else:
         source.selector_failures = 0
