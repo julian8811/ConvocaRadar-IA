@@ -11,6 +11,7 @@ export type Opportunity = {
   summary: string;
   status: "open" | "closed" | "closing_soon" | "unknown" | string;
   close_date: string | null;
+  confidence_score?: number;
   open_date: string | null;
   funding_amount_value: number | null;
   funding_amount_currency: string | null;

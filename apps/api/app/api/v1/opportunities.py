@@ -108,6 +108,10 @@ def list_opportunities(
     include_no_url: bool = Query(
         default=False, description="Include opportunities without official_url"
     ),
+    verified_only: bool = Query(
+        default=False,
+        description="Solo convocatorias con plazo conocido y confianza > 0.3",
+    ),
     organization: Organization = Depends(get_current_organization),
     db: Session = Depends(get_db),
 ) -> OpportunityList:
@@ -128,6 +132,7 @@ def list_opportunities(
         min_match_score=min_match_score,
         exclude_closed=not include_closed,
         exclude_no_url=not include_no_url,
+        verified_only=verified_only,
     )
     total = count_query(db, stmt)
     items = list(db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)))

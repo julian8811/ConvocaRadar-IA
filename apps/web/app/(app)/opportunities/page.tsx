@@ -71,6 +71,8 @@ function sortItems(items: Opportunity[]) {
 export default function OpportunitiesPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("open");
+  // D1: por defecto solo verificadas (plazo conocido + confianza > 0.3).
+  const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [country, setCountry] = useState("");
   const [category, setCategory] = useState("");
   const [faculty, setFaculty] = useState("");
@@ -91,6 +93,7 @@ export default function OpportunitiesPage() {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (status) params.set("status", status);
+    if (verifiedOnly) params.set("verified_only", "true");
     if (country) params.set("country", country);
     if (category) params.set("category", category);
     if (faculty) params.set("faculty", faculty);
@@ -102,7 +105,7 @@ export default function OpportunitiesPage() {
     params.set("page", String(page));
     params.set("page_size", String(pageSize));
     return params.toString() ? `?${params.toString()}` : "";
-  }, [search, status, country, category, faculty, axis, closeDateFrom, closeDateTo, minAmount, maxAmount, page]);
+  }, [search, status, country, category, faculty, axis, closeDateFrom, closeDateTo, minAmount, maxAmount, page, verifiedOnly]);
 
   const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources });
   const opportunities = useQuery({ queryKey: ["opportunities", query], queryFn: () => api.opportunities(query) });
@@ -165,6 +168,15 @@ export default function OpportunitiesPage() {
             <option value="F3">F3 Salud</option>
             <option value="F4">F4 Sociales</option>
           </Select>
+          <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-cyan-600"
+              checked={verifiedOnly}
+              onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }}
+            />
+            Solo verificadas
+          </label>
           <Select value={axis} onChange={(e) => { setAxis(e.target.value); setPage(1); }}>
             <option value="">Todos los ejes</option>
             <option value="docencia">Docencia</option>
@@ -280,7 +292,14 @@ export default function OpportunitiesPage() {
                     </TableCell>
                     <TableCell>{item.close_date ? new Date(item.close_date).toLocaleDateString("es-CO") : "Sin fecha"}</TableCell>
                     <TableCell>{formatAmount(item.funding_amount_raw)}</TableCell>
-                    <TableCell><Badge tone={displayStatus}>{translateOpportunityStatus(displayStatus)}</Badge></TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge tone={displayStatus}>{translateOpportunityStatus(displayStatus)}</Badge>
+                        {!item.close_date || (item.confidence_score ?? 1) <= 0.3 ? (
+                          <Badge tone="unknown">Sin verificar</Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <Button variant="outline" size="icon" title="Favorita" onClick={() => favorite.mutate(item.id)}>

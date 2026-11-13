@@ -14,6 +14,10 @@ from sqlalchemy.orm import Session
 from app.core.ai import build_embedding, cosine_similarity
 from app.models import Opportunity, OpportunityEmbedding, OpportunityStatus
 
+#: Piso de confianza de una convocatoria no verificada (T2). D1 excluye del
+#: listado por defecto todo lo que esté por debajo o sin plazo conocido.
+UNVERIFIED_CONFIDENCE_THRESHOLD = 0.3
+
 
 def _unaccent_sql(col: ColumnElement) -> ColumnElement:
     """Apply accent-insensitive SQL transform using nested ``sa_func.replace`` calls.
@@ -59,6 +63,7 @@ def build_opportunity_query(
     faculty: str | None = None,
     axis: str | None = None,
     min_match_score: float | None = None,
+    verified_only: bool = False,
 ) -> Select[tuple[Opportunity]]:
     """Build a SELECT query for opportunities with the given filters.
 
@@ -87,6 +92,13 @@ def build_opportunity_query(
     today_start = datetime.now(UTC).replace(
         hour=0, minute=0, second=0, microsecond=0, tzinfo=None
     )
+    # D1: separa verificadas de candidatas. Verificada = plazo conocido y
+    # confianza por encima del piso de "no verificada" (<= 0.3).
+    if verified_only:
+        stmt = stmt.where(
+            Opportunity.close_date.is_not(None),
+            Opportunity.confidence_score > UNVERIFIED_CONFIDENCE_THRESHOLD,
+        )
     # Retención (B1): lo archivado no se lista salvo que se pida explícitamente.
     if status != OpportunityStatus.archived.value:
         stmt = stmt.where(Opportunity.status != OpportunityStatus.archived.value)
