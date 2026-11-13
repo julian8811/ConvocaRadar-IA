@@ -1,4 +1,4 @@
-"""T3 (vigencia S4): sweeper diario de vencidas con backup rotativo.
+"""T3 (vigencia S4): sweeper diario de vencidas — ARCHIVA, no borra (B1).
 
 Corre dentro del loop del scheduler (hook junto al nightly en main.py).
 Reglas de seguridad, en este orden:
@@ -6,7 +6,7 @@ Reglas de seguridad, en este orden:
 1. Solo ``close_date`` pasada (nunca unknown sin fecha).
 2. Backup verificado ANTES de borrar: si el put falla, aborta con
    rollback y no toca ninguna fila.
-3. Dependientes primero (precedente purge-trio), luego opportunities.
+3. Marca ``status='archived'`` + ``archived_at``; no borra filas ni hijos.
 4. Retención rotativa de backups (``backup_retain`` días, default 7);
    la poda es best-effort y nunca bloquea la purga.
 """
@@ -23,6 +23,7 @@ from app.core.storage import put_bytes as storage_put_bytes
 from app.models import (
     Alert,
     Opportunity,
+    OpportunityStatus,
     OpportunityAxisMatch,
     OpportunityDocument,
     OpportunityEmbedding,
@@ -104,21 +105,21 @@ def purge_expired_opportunities(
         return result
     result["backup_key"] = backup_key
 
-    ids = [o.id for o in expired]
+    # B1 (2026-11-13): se ARCHIVA en vez de borrar. Borrar destruía historial
+    # y la evidencia de extracción; el producto necesita poder analizar
+    # cobertura y estacionalidad. ``deleted`` se mantiene en 0 por
+    # compatibilidad con consumidores del resultado.
     try:
-        for model in _DEPENDENTS:
-            db.execute(
-                model.__table__.delete().where(model.opportunity_id.in_(ids))
-            )
-        deleted = db.execute(
-            Opportunity.__table__.delete().where(Opportunity.id.in_(ids))
-        ).rowcount
+        archived_at = datetime.now(UTC).replace(tzinfo=None)
+        for opp in expired:
+            opp.status = OpportunityStatus.archived.value
+            opp.archived_at = archived_at
         db.commit()
     except Exception as exc:
         db.rollback()
-        result["aborted_reason"] = f"delete failed, rolled back: {exc}"
+        result["aborted_reason"] = f"archive failed, rolled back: {exc}"
         return result
-    result["deleted"] = deleted or 0
+    result["archived"] = len(expired)
 
     pruned: list[str] = []
     for offset in range(backup_retain + 1, _PRUNE_LOOKBACK_DAYS + 1):

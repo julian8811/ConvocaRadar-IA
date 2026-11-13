@@ -87,6 +87,9 @@ def build_opportunity_query(
     today_start = datetime.now(UTC).replace(
         hour=0, minute=0, second=0, microsecond=0, tzinfo=None
     )
+    # Retención (B1): lo archivado no se lista salvo que se pida explícitamente.
+    if status != OpportunityStatus.archived.value:
+        stmt = stmt.where(Opportunity.status != OpportunityStatus.archived.value)
     if status == OpportunityStatus.open.value:
         # Vigencia policy (2026-11-12): an item without a closing date is only
         # open when the source declared it open. ``unknown`` used to be listed

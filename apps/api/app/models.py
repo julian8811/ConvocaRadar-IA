@@ -297,6 +297,8 @@ class Opportunity(Base):
     open_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     close_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String, default=OpportunityStatus.unknown.value, index=True)
+    # Retención (B1): archivado en vez de borrado. Nullable para filas previas.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     funding_amount_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     funding_amount_currency: Mapped[str | None] = mapped_column(String, nullable=True)
     funding_amount_raw: Mapped[str | None] = mapped_column(String, nullable=True)
