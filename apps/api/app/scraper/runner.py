@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from collections import Counter
 from datetime import UTC, datetime
 
 import structlog
@@ -251,6 +252,10 @@ async def _scrape_candidates(
     # with its reason instead of vanishing silently. Persisted into
     # SourceRun.logs by run_source_inline (no new tables, no migration).
     quarantine: list[dict[str, object]] = []
+    # Conteo SIN tope: la lista de logs está acotada a 100 entradas por
+    # corrida, así que derivar totales de ella subreporta la pérdida (99
+    # mostrados cuando hubo 137). El agregado va aparte.
+    quarantine_counts: Counter[str] = Counter()
     for candidate in candidates:
         # Candidate-scoped snippet only — never blind list-page raw.content.
         snippet = candidate.snippet_html
@@ -263,6 +268,7 @@ async def _scrape_candidates(
         )
         if is_noise_payload(candidate.title, candidate.summary, candidate.raw_text):
             noise_rejected += 1
+            quarantine_counts["ruido"] += 1
             if len(quarantine) < QUARANTINE_CAP_PER_RUN:
                 quarantine.append(
                     quarantine_entry(
@@ -278,12 +284,14 @@ async def _scrape_candidates(
             appears_closed = "closed" in reason or "cerrad" in reason
             if not appears_closed:
                 validation_rejected += 1
+                _qreason = classify_validation_reason(validation.reason)
+                quarantine_counts[_qreason] += 1
                 if len(validation_reasons) < 5:
                     validation_reasons.append(validation.reason or "sin razon")
                 if len(quarantine) < QUARANTINE_CAP_PER_RUN:
                     quarantine.append(
                         quarantine_entry(
-                            classify_validation_reason(validation.reason),
+                            _qreason,
                             candidate.title or "(sin titulo)",
                             url=candidate.official_url,
                             detail=validation.reason,
@@ -294,6 +302,7 @@ async def _scrape_candidates(
         if vigencia_reason is not None:
             # Solo fechas vencidas: la ausencia de fecha ya no descarta.
             vigencia_rejected += 1
+            quarantine_counts[classify_validation_reason(vigencia_reason)] += 1
             if len(quarantine) < QUARANTINE_CAP_PER_RUN:
                 quarantine.append(
                     quarantine_entry(
@@ -351,6 +360,7 @@ async def _scrape_candidates(
         stats["validation_reasons"] = validation_reasons
         stats["opportunities_normalized"] = len(opportunities)
         stats["quarantine"] = quarantine
+        stats["quarantine_counts"] = dict(quarantine_counts)
     return opportunities
 
 
@@ -550,7 +560,12 @@ async def _persist_opportunities(
             if isinstance(log, dict) and log.get("level") == "quarantine"
         )
 
+    persist_counts: Counter[str] = Counter()
+
     def _record_quarantine(entry: dict[str, object]) -> None:
+        # Conteo sin tope (ver quarantine_counts en la fase scrape): la lista
+        # se acota para no inflar la fila, el agregado no.
+        persist_counts[str(entry.get("reason") or "error")] += 1
         # Same cap as the scrape phase: quarantine is observability, it must
         # never bloat the run row or slow the sweep.
         if _quarantine_count() < QUARANTINE_CAP_PER_RUN:
@@ -653,6 +668,16 @@ async def _persist_opportunities(
     # T5: el excedente ya no se descarta — se encola y se drena en la corrida
     # siguiente del mismo source. Con ~16 excedentes medios por corrida capada
     # y drenaje de 50, el backlog crece en negativo.
+    if persist_counts:
+        run.logs = [
+            *run.logs,
+            {
+                "level": "info",
+                "message": "quarantine totals",
+                "phase": "persist",
+                "counts": dict(persist_counts),
+            },
+        ]
     queued = 0
     if overflow:
         source_id = next((o.source_id for o in opportunities if o.source_id), None)
@@ -876,6 +901,17 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         # T4: scrape-phase quarantine (ruido/validacion) joins the run logs
         # here so _finalize_run's `*run.logs` spread carries it forward.
         scrape_quarantine = scrape_stats.get("quarantine") or []
+        _qcounts = scrape_stats.get("quarantine_counts")
+        if _qcounts:
+            run.logs = [
+                *run.logs,
+                {
+                    "level": "info",
+                    "message": "quarantine totals",
+                    "phase": "scrape",
+                    "counts": dict(_qcounts),
+                },
+            ]
         if not isinstance(scrape_quarantine, list):
             scrape_quarantine = []
         if scrape_quarantine:
