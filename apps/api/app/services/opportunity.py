@@ -23,6 +23,7 @@ from app.core.ai import (
 from app.core.config import get_settings
 from app.models import (
     Opportunity,
+    OpportunityRevision,
     OpportunityStatus,
     OrganizationProfile,
 )
@@ -576,12 +577,46 @@ def inferred_opportunity_status(close_date: datetime | None, text: str = "") -> 
     return status
 
 
+def _fmt_revision_value(value: object) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None).isoformat()
+    return str(value)
+
+
+def _record_revision(
+    db: Session | None,
+    opportunity: Opportunity,
+    field: str,
+    old_value: object,
+    new_value: object,
+) -> None:
+    """Registra una enmienda antes/después (B3)."""
+    if db is None:
+        return
+    db.add(
+        OpportunityRevision(
+            opportunity_id=opportunity.id,
+            field=field,
+            old_value=_fmt_revision_value(old_value),
+            new_value=_fmt_revision_value(new_value),
+        )
+    )
+
+
 def _update_opportunity(
     opportunity: Opportunity,
     data: OpportunityCreate,
     normalized_title: str,
+    db: Session | None = None,
 ) -> None:
-    """Apply scraped data to an existing opportunity record."""
+    """Apply scraped data to an existing opportunity record.
+
+    B3: los campos versionados (``close_date``, ``open_date``) ya no son
+    backfill-only — si la fuente los cambia se registra la enmienda y se
+    aplica el valor nuevo. Un valor entrante ``None`` nunca borra el guardado.
+    """
     opportunity.last_seen_at = datetime.now(UTC).replace(tzinfo=None)
     opportunity.title = normalized_title
     opportunity.entity = data.entity
@@ -641,10 +676,20 @@ def _update_opportunity(
         and data.funding_amount_raw is not None
     ):
         opportunity.funding_amount_raw = data.funding_amount_raw
-    if data.open_date is not None and opportunity.open_date is None:
-        opportunity.open_date = data.open_date
-    if data.close_date is not None and opportunity.close_date is None:
-        opportunity.close_date = data.close_date
+    if data.open_date is not None:
+        if opportunity.open_date is None:
+            opportunity.open_date = data.open_date
+        elif data.open_date != opportunity.open_date:
+            _record_revision(db, opportunity, "open_date", opportunity.open_date, data.open_date)
+            opportunity.open_date = data.open_date
+    if data.close_date is not None:
+        if opportunity.close_date is None:
+            opportunity.close_date = data.close_date
+        elif data.close_date != opportunity.close_date:
+            _record_revision(
+                db, opportunity, "close_date", opportunity.close_date, data.close_date
+            )
+            opportunity.close_date = data.close_date
     # Merge-path backfill: live scraping keeps the year-guard (bare date
     # mentions from other years stay noise), so a genuinely extracted past
     # close (e.g. "hasta el 17 de julio de 2020") arrives here as None on
@@ -696,7 +741,7 @@ async def _update_and_score(
     score_org_id: str | None,
 ) -> Opportunity:
     """Update opportunity, recalculate embedding + score. Embedding is best-effort."""
-    _update_opportunity(opportunity, data, normalized_title)
+    _update_opportunity(opportunity, data, normalized_title, db=db)
     actual_org_id = opportunity.organization_id or score_org_id
     try:
         await upsert_opportunity_embedding(db, opportunity)
@@ -806,7 +851,7 @@ async def create_opportunity(
         )
     )
     if existing:
-        _update_opportunity(existing, data, normalized_title)
+        _update_opportunity(existing, data, normalized_title, db=db)
         try:
             await upsert_opportunity_embedding(db, existing)
         except Exception:

@@ -218,6 +218,29 @@ class SourceRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class OpportunityRevision(Base):
+    """Enmienda detectada sobre una convocatoria (B3).
+
+    La fuente movió el plazo (u otro campo versionado) y el cambio se aplica
+    al registro; esta tabla guarda el antes/después para poder avisar y
+    auditar. Antes la actualización era backfill-only: una prórroga era
+    invisible por diseño.
+    """
+
+    __tablename__ = "opportunity_revisions"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    opportunity_id: Mapped[str] = mapped_column(
+        ForeignKey("opportunities.id"), index=True
+    )
+    field: Mapped[str] = mapped_column(String, index=True)
+    old_value: Mapped[str | None] = mapped_column(String, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(String, nullable=True)
+    detected_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), index=True
+    )
+
+
 class PendingOpportunity(Base):
     """Cola durable de candidatos que una corrida no alcanzó a persistir.
 
