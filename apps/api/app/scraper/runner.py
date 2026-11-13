@@ -20,6 +20,11 @@ _struct_logger = structlog.get_logger(__name__)
 from app.schemas import OpportunityCreate
 from app.scraper.dom_monitor import compute_listing_hash
 from app.scraper.errors import ErrorType, classify_error
+from app.scraper.pending import (
+    PENDING_DRAIN_SECONDS,
+    drain_pending,
+    enqueue_pending,
+)
 from app.services import (
     candidate_external_id,
     create_opportunity,
@@ -488,10 +493,12 @@ async def _persist_opportunities(
         except Exception:
             pass
     kept = list(opportunities)
-    skipped = 0
     skip_reason: str | None = None
+    # Excedentes que no se persisten en esta corrida. Ya no se descartan:
+    # se encolan y se drenan en la corrida siguiente del mismo source (T5).
+    overflow: list[OpportunityCreate] = []
     if len(kept) > PERSIST_MAX_ITEMS_PER_RUN:
-        skipped = len(kept) - PERSIST_MAX_ITEMS_PER_RUN
+        overflow.extend(kept[PERSIST_MAX_ITEMS_PER_RUN:])
         kept = kept[:PERSIST_MAX_ITEMS_PER_RUN]
         skip_reason = "count_cap"
     # Concurrent pre-flight of the serial url-checks below (same function,
@@ -505,6 +512,10 @@ async def _persist_opportunities(
     created = 0
     updated = 0
     failed_items = 0
+    # Filas ya vistas en ESTA corrida. Un candidato que colapsa sobre una fila
+    # creada hace un instante es un duplicado intra-run, no un alta nueva: sin
+    # este set, `items_created` sobrecuenta (5,9x medido en prod, 2026-11).
+    seen_row_ids: set[str] = set()
 
     def _quarantine_count() -> int:
         return sum(
@@ -519,9 +530,10 @@ async def _persist_opportunities(
         if _quarantine_count() < QUARANTINE_CAP_PER_RUN:
             run.logs = [*run.logs, entry]
 
-    for opportunity_data in kept:
+    for index, opportunity_data in enumerate(kept):
         if deadline is not None and time.monotonic() >= deadline:
             skip_reason = "time_budget"
+            overflow.extend(kept[index:])
             break
         try:
             had_url = bool(opportunity_data.official_url)
@@ -542,6 +554,7 @@ async def _persist_opportunities(
                     item_timeout = deadline - time.monotonic()
                     if item_timeout <= 0:
                         skip_reason = "time_budget"
+                        overflow.extend(kept[index:])
                         break
                     opportunity = await asyncio.wait_for(
                         opportunity_result,
@@ -551,12 +564,17 @@ async def _persist_opportunities(
                     opportunity = await opportunity_result
             else:
                 opportunity = opportunity_result
-            if opportunity.first_seen_at == opportunity.last_seen_at:
+            row_id = getattr(opportunity, "id", None)
+            seen_in_run = row_id is not None and row_id in seen_row_ids
+            if row_id is not None:
+                seen_row_ids.add(row_id)
+            if not seen_in_run and opportunity.first_seen_at == opportunity.last_seen_at:
                 created += 1
             else:
                 # T4: merged duplicate — the candidate matched a known
-                # opportunity and was folded into it instead of creating
-                # a new row. Visible in GET /sources/{id}/quarantine.
+                # opportunity (or one already created earlier in this same run)
+                # and was folded into it instead of creating a new row. Visible
+                # in GET /sources/{id}/quarantine.
                 updated += 1
                 _record_quarantine(
                     quarantine_entry(
@@ -606,8 +624,23 @@ async def _persist_opportunities(
         clear_bulk_cache()
     except Exception:
         pass
-    processed = created + updated + failed_items
-    skipped += len(kept) - processed
+    # T5: el excedente ya no se descarta — se encola y se drena en la corrida
+    # siguiente del mismo source. Con ~16 excedentes medios por corrida capada
+    # y drenaje de 50, el backlog crece en negativo.
+    queued = 0
+    if overflow:
+        source_id = next((o.source_id for o in opportunities if o.source_id), None)
+        try:
+            queued = enqueue_pending(
+                db,
+                source_id=source_id,
+                organization_id=organization_id,
+                candidates=overflow,
+                reason=skip_reason or "count_cap",
+            )
+        except Exception as exc:  # pragma: no cover - la cola nunca rompe la corrida
+            _struct_logger.warning("pending_enqueue_failed", error=str(exc))
+    skipped = len(overflow)
     if skipped > 0:
         run.logs = [
             *run.logs,
@@ -617,6 +650,7 @@ async def _persist_opportunities(
                 "reason": skip_reason or "time_budget",
                 "items_persisted": created + updated,
                 "items_skipped": skipped,
+                "items_queued": queued,
             },
         ]
     return created, updated, failed_items
@@ -765,6 +799,28 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
     """
     _t0 = time.monotonic()
     run, task, _started_at = _setup_run(db, source, organization_id)
+    # T5: drenar el backlog ANTES de scrapear. Si el source vuelve a capar,
+    # el excedente de ayer no queda detrás del de hoy para siempre.
+    try:
+        d_created, d_updated, d_failed = await drain_pending(
+            db,
+            source=source,
+            organization_id=organization_id,
+            deadline=time.monotonic() + PENDING_DRAIN_SECONDS,
+        )
+        if d_created or d_updated or d_failed:
+            run.logs = [
+                *run.logs,
+                {
+                    "level": "info",
+                    "message": "pending drained",
+                    "created": d_created,
+                    "updated": d_updated,
+                    "failed": d_failed,
+                },
+            ]
+    except Exception as exc:  # pragma: no cover - el drenaje nunca rompe la corrida
+        _struct_logger.warning("pending_drain_failed", source_key=source.key, error=str(exc))
     try:
         validate_source_url(source)
         scrape_stats: dict[str, object] = {}

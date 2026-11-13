@@ -218,6 +218,34 @@ class SourceRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class PendingOpportunity(Base):
+    """Cola durable de candidatos que una corrida no alcanzó a persistir.
+
+    El cap de persistencia por corrida y el timebox protegen la latencia del
+    sweep, pero hasta 2026-11 descartaban los excedentes sin rastro útil:
+    10.143 ítems en 30 días, imposible saber si eran nuevos. Ahora el
+    excedente se encola y se drena en la corrida siguiente del mismo source.
+    """
+
+    __tablename__ = "pending_opportunities"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), index=True)
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id"), nullable=True
+    )
+    # OpportunityCreate serializado con model_dump(mode="json").
+    payload: Mapped[dict] = mapped_column(JSON)
+    reason: Mapped[str] = mapped_column(String, default="count_cap")
+    status: Mapped[str] = mapped_column(String, default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
 class Task(Base):
     __tablename__ = "tasks"
 
