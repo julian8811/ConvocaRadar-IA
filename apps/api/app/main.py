@@ -210,6 +210,19 @@ async def _run_periodic_source_sweep(interval_seconds: int | None = None) -> Non
                             struct_logger.info("expiry_sweep_complete", **_exp_result)
                         except Exception as exc:
                             struct_logger.warning("expiry_sweep_failed", error=str(exc))
+                    # T5b: drenar backlog de fuentes que el scheduler no va a
+                    # correr (auto_paused). Independiente del pause y acotado:
+                    # hasta 5 fuentes por ciclo. No gasta scrape ni reactiva.
+                    try:
+                        from app.scraper.pending import (
+                            drain_backlog_sources as _drain_backlog,
+                        )
+
+                        _backlog = await _drain_backlog(db)
+                        if _backlog.get("sources"):
+                            struct_logger.info("pending_backlog_drained", **_backlog)
+                    except Exception as exc:
+                        struct_logger.warning("pending_backlog_drain_failed", error=str(exc))
                     # Priority-sorted queue: strategic first, then complementary/experimental
                     try:
                         from app.scraper.priority_queue import (

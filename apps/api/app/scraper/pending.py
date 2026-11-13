@@ -36,6 +36,8 @@ PENDING_DRAIN_SECONDS = 60.0
 #: empieza a producir más de lo que se drena).
 PENDING_MAX_DEPTH = 5000
 PENDING_MAX_ATTEMPTS = 3
+#: Fuentes con backlog que el barrido del scheduler drena por ciclo (T5b).
+PENDING_BACKLOG_SOURCES_PER_CYCLE = 5
 
 
 def enqueue_pending(
@@ -139,3 +141,48 @@ async def drain_pending(
             failed=failed,
         )
     return created, updated, failed
+
+
+async def drain_backlog_sources(
+    db,
+    *,
+    limit_sources: int = PENDING_BACKLOG_SOURCES_PER_CYCLE,
+    deadline_seconds: float = PENDING_DRAIN_SECONDS,
+) -> dict[str, int]:
+    """Drena backlog de fuentes que el scheduler no va a correr (T5b).
+
+    Una fuente ``auto_paused`` no scrapea, así que su cola nunca se drena y
+    los ítems quedan varados aunque estén persistidos. Este barrido corre
+    desde el scheduler, independiente del pause, y procesa como máximo
+    ``limit_sources`` fuentes por ciclo, empezando por el backlog más viejo.
+
+    No reactiva la fuente ni gasta un scrape: solo persiste lo encolado.
+    """
+    source_ids = list(
+        db.scalars(
+            select(PendingOpportunity.source_id)
+            .where(PendingOpportunity.status == "pending")
+            .group_by(PendingOpportunity.source_id)
+            .order_by(func.min(PendingOpportunity.created_at).asc())
+            .limit(limit_sources)
+        ).all()
+    )
+    totals = {"sources": 0, "created": 0, "updated": 0, "failed": 0}
+    for source_id in source_ids:
+        source = db.get(Source, source_id)
+        if source is None:
+            continue
+        created, updated, failed = await drain_pending(
+            db,
+            source=source,
+            organization_id=None,
+            deadline=time.monotonic() + deadline_seconds,
+        )
+        totals["sources"] += 1
+        totals["created"] += created
+        totals["updated"] += updated
+        totals["failed"] += failed
+    if totals["sources"]:
+        db.commit()
+        logger.info("pending_backlog_drained", **totals)
+    return totals
