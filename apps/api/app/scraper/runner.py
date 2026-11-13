@@ -114,24 +114,41 @@ async def _warm_url_cache(urls: list[str | None]) -> None:
         pass
 
 
-def vigencia_reject_reason(candidate) -> str | None:
-    """T2 (vigencia S1/S3): reject candidates without a verified future close_date.
+#: Confianza asignada a una convocatoria aceptada sin fecha de cierre
+#: verificable. Marca la diferencia con las verificadas sin cambiar el schema.
+UNVERIFIED_CONFIDENCE = 0.3
 
-    Runs post pilot-enrichment + connector validate: a missing close_date or
-    a past close means there is no vigencia to register. Reason strings use
-    the ``fecha de cierre`` marker so :func:`classify_validation_reason` maps
-    them to ``sin_fecha`` (never the bare word ``deadline``: the classifier
-    matches the ``dead`` substring first and would mistag them ``url_muerta``).
-    Returns the reason, or None when the candidate is vigente.
+
+def apply_vigencia_policy(candidate) -> str | None:
+    """Política de vigencia (T2 revisada 2026-11-13).
+
+    Solo se rechaza lo que la fuente declara vencido: una ``close_date`` en el
+    pasado. Una fecha **ausente o no parseable** ya no descarta la
+    convocatoria: se acepta como no verificada, con ``confidence_score``
+    degradado, porque el hueco es del extractor y no de la fuente.
+
+    Evidencia (prod, 2026-11-13): novo-nordisk-grants parseaba 140 candidatos
+    y 137 (98%) se descartaban por esta vía; la cuarentena mostraba 99 por el
+    tope de 100 entradas por corrida.
+
+    Returns the rejection reason for expired candidates, or None to accept.
     """
     close = candidate.close_date
     if close is None:
-        return "sin fecha de cierre"
+        candidate.confidence_score = min(
+            float(candidate.confidence_score or 0.0), UNVERIFIED_CONFIDENCE
+        )
+        return None
     try:
         day = close.date() if isinstance(close, datetime) else close
+        expired = day < datetime.now(UTC).date()
     except Exception:
-        return "sin fecha de cierre"
-    if day < datetime.now(UTC).date():
+        # Fecha no interpretable: mismo tratamiento que ausente.
+        candidate.confidence_score = min(
+            float(candidate.confidence_score or 0.0), UNVERIFIED_CONFIDENCE
+        )
+        return None
+    if expired:
         return f"fecha de cierre pasada ({day.isoformat()})"
     return None
 
@@ -225,6 +242,7 @@ async def _scrape_candidates(
     validation_rejected = 0
     validation_reasons: list[str] = []
     vigencia_rejected = 0
+    unverified_accepted = 0
     # T4 (fortalecer-201): quarantine — every discarded candidate is recorded
     # with its reason instead of vanishing silently. Persisted into
     # SourceRun.logs by run_source_inline (no new tables, no migration).
@@ -268,8 +286,9 @@ async def _scrape_candidates(
                         )
                     )
                 continue
-        vigencia_reason = vigencia_reject_reason(candidate)
+        vigencia_reason = apply_vigencia_policy(candidate)
         if vigencia_reason is not None:
+            # Solo fechas vencidas: la ausencia de fecha ya no descarta.
             vigencia_rejected += 1
             if len(quarantine) < QUARANTINE_CAP_PER_RUN:
                 quarantine.append(
@@ -281,6 +300,8 @@ async def _scrape_candidates(
                     )
                 )
             continue
+        if candidate.close_date is None:
+            unverified_accepted += 1
         opportunities.append(
             OpportunityCreate(
                 source_id=source.id,
@@ -322,6 +343,7 @@ async def _scrape_candidates(
         stats["noise_rejected"] = noise_rejected
         stats["validation_rejected"] = validation_rejected
         stats["vigencia_rejected"] = vigencia_rejected
+        stats["unverified_accepted"] = unverified_accepted
         stats["validation_reasons"] = validation_reasons
         stats["opportunities_normalized"] = len(opportunities)
         stats["quarantine"] = quarantine
