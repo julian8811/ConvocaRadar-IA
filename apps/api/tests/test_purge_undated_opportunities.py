@@ -1,8 +1,8 @@
 """purge_undated_opportunities.py — retire rows without a vigencia window.
 
-Policy (2026-11-12): ``opportunities`` only holds convocatorias vigentes. Rows
-with no ``close_date`` have no verifiable window. The script must delete only
-those, keep dated rows untouched, and never lose data without a JSON backup.
+Policy (2026-11-13, revisada): desde T2 las filas sin ``close_date`` se
+aceptan como no verificadas. El script debe ARCHIVARLAS (no borrarlas), dejar
+intactas las que tienen fecha y sus hijos, y mantener el backup JSON.
 """
 
 from __future__ import annotations
@@ -63,7 +63,9 @@ def _opp(db, source, title: str, close_date=None):
     from app.models import Opportunity, OpportunityScore
 
     item = Opportunity(
-        id=f"opp-{title}",
+        # ID único por fuente: antes alcanzaba con `opp-{title}` porque cada
+        # test BORRABA la fila; ahora se archiva y debe sobrevivir al test.
+        id=f"opp-{source.id}-{title}",
         source_id=source.id,
         title=title,
         slug=title,
@@ -103,35 +105,42 @@ def test_backup_records_rows_and_source_breakdown(db, tmp_path: Path) -> None:
     assert payload["opportunities"][0]["title"] == "sin-fecha-1"
 
 
-def test_apply_deletes_undated_and_keeps_dated(db, tmp_path: Path) -> None:
+def test_apply_archives_undated_and_keeps_dated(db, tmp_path: Path) -> None:
     purge = _load()
     from sqlalchemy import func, select
 
     from app.models import Opportunity
 
     source = _source(db)
-    _opp(db, source, "sin-fecha-1")
+    undated = _opp(db, source, "sin-fecha-1")
     dated = _opp(db, source, "con-fecha", datetime.now(UTC).replace(tzinfo=None) + timedelta(days=10))
 
     # Scope to this test's rows: the suite shares one SQLite database and
     # other tests also leave undated opportunities behind.
     rows = [row for row in purge.select_undated(db) if row.source_id == source.id]
     purge.backup(db, rows, tmp_path / "u.json")
-    deleted = purge.apply(db, rows)
+    archived = purge.apply(db, rows)
 
-    assert deleted["opportunities"] == 1
-    assert db.get(Opportunity, dated.id) is not None
+    assert archived["opportunities"] == 1
+    # Nada se borra: la fila sigue, marcada como archivada.
+    again = db.get(Opportunity, undated.id)
+    assert again is not None
+    assert again.status == "archived"
+    assert again.archived_at is not None
+    # La que tiene fecha no se toca.
+    kept = db.get(Opportunity, dated.id)
+    assert kept is not None and kept.status != "archived"
     assert (
         db.scalar(
             select(func.count())
             .select_from(Opportunity)
             .where(Opportunity.source_id == source.id)
         )
-        == 1
+        == 2
     )
 
 
-def test_children_are_removed_with_their_parent(db, tmp_path: Path) -> None:
+def test_children_survive_archiving(db, tmp_path: Path) -> None:
     purge = _load()
     from sqlalchemy import func, select
 
@@ -156,12 +165,13 @@ def test_children_are_removed_with_their_parent(db, tmp_path: Path) -> None:
     purge.backup(db, rows, tmp_path / "u.json")
     deleted = purge.apply(db, rows)
 
-    assert deleted["opportunity_scores"] == 1
+    assert deleted["opportunities"] == 1
+    # Los hijos sobreviven al archivado (retención, no borrado).
     assert (
         db.scalar(
             select(func.count())
             .select_from(OpportunityScore)
             .where(OpportunityScore.opportunity_id == item.id)
         )
-        == 0
+        == 1
     )

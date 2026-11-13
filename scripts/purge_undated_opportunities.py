@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Retire opportunities that are not in force, with a full JSON backup.
 
-Policy (2026-11-12): ``opportunities`` only holds convocatorias vigentes a la
-fecha. Rows without ``close_date`` have no verifiable window, so they cannot be
-presented as open and must not stay in the table. The daily expiry sweeper
-(``app/services/expiry.py``) only handles rows with a *past* closing date, so
-the undated backlog needs its own pass.
+Policy (2026-11-13, revisada): desde T2 las convocatorias sin ``close_date``
+se aceptan como **no verificadas** (``confidence <= 0.3``). Borrarlas
+destruiría cobertura legítima, así que este script pasa a **archivar**:
+``status='archived'`` + ``archived_at``, sin borrar filas ni hijos. El backup
+JSON se mantiene como auditoría.
 
 This script never deletes a source and never touches rows that carry a closing
 date. Every row and its children are written to a JSON backup first, so the
@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "api"))
 
-from sqlalchemy import delete, select, update  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 from app.db.session import SessionLocal  # noqa: E402
 from app.models import (  # noqa: E402
@@ -39,6 +39,7 @@ from app.models import (  # noqa: E402
     OpportunityDocument,
     OpportunityEmbedding,
     OpportunityScore,
+    OpportunityStatus,
     Source,
     Task,
 )
@@ -94,21 +95,27 @@ def backup(db, rows: list[Opportunity], path: Path) -> dict[str, object]:
 
 
 def apply(db, rows: list[Opportunity]) -> dict[str, int]:
-    ids = [row.id for row in rows]
-    deleted: dict[str, int] = {}
-    for label, model in CHILD_MODELS:
-        result = db.execute(delete(model).where(model.opportunity_id.in_(ids)))
-        deleted[label] = int(result.rowcount or 0)
-    result = db.execute(delete(Opportunity).where(Opportunity.id.in_(ids)))
-    deleted["opportunities"] = int(result.rowcount or 0)
+    """Archiva las filas en vez de borrarlas (B1b, 2026-11-13).
+
+    Antes borraba las oportunidades sin ``close_date``. Desde T2 esas
+    convocatorias se aceptan como no verificadas: borrarlas destruiría
+    cobertura legítima. Se marcan ``status='archived'`` + ``archived_at`` y
+    los hijos (scores, embeddings, documentos) quedan intactos.
+    """
+    archived_at = datetime.now(UTC).replace(tzinfo=None)
+    archived = {"opportunities": 0}
+    for row in rows:
+        row.status = OpportunityStatus.archived.value
+        row.archived_at = archived_at
+        archived["opportunities"] += 1
     db.commit()
-    return deleted
+    return archived
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backup", required=True, help="JSON backup output path")
-    parser.add_argument("--apply", action="store_true", help="actually delete (default: dry run)")
+    parser.add_argument("--apply", action="store_true", help="actually archive (default: dry run)")
     args = parser.parse_args()
 
     db = SessionLocal()
@@ -121,7 +128,7 @@ def main() -> int:
         print(json.dumps({"found": info["count"], "backup": info["path"]}, indent=2))
         print(json.dumps({"top_sources": dict(sorted(info["by_source"].items(), key=lambda kv: -kv[1])[:10])}, indent=2))
         if not args.apply:
-            print("DRY RUN — nothing deleted. Re-run with --apply.")
+            print("DRY RUN — nothing archived. Re-run with --apply.")
             return 0
         print(json.dumps({"deleted": apply(db, rows)}, indent=2))
         return 0
