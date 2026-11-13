@@ -191,6 +191,22 @@ async def _scrape_candidates(
             stats["dom_unchanged_skipped"] = True
         _struct_logger.info("dom_unchanged_skip", source_key=source.key)
         return []
+    # B2: archivo crudo inmutable de la captura. Solo cuando el listado
+    # cambió (si no, ya está archivado bajo su sha256). Best-effort y en
+    # thread aparte para no bloquear el event loop con I/O de MinIO.
+    try:
+        from app.services.raw_archive import archive_raw
+
+        await asyncio.to_thread(
+            archive_raw,
+            source_key=source.key,
+            url=raw.url,
+            content=raw.content or "",
+            content_type=raw.content_type,
+            listing_hash=listing_hash,
+        )
+    except Exception:
+        pass
     candidates = await connector.parse(raw)
     # Persist connector state (processed_urls, last_sitemap_fetch)
     # for connectors that track incremental progress across runs.
