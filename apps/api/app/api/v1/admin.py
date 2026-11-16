@@ -1,4 +1,6 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
@@ -55,7 +57,8 @@ def _health_window_days(source: Source) -> int:
 
 def _days_since_last_success(recent_runs: list[SourceRun], source: Source) -> int | None:
     last_success = next(
-        (run for run in recent_runs if run.status == "success" and run.finished_at), None
+        (run for run in recent_runs if run.status in {"success", "skipped"} and run.finished_at),
+        None,
     )
     success_at = last_success.finished_at if last_success else source.last_success_at
     if not success_at:
@@ -81,9 +84,14 @@ def _source_health_status(
                 .limit(10)
             )
         )
+    # Mirrors app.api.v1.sources._source_health: a ``skipped`` tick (identical
+    # DOM) is healthy but measured nothing, so it counts as a run and a success
+    # while staying out of the item averages.
     recent_runs = [
-        run for run in raw_recent_runs if run.status in {"success", "failed", "degraded"}
+        run for run in raw_recent_runs if run.status in {"success", "failed", "degraded", "skipped"}
     ]
+    measured_runs = [run for run in recent_runs if run.status != "skipped"]
+    measured_count = len(measured_runs)
     failures = sum(1 for run in recent_runs if run.status == "failed")
     days_since_last_success = _days_since_last_success(recent_runs, source)
     stale_days = _health_window_days(source)
@@ -96,9 +104,15 @@ def _source_health_status(
     if recent_runs[0].status == "degraded":
         return "degraded"
     success_rate = round(
-        (sum(1 for run in recent_runs if run.status == "success") / len(recent_runs)) * 100, 2
+        (sum(1 for run in recent_runs if run.status in {"success", "skipped"}) / len(recent_runs))
+        * 100,
+        2,
     )
-    average_items_found = round(sum(run.items_found for run in recent_runs) / len(recent_runs), 2)
+    average_items_found = (
+        round(sum(run.items_found for run in measured_runs) / measured_count, 2)
+        if measured_count
+        else 0.0
+    )
     failure_rate = round((failures / len(recent_runs)) * 100, 2)
     if (failure_rate >= 60 and average_items_found <= 1) or (
         days_since_last_success is not None and days_since_last_success >= stale_days * 2
@@ -106,7 +120,7 @@ def _source_health_status(
         return "failing"
     if (
         success_rate < 60
-        or (average_items_found <= 0 and len(recent_runs) >= 2)
+        or (average_items_found <= 0 and measured_count >= 2)
         or (days_since_last_success is not None and days_since_last_success >= stale_days)
     ):
         return "degraded"
@@ -477,7 +491,16 @@ def deduplicate_opportunities_admin(
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
     stats = deduplicate_opportunities(db, organization.id)
-    audit(db, "deduplicate_opportunities", "opportunity", user, organization.id, metadata=stats)
+    audit(
+        db,
+        "deduplicate_opportunities",
+        "opportunity",
+        user,
+        organization.id,
+        # ``stats`` is dict[str, int]; ``audit`` declares dict[str, object] and
+        # dict value types are invariant. Type-only cast, no runtime effect.
+        metadata=cast("dict[str, object]", stats),
+    )
     db.commit()
     return stats
 
@@ -568,7 +591,9 @@ def bootstrap_data_admin(
         "source",
         user,
         organization.id,
-        metadata=result if isinstance(result, dict) else {"status": str(result)},
+        metadata=cast("dict[str, object]", result)
+        if isinstance(result, dict)
+        else {"status": str(result)},
     )
     db.commit()
     return result
@@ -626,7 +651,11 @@ def backfill_close_dates_ai_admin(
     org_id = user.organization_id
     if not org_id:
         raise HTTPException(status_code=400, detail="User has no organization")
-    result = backfill_close_dates_ai(db, org_id, limit=limit)
+    # ``backfill_close_dates_ai`` is a coroutine; this endpoint stays sync so it
+    # keeps running in FastAPI's threadpool with the sync Session. Same pattern as
+    # ``services.connectors.execute_source_run_locally``. Calling it without await
+    # returned a coroutine object and the backfill never ran.
+    result = asyncio.run(backfill_close_dates_ai(db, org_id, limit=limit))
     audit(db, "backfill_close_dates_ai", "opportunity", user, org_id)
     db.commit()
     return result
@@ -646,7 +675,8 @@ def backfill_funding_amounts_ai_admin(
     org_id = user.organization_id
     if not org_id:
         raise HTTPException(status_code=400, detail="User has no organization")
-    result = backfill_funding_amounts_ai(db, org_id, limit=limit)
+    # Coroutine, same reasoning as ``backfill_close_dates_ai_admin`` above.
+    result = asyncio.run(backfill_funding_amounts_ai(db, org_id, limit=limit))
     audit(db, "backfill_funding_amounts_ai", "opportunity", user, org_id)
     db.commit()
     return result
