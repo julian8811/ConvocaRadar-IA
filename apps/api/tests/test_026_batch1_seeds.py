@@ -32,9 +32,7 @@ BATCH1_URLS = {
     "startup-chile-growth": "https://startupchile.org/postula/growth/",
     "startup-chile-ignite": "https://startupchile.org/postula/ignite/",
     "proinnovate-calendario": "https://calendario.proinnovate.gob.pe/",
-    "idb-calls-proposals": (
-        "https://www.iadb.org/en/how-we-can-work-together/calls-proposals"
-    ),
+    "idb-calls-proposals": ("https://www.iadb.org/en/how-we-can-work-together/calls-proposals"),
     "fulbright-colombia": "https://fulbright.edu.co/",
 }
 
@@ -52,7 +50,8 @@ DEFERRED_KEYS = (
     "corfo",
     "corfo-chile",
     "caf",
-    "caf-convocatorias",
+    # caf-convocatorias salió de esta lista al integrarse y verificarse en vivo
+    # (2026-11-16: 12 candidatos, 5 vigentes con close_date).
     "who-tdr",
     "who-tdr-ops",
 )

@@ -12,6 +12,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from sqlalchemy import delete
+
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
 
@@ -87,7 +89,9 @@ def test_041_keys_disabled_and_configurable():
 def test_041_catalog_count_and_uniqueness():
     defs = _seed_definitions_by_key()
     # 203 (040/F3) + 5 (041) = 208
-    assert len(defs) == 211, f"expected 211 keys, got {len(defs)}"
+    # 215 = 211 + caf-convocatorias, ungm-notices, adb-business-opportunities y
+    # afdb-current-solicitations (directorio mundial, 2026-11-16).
+    assert len(defs) == 215, f"expected 215 keys, got {len(defs)}"
     from collections import Counter
 
     seed_path = Path(__file__).resolve().parents[1] / "app" / "db" / "seed.py"
@@ -165,7 +169,7 @@ def test_041_activation_gate_explicit():
             assert src.tier == "experimental", (
                 f"GATE X3: {key} tier={src.tier} — las 041 deben ser experimental"
             )
-        db.execute(Source.__table__.delete().where(Source.key.in_(list(BATCH_KEYS))))
+        db.execute(delete(Source).where(Source.key.in_(list(BATCH_KEYS))))
         db.delete(org)
         db.commit()
     finally:
@@ -195,7 +199,7 @@ def test_041_tier_experimental():
             src = db.scalar(select(Source).where(Source.key == key))
             assert src is not None, f"source {key} not in DB after seed"
             assert src.tier == "experimental", f"{key} tier {src.tier} != experimental"
-        db.execute(Source.__table__.delete().where(Source.key.in_(list(BATCH_KEYS))))
+        db.execute(delete(Source).where(Source.key.in_(list(BATCH_KEYS))))
         db.delete(org)
         db.commit()
     finally:
@@ -206,9 +210,17 @@ def test_041_no_semantic_duplicates():
     """Dedup cases from issue #62 must hold: no NIH key, no Innovate UK key,
     no SENNOVA key, LIFE key distinct from eu-funding-portal aggregator."""
     defs = _seed_definitions_by_key()
-    for forbidden in ("nih-funding", "nih-grants", "innovate-uk", "innovate-uk-competitions", "sena-sennova"):
+    for forbidden in (
+        "nih-funding",
+        "nih-grants",
+        "innovate-uk",
+        "innovate-uk-competitions",
+        "sena-sennova",
+    ):
         assert forbidden not in defs, f"semantic duplicate {forbidden} must not exist"
     life = defs["eu-life-calls-cinea"]
     agg = defs["eu-funding-portal-international"]
     assert life["base_url"] != agg["base_url"]
-    assert not (set(life["allowed_domains"]) & set(agg["allowed_domains"])), "LIFE must not share domains with aggregator"
+    assert not (set(life["allowed_domains"]) & set(agg["allowed_domains"])), (
+        "LIFE must not share domains with aggregator"
+    )

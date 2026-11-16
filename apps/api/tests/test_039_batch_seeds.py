@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from sqlalchemy import delete
+
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
 
@@ -74,7 +76,11 @@ def test_039_keys_enabled_and_configurable():
         assert key in defs, f"missing {key}"
         definition = defs[key]
         assert definition.get("enabled", True) is True, f"{key} not enabled"
-        assert definition["connector_type"] == "configurable_html" if "connector_type" in definition else definition["source_type"] == "html"
+        assert (
+            definition["connector_type"] == "configurable_html"
+            if "connector_type" in definition
+            else definition["source_type"] == "html"
+        )
         assert definition["source_type"] == "html"
         # Monitoreo diario total 2026-10-15: todas las habilitadas a daily.
         assert definition["scraping_frequency"] == "daily"
@@ -97,7 +103,9 @@ def test_039_catalog_count_and_uniqueness():
     # 185 -> 193 -> 201 (040) -> 203 (F3: split startup-chile 1 key -> 3
     # subfuentes build/growth/ignite, net +2; finep-brasil kept its key)
     # -> 208 (041: 5 agro/biodiversidad verificadas)
-    assert len(defs) == 211, f"expected 211 keys, got {len(defs)}"
+    # 215 = 211 + caf-convocatorias, ungm-notices, adb-business-opportunities y
+    # afdb-current-solicitations (directorio mundial, 2026-11-16).
+    assert len(defs) == 215, f"expected 215 keys, got {len(defs)}"
     # uniqueness via keys already dict, also check no dup via Counter logic
     from collections import Counter
 
@@ -170,7 +178,7 @@ def test_039_tier_experimental():
             assert src is not None, f"source {key} not in DB after seed"
             assert src.tier == "experimental", f"{key} tier {src.tier} != experimental"
         # cleanup
-        db.execute(Source.__table__.delete().where(Source.key.in_(list(BATCH_KEYS))))
+        db.execute(delete(Source).where(Source.key.in_(list(BATCH_KEYS))))
         db.delete(org)
         db.commit()
     finally:

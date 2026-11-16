@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from sqlalchemy import delete
+
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
 
@@ -41,7 +43,15 @@ BATCH_ALLOWED_FAMILIES = {
     "nrf-south-africa-bursaries": "nrf.ac.za",
 }
 
-ALL_FAMILIES = {"jsps.go.jp", "rwjf.org", "chanzuckerberg.com", "wkkf.org", "hewlett.org", "carnegie.org", "nrf.ac.za"}
+ALL_FAMILIES = {
+    "jsps.go.jp",
+    "rwjf.org",
+    "chanzuckerberg.com",
+    "wkkf.org",
+    "hewlett.org",
+    "carnegie.org",
+    "nrf.ac.za",
+}
 
 
 def _seed_definitions_by_key() -> dict[str, dict]:
@@ -89,7 +99,9 @@ def test_040_catalog_count_and_uniqueness():
     # 185 -> 193 -> 201 (040) -> 203 (F3: split startup-chile 1 key -> 3
     # subfuentes build/growth/ignite, net +2; finep-brasil kept its key)
     # -> 208 (041: 5 agro/biodiversidad verificadas)
-    assert len(defs) == 211, f"expected 211 keys, got {len(defs)}"
+    # 215 = 211 + caf-convocatorias, ungm-notices, adb-business-opportunities y
+    # afdb-current-solicitations (directorio mundial, 2026-11-16).
+    assert len(defs) == 215, f"expected 215 keys, got {len(defs)}"
     from collections import Counter
 
     seed_path = Path(__file__).resolve().parents[1] / "app" / "db" / "seed.py"
@@ -114,7 +126,9 @@ def test_040_allowed_domains_families():
     defs = _seed_definitions_by_key()
     # Each key's allowed_domains contains its family
     for key in BATCH_KEYS:
-        assert BATCH_ALLOWED_FAMILIES[key] in defs[key]["allowed_domains"], f"{key} missing {BATCH_ALLOWED_FAMILIES[key]}"
+        assert BATCH_ALLOWED_FAMILIES[key] in defs[key]["allowed_domains"], (
+            f"{key} missing {BATCH_ALLOWED_FAMILIES[key]}"
+        )
     # All 7 families present across batch
     all_domains = set()
     for key in BATCH_KEYS:
@@ -158,7 +172,7 @@ def test_040_tier_experimental():
             src = db.scalar(select(Source).where(Source.key == key))
             assert src is not None, f"source {key} not in DB after seed"
             assert src.tier == "experimental", f"{key} tier {src.tier} != experimental"
-        db.execute(Source.__table__.delete().where(Source.key.in_(list(BATCH_KEYS))))
+        db.execute(delete(Source).where(Source.key.in_(list(BATCH_KEYS))))
         db.delete(org)
         db.commit()
     finally:
