@@ -42,9 +42,7 @@ def _fail_hung_source_runs(db: Session, source_id: str, budget_seconds: float) -
     now = datetime.now(UTC).replace(tzinfo=None)
     rows = list(
         db.scalars(
-            select(SourceRun).where(
-                SourceRun.source_id == source_id, SourceRun.status == "running"
-            )
+            select(SourceRun).where(SourceRun.source_id == source_id, SourceRun.status == "running")
         )
     )
     for run in rows:
@@ -99,9 +97,7 @@ def _run_source_via_dispatcher(source_id: str, org_id: str):
                 budget_seconds=budget_seconds,
                 orphaned_runs_marked=marked,
             )
-            raise TimeoutError(
-                "source hard budget exceeded (%.0fs)" % budget_seconds
-            ) from None
+            raise TimeoutError("source hard budget exceeded (%.0fs)" % budget_seconds) from None
         worker_db.commit()
         return run
     except Exception:
@@ -174,7 +170,8 @@ def _health_window_days(source: Source) -> int:
 
 def _days_since_last_success(recent_runs: list[SourceRun], source: Source) -> int | None:
     last_success = next(
-        (run for run in recent_runs if run.status == "success" and run.finished_at), None
+        (run for run in recent_runs if run.status in {"success", "skipped"} and run.finished_at),
+        None,
     )
     success_at = last_success.finished_at if last_success else source.last_success_at
     if not success_at:
@@ -325,13 +322,17 @@ def _source_health(
                 .limit(10)
             )
         )
+    # ``skipped`` (identical DOM) is a healthy tick that measured nothing: it
+    # counts as a run and as a success, but stays out of the item averages —
+    # otherwise a static catalog drifts to "degraded" with real data behind it.
     recent_runs = [
-        run for run in raw_recent_runs if run.status in {"success", "failed", "degraded"}
+        run for run in raw_recent_runs if run.status in {"success", "failed", "degraded", "skipped"}
     ]
+    measured_runs = [run for run in recent_runs if run.status != "skipped"]
     failures = sum(1 for run in recent_runs if run.status == "failed")
-    recent_items_found = sum(run.items_found for run in recent_runs)
-    recent_items_created = sum(run.items_created for run in recent_runs)
-    recent_items_updated = sum(run.items_updated for run in recent_runs)
+    recent_items_found = sum(run.items_found for run in measured_runs)
+    recent_items_created = sum(run.items_created for run in measured_runs)
+    recent_items_updated = sum(run.items_updated for run in measured_runs)
     last_run_status = raw_recent_runs[0].status if raw_recent_runs else None
     last_run_duration_seconds = None
     last_completed_run = recent_runs[0] if recent_runs else None
@@ -339,11 +340,12 @@ def _source_health(
         last_run_duration_seconds = max(
             (last_completed_run.finished_at - last_completed_run.started_at).total_seconds(), 0.0
         )
-    successful_runs = sum(1 for run in recent_runs if run.status == "success")
+    successful_runs = sum(1 for run in recent_runs if run.status in {"success", "skipped"})
     run_count = len(recent_runs)
+    measured_count = len(measured_runs)
     success_rate = round((successful_runs / run_count) * 100, 2) if run_count else 0.0
     failure_rate = round((failures / run_count) * 100, 2) if run_count else 0.0
-    average_items_found = round(recent_items_found / run_count, 2) if run_count else 0.0
+    average_items_found = round(recent_items_found / measured_count, 2) if measured_count else 0.0
     days_since_last_success = _days_since_last_success(recent_runs, source)
     stale_days = _health_window_days(source)
     if not raw_recent_runs:
@@ -360,7 +362,7 @@ def _source_health(
         status = "failing"
     elif (
         success_rate < 60
-        or (average_items_found <= 0 and run_count >= 2)
+        or (average_items_found <= 0 and measured_count >= 2)
         or (days_since_last_success is not None and days_since_last_success >= stale_days)
     ):
         status = "degraded"
@@ -516,9 +518,7 @@ def run_source(
         else:
             if block.get("run_id") is not None:
                 detail["run_id"] = block["run_id"]
-            detail["message"] = (
-                f"Source '{source.key}' already has a run in progress."
-            )
+            detail["message"] = f"Source '{source.key}' already has a run in progress."
         raise HTTPException(status_code=409, detail=detail)
     # Execute directly — Celery worker is not available (Render free tier).
     # schedule_or_execute_source_run with prefer_worker_for_slow=True would

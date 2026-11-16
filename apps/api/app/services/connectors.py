@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Source
+from app.models import Source, SourceRun
 from app.schemas import OpportunityCreate
 
 
@@ -162,7 +162,7 @@ async def _scrape_source_candidates_with_timeout(
 
 def execute_source_run_locally(
     db: Session, source: Source, organization_id: str | None = None
-) -> object:
+) -> SourceRun:
     """Thin sync wrapper — delegates to app.scraper.runner.run_source_inline.
 
     FastAPI sync endpoints run in a thread pool.  ``asyncio.run()`` in a

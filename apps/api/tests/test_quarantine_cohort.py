@@ -18,12 +18,13 @@ the shared test database with unique marker rows cleaned up afterwards.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.session import Base
@@ -41,7 +42,7 @@ def _now() -> datetime:
 
 
 @pytest.fixture()
-def db() -> Session:
+def db() -> Iterator[Session]:
     """Isolated in-memory session — hermetic by design."""
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -135,6 +136,9 @@ class TestQuarantineTaxonomy:
         assert classify_validation_reason("URL unreachable (404)") == "url_muerta"
         assert classify_validation_reason("unsupported language: fr") == "idioma"
         assert classify_validation_reason("missing close_date") == "sin_fecha"
+        assert classify_validation_reason("fecha de cierre pasada (2026-10-23)") == "vencida", (
+            "una fecha vencida no es una fecha ausente"
+        )
         assert classify_validation_reason("selector mismatch") == "validacion"
         assert classify_validation_reason(None) == "validacion"
 
@@ -313,6 +317,7 @@ def _client_with_admin() -> TestClient:
             )
             db.commit()
         admin = db.scalar(select(User).where(User.email == "admin@convocaradar.io"))
+        assert admin is not None
         admin_id = str(admin.id)
     finally:
         db.close()
@@ -323,7 +328,7 @@ def _client_with_admin() -> TestClient:
 
 
 @pytest.fixture()
-def quarantine_run_ids() -> list:
+def quarantine_run_ids() -> Iterator[list]:
     ids: list = []
     yield ids
     from app.db.session import SessionLocal
@@ -331,8 +336,8 @@ def quarantine_run_ids() -> list:
     session = SessionLocal()
     try:
         for run_id, source_id in ids:
-            session.execute(SourceRun.__table__.delete().where(SourceRun.id == run_id))
-            session.execute(Source.__table__.delete().where(Source.id == source_id))
+            session.execute(delete(SourceRun).where(SourceRun.id == run_id))
+            session.execute(delete(Source).where(Source.id == source_id))
         session.commit()
     finally:
         session.close()
@@ -349,6 +354,7 @@ class TestQuarantineEndpoint:
             org = session.scalar(
                 select(Organization).where(Organization.slug == "convocaradar-local")
             )
+            assert org is not None
             source = Source(
                 organization_id=org.id,
                 name=f"t4-q-{marker}",

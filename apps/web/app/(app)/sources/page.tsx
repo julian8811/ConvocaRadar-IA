@@ -84,7 +84,9 @@ export default function SourcesPage() {
     enabled: Boolean(trackedSweepTaskId),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status && ["success", "failed", "degraded"].includes(status) ? false : 1500;
+      return status && ["success", "failed", "degraded", "skipped"].includes(status)
+        ? false
+        : 1500;
     },
   });
   const actionLinkClass =
@@ -200,7 +202,7 @@ export default function SourcesPage() {
 
   useEffect(() => {
     const status = sweepTask.data?.status;
-    if (!status || !["success", "failed", "degraded"].includes(status)) return;
+    if (!status || !["success", "failed", "degraded", "skipped"].includes(status)) return;
     void queryClient.invalidateQueries({ queryKey: ["sources"] });
     void queryClient.invalidateQueries({ queryKey: ["source-health"] });
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });

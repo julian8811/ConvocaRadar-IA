@@ -4,6 +4,7 @@ import time
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any, cast
 
 import httpx
 import pydantic
@@ -523,10 +524,11 @@ def _error_response(*, request: Request, status_code: int, detail) -> JSONRespon
 
 
 # Specific handlers register before the catch-all so FastAPI can match by MRO
-# (the most specific class wins).
-app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
-app.add_exception_handler(httpx.HTTPError, httpx_exception_handler)
-app.add_exception_handler(pydantic.ValidationError, validation_exception_handler)
+# (the most specific class wins). The handlers narrow the exception type they
+# accept, which Starlette's ExceptionHandler alias cannot express.
+app.add_exception_handler(SQLAlchemyError, cast(Any, sqlalchemy_exception_handler))
+app.add_exception_handler(httpx.HTTPError, cast(Any, httpx_exception_handler))
+app.add_exception_handler(pydantic.ValidationError, cast(Any, validation_exception_handler))
 app.add_exception_handler(Exception, unhandled_exception_handler)
 
 
@@ -769,11 +771,19 @@ def metrics() -> dict:
             failed = (
                 db.scalar(select(func.count(SourceRun.id)).where(SourceRun.status == "failed")) or 0
             )
-            base = {
+            # Ticks skipped by the DOM fingerprint: healthy monitoring runs that
+            # produced no items. Additive gauge so ``success`` stays interpretable
+            # after those ticks stopped being recorded as ``success``.
+            skipped = (
+                db.scalar(select(func.count(SourceRun.id)).where(SourceRun.status == "skipped"))
+                or 0
+            )
+            base: dict[str, object] = {
                 "total_runs": total_runs,
                 "success": success,
                 "degraded": degraded,
                 "failed": failed,
+                "skipped": skipped,
             }
             from app.scraper.metrics import compute_sweep_gauges, snapshot, sweep_overrun
 
@@ -811,7 +821,9 @@ def metrics() -> dict:
             db.close()
     except SQLAlchemyError as exc:
         struct_logger.warning("metrics_db_unreachable", error=str(exc))
-        return JSONResponse(status_code=503, content=_degraded_metrics_snapshot())
+        # Degraded contract: a 503 response, not the dict payload. The handler is
+        # declared ``-> dict`` so FastAPI keeps the plain-dict response model.
+        return cast(dict, JSONResponse(status_code=503, content=_degraded_metrics_snapshot()))
 
 
 def _degraded_metrics_snapshot() -> dict:

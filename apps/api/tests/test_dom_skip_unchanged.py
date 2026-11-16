@@ -10,6 +10,7 @@ data-only change is never missed.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from types import SimpleNamespace
 
 import pytest
@@ -21,7 +22,7 @@ from app.models import Opportunity, Organization, Source
 
 
 @pytest.fixture()
-def db() -> Session:
+def db() -> Iterator[Session]:
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -74,13 +75,18 @@ def _fake_connector(calls: list, html: str = HTML) -> object:
         return ValidationResult(ok=True)
 
     return SimpleNamespace(
-        fetch=_fetch, parse=_parse, validate=_validate, get_updated_config=lambda: None,
+        fetch=_fetch,
+        parse=_parse,
+        validate=_validate,
+        get_updated_config=lambda: None,
     )
 
 
 def _source(db: Session) -> Source:
     source = Source(
-        name="fp", key="fp-skip-src", base_url="https://example.com/convocatorias",
+        name="fp",
+        key="fp-skip-src",
+        base_url="https://example.com/convocatorias",
     )
     db.add(source)
     db.commit()
@@ -106,11 +112,10 @@ class TestDomUnchangedSkip:
         assert len(calls) == 1
 
         second = await run_source_inline(db, source)
-        assert second.status == "success"
+        assert second.status == "skipped", "un tick sin cambios no es 'success con 0'"
+        assert second.items_found == 0
         assert len(calls) == 1, "unchanged page must not be re-parsed"
-        assert (
-            db.scalar(select(Opportunity).where(Opportunity.source_id == source.id)) is not None
-        )
+        assert db.scalar(select(Opportunity).where(Opportunity.source_id == source.id)) is not None
 
     async def test_changed_page_parses_again(
         self, db: Session, monkeypatch: pytest.MonkeyPatch
@@ -153,7 +158,9 @@ class TestListingHash:
     def test_visible_churn_without_new_links_keeps_hash_stable(self) -> None:
         from app.scraper.dom_monitor import compute_listing_hash
 
-        base = "<html><body><main><a href='/conv/a'>A</a><span>3 visitas</span></main></body></html>"
+        base = (
+            "<html><body><main><a href='/conv/a'>A</a><span>3 visitas</span></main></body></html>"
+        )
         churned = base.replace("3 visitas", "4 visitas").replace(
             "</body>", '<input type="hidden" name="tok" value="abc123"/></body>'
         )

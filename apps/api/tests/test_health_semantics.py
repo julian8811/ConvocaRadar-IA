@@ -17,6 +17,7 @@ Contrato fijado acá:
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -61,7 +62,15 @@ def _task():
 
 def _finalize(source, stats):
     runner._finalize_run(
-        MagicMock(), _run(), _task(), source, [], 0, 0, 0, stats
+        MagicMock(),
+        cast(Any, _run()),
+        cast(Any, _task()),
+        cast(Any, source),
+        [],
+        0,
+        0,
+        0,
+        stats,
     )
 
 
@@ -121,3 +130,45 @@ def test_five_structural_failures_still_pause():
 
     assert source.selector_failures == 5
     assert source.auto_paused is True
+
+
+def test_skipped_runs_do_not_drag_the_health_metrics():
+    """Un tick estático (status='skipped') no midió nada: no entra en los promedios.
+
+    Medido en minciencias (2026-11-16): 22 items reales, pero las corridas con
+    el DOM idéntico aportaban `items_found=0` al promedio y dejaban la fuente
+    en 'degraded' aunque el portal estuviera sano.
+    """
+    from app.api.v1.sources import _source_health
+
+    def _run(status: str, items: int = 0) -> SimpleNamespace:
+        return SimpleNamespace(
+            status=status,
+            items_found=items,
+            items_created=items,
+            items_updated=0,
+            items_failed=0,
+            started_at=None,
+            finished_at=None,
+            created_at=None,
+        )
+
+    source = _source(
+        scraping_frequency="daily",
+        source_type="html",
+        last_run_at=None,
+        tier=None,
+    )
+    runs = [_run("skipped"), _run("success", 22), _run("success", 22)]
+
+    health = _source_health(
+        MagicMock(),
+        cast(Any, source),
+        raw_recent_runs=cast(Any, runs),
+        coverage=(0.0, 0.0, 0.0),
+    )
+
+    assert health.last_run_status == "skipped"
+    assert health.average_items_found == 22.0, "el skip no midió items: no promedia 0"
+    assert health.success_rate == 100.0, "un tick estático es una corrida sana"
+    assert health.status == "healthy"

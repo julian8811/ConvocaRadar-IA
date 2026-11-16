@@ -12,6 +12,7 @@ Reason taxonomy (stable, filterable via the endpoint):
 - ``duplicado``: candidate merged into an already-known opportunity.
 - ``validacion``: connector validation rejected the candidate.
 - ``url_muerta``: official/application URL unreachable (validation or HEAD).
+- ``vencida``: the close date exists and is already in the past (vigencia policy).
 - ``sin_fecha``: validation rejected for a missing/unparseable close date.
 - ``idioma``: validation rejected for an unsupported language.
 - ``error``: persistence raised for any other reason.
@@ -28,6 +29,7 @@ QUARANTINE_REASONS: tuple[str, ...] = (
     "duplicado",
     "validacion",
     "url_muerta",
+    "vencida",
     "sin_fecha",
     "idioma",
     "error",
@@ -69,6 +71,22 @@ def classify_validation_reason(reason: str | None) -> str:
         return "url_muerta"
     if any(marker in text for marker in ("idioma", "language", "langue", "língua")):
         return "idioma"
+    # An expired deadline is not a missing one: keep the taxonomy honest so a
+    # source whose convocatorias all closed is not reported as unparseable.
+    if any(
+        marker in text
+        for marker in (
+            "pasada",
+            "pasado",
+            "vencid",
+            "venció",
+            "vencio",
+            "expired",
+            "expirada",
+            "expirado",
+        )
+    ):
+        return "vencida"
     if any(
         marker in text
         for marker in ("close_date", "fecha de cierre", "fecha cierre", "sin fecha", "deadline")

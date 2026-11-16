@@ -455,7 +455,11 @@ async def _batch_enrich(
         # Confidence max
         try:
             merged["confidence_score"] = round(
-                max(float(orig.confidence_score), float(data.get("confidence") or orig.confidence_score)), 2
+                max(
+                    float(orig.confidence_score),
+                    float(data.get("confidence") or orig.confidence_score),
+                ),
+                2,
             )
         except Exception:
             pass
@@ -603,9 +607,7 @@ async def _persist_opportunities(
     # Concurrent pre-flight of the serial url-checks below (same function,
     # same cache — best-effort, never blocks persistence on failure).
     try:
-        await _warm_url_cache(
-            [o.official_url for o in kept] + [o.application_url for o in kept]
-        )
+        await _warm_url_cache([o.official_url for o in kept] + [o.application_url for o in kept])
     except Exception:
         pass
     created = 0
@@ -783,11 +785,19 @@ def _finalize_run(
 ) -> None:
     """Update SourceRun, Task, and Source with final status after successful scrape."""
     finished_at = datetime.now(UTC).replace(tzinfo=None)
-    # Fingerprint skip: identical page is a successful monitoring tick, not
+    # Fingerprint skip: identical page is a healthy monitoring tick, not
     # degradation — there is simply nothing new. It also refreshes
     # last_success_at so steadily static sources don't drift stale.
+    # The status is explicit (``skipped``) instead of ``success`` with
+    # ``items_found=0``: a tick that measured nothing must not look like a
+    # run that found nothing, or the health averages read it as an empty run.
     skipped_unchanged = bool(scrape_stats.get("dom_unchanged_skipped"))
-    run.status = "success" if (len(opportunities) > 0 or skipped_unchanged) else "degraded"
+    if skipped_unchanged:
+        run.status = "skipped"
+    elif len(opportunities) > 0:
+        run.status = "success"
+    else:
+        run.status = "degraded"
     run.finished_at = finished_at
     run.items_found = len(opportunities)
     run.items_created = created
@@ -868,7 +878,7 @@ def _finalize_run(
     if not skipped_unchanged:
         _baseline = _yield_baseline(db, source.id, exclude_run_id=getattr(run, "id", None))
         _current = len(opportunities)
-        if yield_drop_detected(_baseline, _current):
+        if _baseline is not None and yield_drop_detected(_baseline, _current):
             _drop = round((1 - _current / _baseline) * 100, 1)
             run.logs.append(
                 {
@@ -986,7 +996,7 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         # here so _finalize_run's `*run.logs` spread carries it forward.
         scrape_quarantine = scrape_stats.get("quarantine") or []
         _qcounts = scrape_stats.get("quarantine_counts")
-        if _qcounts:
+        if isinstance(_qcounts, dict) and _qcounts:
             run.logs = [
                 *run.logs,
                 {
@@ -1022,7 +1032,9 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         # instead of dying with TimeoutError (ascun/novo ~90s evidence).
         persist_deadline = time.monotonic() + max(1.0, remaining - PERSIST_TIME_RESERVE_SECONDS)
         created, updated, failed = await asyncio.wait_for(
-            _persist_opportunities(db, run, opportunities, organization_id, deadline=persist_deadline),
+            _persist_opportunities(
+                db, run, opportunities, organization_id, deadline=persist_deadline
+            ),
             timeout=remaining,
         )
         _set_progress(run, {"persist": _now()})
@@ -1042,7 +1054,12 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         try:
             from app.scraper.metrics import record_scrape
 
-            record_scrape(source_key=source.key or source.id, duration_s=_dur, items_found=len(opportunities), status=run.status)
+            record_scrape(
+                source_key=source.key or source.id,
+                duration_s=_dur,
+                items_found=len(opportunities),
+                status=run.status,
+            )
         except Exception:
             pass
     except asyncio.CancelledError:
@@ -1072,7 +1089,12 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         try:
             from app.scraper.metrics import record_scrape
 
-            record_scrape(source_key=source.key or source.id, duration_s=_dur2, items_found=0, status=run.status)
+            record_scrape(
+                source_key=source.key or source.id,
+                duration_s=_dur2,
+                items_found=0,
+                status=run.status,
+            )
         except Exception:
             pass
     return run
