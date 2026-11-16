@@ -397,6 +397,29 @@ async def _scrape_source_candidates_with_timeout(
         raise TimeoutError(f"Scrape for source {source.key} exceeded {timeout_seconds}s") from exc
 
 
+async def _batch_enrich_bounded(
+    opportunities: list[OpportunityCreate], budget_s: float
+) -> list[OpportunityCreate]:
+    """Run ``_batch_enrich`` inside the per-source budget.
+
+    The batch path lives outside ``_scrape_source_candidates_with_timeout``, so
+    without this wrapper enabling ``extraction_batch_enabled`` silently disabled
+    the ``scraping_max_source_seconds`` guarantee (measured in production:
+    85s -> 550s, plus a ``PendingRollbackError`` on the next source).
+
+    Degrades to the un-enriched list on timeout: enrichment is an improvement,
+    never a reason to lose the run.
+    """
+    try:
+        return await asyncio.wait_for(_batch_enrich(opportunities), timeout=max(1.0, budget_s))
+    except TimeoutError:
+        _struct_logger.warning("batch_enrich_timeout_fallback", budget_s=round(budget_s, 1))
+        return opportunities
+    except Exception as exc:  # pragma: no cover — batch best-effort fallback
+        _struct_logger.warning("batch_enrich_failed_fallback_serial", error=str(exc))
+        return opportunities
+
+
 async def _batch_enrich(
     opportunities: list[OpportunityCreate],
 ) -> list[OpportunityCreate]:
@@ -1016,12 +1039,17 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         items_parsed = scrape_stats.get("candidates_parsed")
         if isinstance(items_parsed, int):
             source.last_item_count = items_parsed
-        # S2 batch enrichment — flag-gated, chunks 20/32 LRU256, removes serial N-loop
+        # S2 batch enrichment — flag-gated, chunks 20/32 LRU256, removes serial N-loop.
+        # Acotado por el mismo presupuesto por fuente que el scrape: esta llamada
+        # vive FUERA de `_scrape_source_candidates_with_timeout`, así que sin este
+        # techo prender el flag desactivaba la garantía de presupuesto (medido en
+        # producción: 85s -> 550s y PendingRollbackError en la fuente siguiente).
         if get_settings().extraction_batch_enabled and opportunities:
-            try:
-                opportunities = await _batch_enrich(opportunities)
-            except Exception as exc:  # pragma: no cover — batch best-effort fallback
-                _struct_logger.warning("batch_enrich_failed_fallback_serial", error=str(exc))
+            _elapsed = (datetime.now(UTC).replace(tzinfo=None) - _started_at).total_seconds()
+            opportunities = await _batch_enrich_bounded(
+                opportunities,
+                max(1.0, get_settings().scraping_max_source_seconds - _elapsed),
+            )
         _set_progress(run, {"fetch": _now(), "parse": _now()})
         db.flush()
 
