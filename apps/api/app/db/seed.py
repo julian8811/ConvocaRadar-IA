@@ -2013,7 +2013,7 @@ def seed_default_sources(
                 "detail_enrichment": False,
             },
         },
-                        {
+        {
             "key": "fundacion-bolivar-davivienda",
             "name": "Fundación Bolívar Davivienda",
             "enabled": True,
@@ -2223,7 +2223,7 @@ def seed_default_sources(
                 "detail_enrichment": False,
             },
         },
-                {
+        {
             "key": "bogota-oportunidades",
             "name": "Portal de Oportunidades Bogotá",
             "enabled": True,
@@ -3350,7 +3350,7 @@ def seed_default_sources(
                 "detail_enrichment": False,
             },
         },
-                {
+        {
             "key": "moore-grant-opportunities",
             "name": "Gordon and Betty Moore Foundation — Grant Opportunities",
             "enabled": True,
@@ -3814,7 +3814,7 @@ def seed_default_sources(
                 "pagination": {"type": "next_link", "selector": "a[rel='next']"},
             },
         },
-                {
+        {
             "key": "erasmus-plus-opportunities",
             "name": "Erasmus+ — Opportunities for Organisations",
             "enabled": True,
@@ -4355,6 +4355,86 @@ def seed_default_sources(
                 "date_labels": ["Cierre:", "Deadline:"],
                 "detail_enrichment": False,
             },
+        },
+        {
+            "key": "caf-convocatorias",
+            "name": "CAF Convocatorias",
+            "base_url": "https://www.caf.com/es/trabaja-con-nosotros/convocatorias/",
+            "country": "International",
+            "region": "LatAm",
+            "source_type": "html",
+            "category": ["convocatorias", "desarrollo", "turismo"],
+            "allowed_domains": ["caf.com", "www.caf.com"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-16): render-first con Chromium,
+            # 12 candidatos y 12 con close_date (RE-SET → 2026-11-21). El sitio
+            # está detrás de Imperva y omite el certificado intermedio, por eso
+            # necesita navegador; httpx solo degrada a [].
+            # Caveat: www.caf.com sirve robots.txt detrás del WAF (shell, no
+            # texto), así que la política de rastreo no es verificable por
+            # máquina; se asume la página pública de convocatorias con 1
+            # petición diaria.
+            "enabled": True,
+        },
+        {
+            "key": "ungm-notices",
+            "name": "UNGM Notices",
+            "base_url": "https://www.ungm.org/public/Notice",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["procurement", "united-nations", "tenders"],
+            "allowed_domains": ["ungm.org", "www.ungm.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-16): GET del listado + POST al
+            # buscador ("/Public/Notice/Search") con el antiforgery token; 3
+            # páginas de 15 avisos revisadas, close_date parseado en todas.
+            # robots.txt legible (200 text/plain) y no prohíbe /public/Notice
+            # ni /Public/Notice/Search. Sin navegador: HTTP plano alcanza.
+            "enabled": True,
+        },
+        {
+            "key": "adb-business-opportunities",
+            "name": "ADB Business Opportunities",
+            "base_url": ("https://www.adb.org/business/project-procurement/business-opportunities"),
+            "country": "International",
+            "region": "Asia",
+            "source_type": "html",
+            "category": ["procurement", "tenders", "development-bank"],
+            "allowed_domains": ["adb.org", "www.adb.org"],
+            "scraping_frequency": "daily",
+            # DISABLED — motivo verificado (2026-11-16): la landing del ADB no
+            # publica avisos; el listado real (/projects/tenders) lo pinta un
+            # widget React de SearchStax que sólo monta cuando el contenedor
+            # entra en viewport. Con navegador y scroll: 12 avisos activos con
+            # deadline (p. ej. 11 Jan 2027). Con render_page_html (sin scroll):
+            # 0 bloques en 30s, medido. HTTP plano: 403 Cloudflare en todas las
+            # rutas, robots.txt incluido (con navegador sí se lee y no prohíbe
+            # /projects/tenders). El parser y el fixture quedan listos; se
+            # habilita cuando exista un render con scroll o se autorice el
+            # endpoint JSON de SearchStax (host de terceros).
+            "enabled": False,
+        },
+        {
+            "key": "afdb-current-solicitations",
+            "name": "AfDB Current Solicitations",
+            "base_url": (
+                "https://www.afdb.org/en/about-us/corporate-procurement/"
+                "procurement-notices/current-solicitations"
+            ),
+            "country": "International",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["procurement", "tenders", "development-bank"],
+            "allowed_domains": ["afdb.org", "www.afdb.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-16): render-first con Chromium,
+            # 18 solicitudes en la página 1, 18 con close_date (01-Dec-2026,
+            # 25-Nov-2026, …). Cloudflare da 403 al HTTP plano (robots.txt
+            # incluido); con navegador el robots.txt se lee y no prohíbe el
+            # path. Declara Crawl-delay: 10 → una sola petición por corrida,
+            # cadencia diaria. httpx sólo degrada a [].
+            "enabled": True,
         },
     ]
 

@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Fixture sanitizado: resultados del buscador de licitaciones de ADB (SearchStax)
+  https://www.adb.org/projects/tenders?searchstax[query]=*&searchstax[page]=1
+      &searchstax[order]=ds_date_closing desc
+      &searchstax[facets][0]=or:ss_fct_group:goods
+
+  Procedencia: DOM renderizado en Chromium (2026-11-16) de la URL de arriba, que es
+  la que enlaza "Latest Procurement Notices" desde la pagina fuente
+  https://www.adb.org/business/project-procurement/business-opportunities
+  (esa landing NO trae avisos, solo los enlaces a este buscador).
+  Sanitizaciones: se conservan VERBATIM los bloques de resultado 1, 3 y 4 y el
+  bloque "Contracts Awarded" del primer render, todos dentro de los contenedores
+  searchstax reales; se eliminan scripts de analitica, el resto de los 12
+  resultados y los facets. Los bloques se dejan SIN reordenar para que el test
+  pueda probar que el aviso "Awarded"/"Deadline: Not Available" se descarta.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tenders | Asian Development Bank</title>
+</head>
+<body>
+  <header>
+    <nav class="mnu-header">
+      <a href="/business/project-procurement/business-opportunities">Business Opportunities</a>
+      <a href="/business/project-procurement/framework-agreement-roster">Framework Agreement and Roster</a>
+      <a href="/projects/tenders">Tenders</a>
+      <a href="/work-with-us/careers/current-opportunities">Current Opportunities</a>
+    </nav>
+  </header>
+  <main>
+    <div class="searchstax-page-layout-result-container">
+      <div class="searchstax-search-results">
+        <div class="searchstax-search-result searchstax-tender-result"><div class="searchstax-search-details-container"><div class="searchstax-search-result-description mt-0"><span class="searchstax-search-result-common d-block"><strong>Status:</strong>&nbsp;<span class="status-active">Active</span></span><span class="searchstax-search-result-common d-block"><strong>Deadline:</strong>&nbsp;11 Jan 2027</span></div><div class="searchstax-search-result-title-container"><a href="/sites/default/files/tenders/e-060160-001-e-060160-g0003-v1-rewrote-ifb.pdf" class="searchstax-search-result-title">60160-001: GEO/EMU/01 - Procurement of Electric Multiple Units with 10 years of Technical Maintenance</a></div><div class="searchstax-search-result-description"><span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong>&nbsp;Georgia</span><span class="searchstax-search-result-common d-block"><strong>Sector:</strong>&nbsp;Transport</span><span class="searchstax-search-result-common"><strong>Posting&nbsp;Date:&nbsp;</strong><span>11 Nov 2026</span></span></div><div class="searchstax-search-result-table mb-0"><span class="searchstax-search-result-common"><strong>Notice&nbsp;Type:</strong><span>Invitation for Bids</span></span><span class="searchstax-search-result-common"><strong>Approval&nbsp;Number:</strong><span>4134</span></span></div></div></div>
+        <div class="searchstax-search-result searchstax-tender-result"><div class="searchstax-search-details-container"><div class="searchstax-search-result-description mt-0"><span class="searchstax-search-result-common d-block"><strong>Status:</strong>&nbsp;<span class="status-active">Active</span></span><span class="searchstax-search-result-common d-block"><strong>Deadline:</strong>&nbsp;16 Dec 2026</span></div><div class="searchstax-search-result-title-container"><a href="/sites/default/files/tenders/ifb-e-053118-w0001-0.pdf" class="searchstax-search-result-title">53118-001: Livable Cities Investment Project for Balanced Development</a></div><div class="searchstax-search-result-description"><span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong>&nbsp;Georgia</span><span class="searchstax-search-result-common d-block"><strong>Sector:</strong>&nbsp;Water and other urban infrastructure and services</span><span class="searchstax-search-result-common"><strong>Posting&nbsp;Date:&nbsp;</strong><span>11 Nov 2026</span></span></div><div class="searchstax-search-result-table mb-0"><span class="searchstax-search-result-common"><strong>Notice&nbsp;Type:</strong><span>Invitation for Bids</span></span><span class="searchstax-search-result-common"><strong>Approval&nbsp;Number:</strong><span>4134</span></span></div></div></div>
+        <div class="searchstax-search-result searchstax-tender-result"><div class="searchstax-search-details-container"><div class="searchstax-search-result-description mt-0"><span class="searchstax-search-result-common d-block"><strong>Status:</strong>&nbsp;<span class="status-active">Active</span></span><span class="searchstax-search-result-common d-block"><strong>Deadline:</strong>&nbsp;10 Dec 2026</span></div><div class="searchstax-search-result-title-container"><a href="/sites/default/files/tenders/ifb-m-ptsp-ii-e-059002-001-pak-0.pdf" class="searchstax-search-result-title">59002-001: PAK: Second Power Transmission Strengthening Project (PTSP-II)</a></div><div class="searchstax-search-result-description"><span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong>&nbsp;Pakistan</span><span class="searchstax-search-result-common d-block"><strong>Sector:</strong>&nbsp;Energy</span><span class="searchstax-search-result-common"><strong>Posting&nbsp;Date:&nbsp;</strong><span>11 Nov 2026</span></span></div><div class="searchstax-search-result-table mb-0"><span class="searchstax-search-result-common"><strong>Notice&nbsp;Type:</strong><span>Invitation for Bids</span></span><span class="searchstax-search-result-common"><strong>Approval&nbsp;Number:</strong><span>4134</span></span></div></div></div>
+        <div class="searchstax-search-result searchstax-tender-result"><div class="searchstax-search-details-container"><div class="searchstax-search-result-description mt-0"><span class="searchstax-search-result-common d-block"><strong>Status:</strong>&nbsp;<span class="status-awarded">Awarded</span></span><span class="searchstax-search-result-common d-block"><strong>Deadline:</strong>&nbsp;Not Available</span></div><div class="searchstax-search-result-title-container"><a href="/projects/48409-002/main#project-tenders" class="searchstax-search-result-title">48409-002: Rehabilitation of two irrigation subprojects in Tbong Khmum Province</a></div><div class="searchstax-search-result-description"><span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong>&nbsp;Cambodia</span><span class="searchstax-search-result-common d-block"><strong>Sector:</strong>&nbsp;Agriculture, natural resources and rural development</span><span class="searchstax-search-result-common"><strong>Contract&nbsp;Date:&nbsp;</strong><span>18 Nov 2024</span></span></div><div class="searchstax-search-result-table mb-0"><span class="searchstax-search-result-common"><strong>Notice&nbsp;Type:</strong><span>Contracts Awarded</span></span><span class="searchstax-search-result-common"><strong>Approval&nbsp;Number:</strong><span>Loan 3661</span></span></div></div></div>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <a href="/sites/default/files/favicon_0.ico">Sitemap</a>
+    <a href="/terms-use">Terms of Use</a>
+  </footer>
+</body>
+</html>

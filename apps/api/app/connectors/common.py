@@ -4,7 +4,7 @@ import asyncio
 import html
 import re
 import socket
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 import unicodedata
 import ipaddress
@@ -110,6 +110,42 @@ async def launch_chromium(playwright, *, headless: bool = True):
     return await playwright.chromium.launch(headless=headless, args=CHROMIUM_CONTAINER_ARGS)
 
 
+async def _poll_until_content_ready(
+    page,
+    content_ready: Callable[[str], bool],
+    *,
+    timeout_ms: int,
+    poll_ms: int,
+) -> None:
+    """Re-read the DOM until *content_ready* accepts it or the budget expires.
+
+    Used for pages that answer with a JS challenge shell and then reload the
+    real document (Imperva/Incapsula, Cloudflare-style interstitials). The
+    first read therefore fails the predicate; the loop keeps polling. Errors
+    while the page navigates mid-poll are ignored: the deadline bounds the
+    wait and the caller keeps whatever DOM is current after it.
+    """
+    deadline = asyncio.get_running_loop().time() + max(timeout_ms, 0) / 1000
+    while True:
+        try:
+            current = await page.content()
+        except Exception:
+            current = ""
+        if current:
+            try:
+                ready = bool(content_ready(current))
+            except Exception:
+                ready = False
+            if ready:
+                return
+        if asyncio.get_running_loop().time() >= deadline:
+            return
+        try:
+            await page.wait_for_timeout(poll_ms)
+        except Exception:
+            return
+
+
 async def render_page_html(
     url: str,
     *,
@@ -119,7 +155,26 @@ async def render_page_html(
     wait_selector_timeout_ms: int = 8000,
     post_wait_ms: int = 500,
     user_agent: str | None = None,
+    ignore_https_errors: bool = False,
+    content_ready: Callable[[str], bool] | None = None,
+    content_ready_timeout_ms: int = 20000,
+    content_ready_poll_ms: int = 500,
 ) -> tuple[str, str, str]:
+    """Render *url* in Chromium and return ``(final_url, html, content_type)``.
+
+    Opt-in knobs (all default to the previous single-shot behaviour, so callers
+    that do not pass them are unaffected):
+
+    - ``ignore_https_errors``: accept invalid/untrusted certificates. Needed by
+      sites that omit the intermediate certificate from their chain (browsers
+      recover via AIA fetching, httpx/curl do not). Default ``False``.
+    - ``content_ready``: predicate over the current DOM. When given, the DOM is
+      re-read every ``content_ready_poll_ms`` until the predicate returns True
+      or ``content_ready_timeout_ms`` elapses. This is the hook for JS
+      challenges (Imperva/Incapsula shells) that reload themselves: the shell
+      arrives first and the real document replaces it. Default ``None`` =
+      single read, exactly as before.
+    """
     from urllib.parse import urlparse
 
     settings = get_settings()
@@ -153,7 +208,10 @@ async def render_page_html(
                 async with async_playwright() as playwright:
                     browser = await launch_chromium(playwright)
                     try:
-                        page = await browser.new_page(user_agent=request_user_agent)
+                        page = await browser.new_page(
+                            user_agent=request_user_agent,
+                            ignore_https_errors=ignore_https_errors,
+                        )
 
                         async def _route_handler(route) -> None:
                             if route.request.resource_type in PLAYWRIGHT_BLOCKED_RESOURCE_TYPES:
@@ -172,6 +230,13 @@ async def render_page_html(
                                 pass
                         if post_wait_ms > 0:
                             await page.wait_for_timeout(post_wait_ms)
+                        if content_ready is not None:
+                            await _poll_until_content_ready(
+                                page,
+                                content_ready,
+                                timeout_ms=content_ready_timeout_ms,
+                                poll_ms=content_ready_poll_ms,
+                            )
                         final_url = page.url
                         if _is_private_host(urlparse(final_url).hostname or ""):
                             raise ValueError(f"Blocked redirect to unsafe URL: {final_url}")
@@ -204,6 +269,10 @@ async def render_page_html(
     finally:
         if _pw_budget_acquired:
             _budget.release("playwright")
+
+    # Defensivo: el bucle de intentos siempre retorna o lanza, pero el contrato
+    # de retorno queda explícito para el analizador estático.
+    raise RuntimeError(f"render_page_html exhausted retries for {url}")
 
 
 def clean_text(value: str | None) -> str:

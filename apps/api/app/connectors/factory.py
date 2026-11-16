@@ -52,6 +52,14 @@ from app.connectors.ft_search_v2 import (  # noqa: F401 — @register side effec
 )
 from app.connectors.caricom import CaricomConnector  # noqa: F401
 from app.connectors.ascun import AscunConnector  # noqa: F401
+from app.connectors.caf import CafConvocatoriasConnector  # noqa: F401 — @register side effect
+from app.connectors.ungm import UngmNoticesConnector  # noqa: F401 — @register side effect
+from app.connectors.adb import (  # noqa: F401 — @register side effect
+    AdbBusinessOpportunitiesConnector,
+)
+from app.connectors.afdb import (  # noqa: F401 — @register side effect
+    AfdbCurrentSolicitationsConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

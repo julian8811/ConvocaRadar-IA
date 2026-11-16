@@ -1,0 +1,157 @@
+<!--
+  Fixture sanitizado: fragmento AJAX real del buscador de avisos de UNGM
+  POST https://www.ungm.org/Public/Notice/Search (2026-11-16)
+
+  Procedencia: respuesta real del endpoint (94 KB, 15 filas) con el cuerpo
+  {"PageIndex":0,"PageSize":15,...,"DeadlineFrom":"16-Nov-2026","IsActive":true}.
+  Sanitizaciones: se conservan 3 filas VERBATIM (318522, 321302, 319800) de las
+  15 que devolvio el endpoint; se eliminan <svg> decorativos, el <script> inline
+  que agrega "Expires within 7 days", y las filas 4-15. Se conservan las clases y
+  el orden de celdas (resultOptions, resultTitle, deadline, publicacion, agencia,
+  tipo, referencia, pais) porque el conector depende de esa estructura.
+  Las tres filas tienen deadline 16-Nov-2026 (a distinta hora) y publicacion
+  distinta: es el resultado real del dia de la captura.
+-->
+<div id="tblNotices" class="tableDiv">
+<div role="row" tabindex="0" data-noticeid="318522" class="tableRow dataRow notice-table">
+    <div role="cell" class="tableCell editable intendbuttonsHeader resultOptions">
+        <div class="table-cell-eoi" style="display: block;">
+            <input type="button"
+                   value='Express Interest'
+                   class=btnEOI buttonIntend
+                   data-noticeid="318522"
+                   data-agencyid="1"
+                   data-noticecanbeexpressedinterest="True"
+                   title="" />
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultTitle">
+        <div class="ungm-flex-row ungm-flex-row--space-between">
+            <div class="ungm-flex-row">
+                <span class="ungm-title ungm-title--small">
+                    Gender Expert (Turkish-speaking)
+                </span>
+            </div>
+            <a target='_blank' href='/Public/Notice/318522'>
+            </a>
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultInfo1 deadline" data-description="Deadline">
+        <span>
+16-Nov-2026 10:00
+            (GMT -4.00)
+        </span>
+        <span class="remainingDaysToDeadline" style="display:none">0.0292959854363426</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>
+16-Oct-2026</span>
+    </div>
+    <div role="cell" class="tableCell resultAgency">
+        <span>UNDP</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span><label for='Call for individual consultants'>Call for individual consultants</label></span>
+    </div>
+    <div role="cell" class="tableCell resultInfo1" data-description="Reference">
+        <span>UNDP-CYP-00253,3</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>Cyprus</span>
+    </div>
+</div>
+<div role="row" tabindex="0" data-noticeid="321302" class="tableRow dataRow notice-table">
+    <div role="cell" class="tableCell editable intendbuttonsHeader resultOptions">
+        <div class="table-cell-eoi" style="display: block;">
+            <input type="button"
+                   value='Express Interest'
+                   class=btnEOI buttonIntend
+                   data-noticeid="321302"
+                   data-agencyid="4"
+                   data-noticecanbeexpressedinterest="True"
+                   title="" />
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultTitle">
+        <div class="ungm-flex-row ungm-flex-row--space-between">
+            <div class="ungm-flex-row">
+                <span class="ungm-title ungm-title--small">
+                    RFQ26/042 - Self-propelled wheelchairs
+                </span>
+            </div>
+            <a target='_blank' href='/Public/Notice/321302'>
+            </a>
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultInfo1 deadline" data-description="Deadline">
+        <span>
+16-Nov-2026 10:30
+            (GMT -4.00)
+        </span>
+        <span class="remainingDaysToDeadline" style="display:none">0.0501293187696759</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>
+04-Nov-2026</span>
+    </div>
+    <div role="cell" class="tableCell resultAgency">
+        <span>UNFPA</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span><label for='Request for quotation'>Request for quotation</label></span>
+    </div>
+    <div role="cell" class="tableCell resultInfo1" data-description="Reference">
+        <span>RFQ26/042</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>Moldova, Republic of</span>
+    </div>
+</div>
+<div role="row" tabindex="0" data-noticeid="319800" class="tableRow dataRow notice-table">
+    <div role="cell" class="tableCell editable intendbuttonsHeader resultOptions">
+        <div class="table-cell-eoi" style="display: block;">
+            <input type="button"
+                   value='Express Interest'
+                   class=btnEOI buttonIntend
+                   data-noticeid="319800"
+                   data-agencyid="7"
+                   data-noticecanbeexpressedinterest="True"
+                   title="" />
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultTitle">
+        <div class="ungm-flex-row ungm-flex-row--space-between">
+            <div class="ungm-flex-row">
+                <span class="ungm-title ungm-title--small">
+                    MODELO DE ARTICULACIÓN INTERSECTORIAL PARA EL RESGUARDO DE LA NIÑEZ
+                </span>
+            </div>
+            <a target='_blank' href='/Public/Notice/319800'>
+            </a>
+        </div>
+    </div>
+    <div role="cell" class="tableCell resultInfo1 deadline" data-description="Deadline">
+        <span>
+16-Nov-2026 13:00
+            (GMT -3.00)
+        </span>
+        <span class="remainingDaysToDeadline" style="display:none">0.112629138185185</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>
+26-Oct-2026</span>
+    </div>
+    <div role="cell" class="tableCell resultAgency">
+        <span>UNICEF</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span><label for='Request for proposal'>Request for proposal</label></span>
+    </div>
+    <div role="cell" class="tableCell resultInfo1" data-description="Reference">
+        <span>UNICEF-CHL-2026-001</span>
+    </div>
+    <div role="cell" class="tableCell">
+        <span>Chile</span>
+    </div>
+</div>
+</div>
