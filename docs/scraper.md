@@ -40,3 +40,35 @@ Set `SCRAPING_MAX_CONCURRENCY=1` (sequential), re-enable sync HEAD stub via flag
 
 ## Config
 `SCRAPING_MAX_CONCURRENCY=6`, `scraping_max_source_seconds=180`, `per_connector_timeout_seconds=180`, `LLM_PROVIDER=local|cloudflare|openai`.
+
+## Reverse engineering de plataformas (REA + mitmproxy)
+
+Para plataformas cuyo listado no es HTML servido (SPA/JSON/anti-bot) el conector se escribe **después** de descubrir el contrato del endpoint, no adivinando selectores. Herramientas instaladas fuera del proyecto: `mitmproxy 12.3.1` vía `pipx` (`~/.local/bin`) y `rea 6.7.0` en `~/.local/rea-cli` contra un Node aislado en `~/.local/rea-node` (REA exige Node ≥ 24.22.1 y el del harness es 22.x).
+
+REA **no** lanza el navegador: sus comandos web se conectan a un CDP en loopback. El arranque está encapsulado:
+
+```bash
+scripts/rea-web.sh start     # Chromium headless con CDP en 127.0.0.1:9222
+scripts/rea-web.sh status
+scripts/rea-web.sh stop
+```
+
+Circuito completo:
+
+```bash
+# 1) captura de tráfico real (proxy en :8080, UI en :8081)
+mitmweb
+mitmdump -p 8080 -w sesion.mitm
+mitmdump -nr sesion.mitm --set hardump=sesion.har   # HAR para REA
+
+# 2) análisis con REA (wrapper para no exportar el Node 24 al PATH global)
+rea() { PATH="$HOME/.local/rea-node/bin:$PATH" "$HOME/.local/rea-cli/bin/rea" "$@"; }
+rea doctor --client pi --skill          # readiness acotada a lo que usamos
+rea inspect-web-network-capture --help  # HAR / mitmproxy / SAZ sin refetchear
+rea list-browser-targets http://127.0.0.1:9222
+rea analyze-web-bundle https://ejemplo.org/programas
+```
+
+Límites que conviene tener presentes: `rea doctor` en modo `audit-wide` sale `healthy: false` porque audita también motores de binarios nativos (Hopper, Ghidra, IDA, JADX, Kuna) que acá no se usan; el veredicto que importa es el acotado (`--client pi --skill`). Los install scripts de `frida` quedaron sin ejecutar: solo afectan instrumentación dinámica de Android. `rea setup` reescribe la configuración MCP de los agentes y deja backups; se corrió solo para `pi`.
+
+Criterio de acceso: antes de automatizar una fuente verificar `robots.txt`, términos y disponibilidad de API. Las fuentes con licencia institucional o login (Pivot-RP, GrantForward, Devex) no reciben conector.
