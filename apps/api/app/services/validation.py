@@ -222,6 +222,12 @@ def validate_source_url(source: object) -> None:
 URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
     # www.caf.com: Imperva/Incapsula challenge on the detail pages.
     "caf-convocatorias",
+    # www.afdb.org y www.adb.org: Cloudflare responde 403 a todo request plano,
+    # incluidas las fichas, así que el probe no puede distinguir una URL viva
+    # de una muerta. Medido en producción: las 3 filas de AfDB quedaron sin
+    # official_url por esta causa.
+    "afdb-current-solicitations",
+    "adb-business-opportunities",
 }
 
 
