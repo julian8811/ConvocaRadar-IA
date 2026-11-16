@@ -9,6 +9,7 @@ import ipaddress
 import re
 import time
 from functools import lru_cache
+from typing import cast
 from urllib.parse import urlparse
 
 import httpx
@@ -193,8 +194,8 @@ def validate_source_url(source: object) -> None:
 
     if not isinstance(source, Source):
         # Accept duck-typing for tests
-        base_url = getattr(source, "base_url", None)
-        allowed_domains = getattr(source, "allowed_domains", None)
+        base_url = cast(str, getattr(source, "base_url", None))
+        allowed_domains = cast(list[str] | None, getattr(source, "allowed_domains", None))
     else:
         base_url = source.base_url
         allowed_domains = source.allowed_domains
@@ -206,6 +207,27 @@ def validate_source_url(source: object) -> None:
         host == allowed or host.endswith(f".{allowed}") for allowed in allowed_domains
     ):
         raise ValueError("Source URL host is outside the allowed domains")
+
+
+# ── Sources whose URL verification is not trustworthy ────────────────────
+# A plain HTTP probe (HEAD/GET, 5s timeout) is a fine dead-link detector for
+# ordinary sites, but it is meaningless for hosts behind a WAF: Imperva /
+# Incapsula answers with a challenge shell (or blocks HEAD outright), so
+# ``async_url_is_reachable`` reports False for links that are perfectly valid.
+# Prod evidence (2026-11): the caf-convocatorias connector ingested 5 correct
+# opportunities with close_date and all 5 were persisted with
+# ``official_url = NULL`` — the link was dropped by the probe, not by the
+# source. Keys listed here opt out of acting on the probe verdict; every other
+# source keeps the historical behaviour.
+URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
+    # www.caf.com: Imperva/Incapsula challenge on the detail pages.
+    "caf-convocatorias",
+}
+
+
+def url_check_is_untrusted(source_key: str | None) -> bool:
+    """True when a reachability probe verdict must not be acted on."""
+    return bool(source_key) and source_key in URL_CHECK_UNTRUSTED_SOURCE_KEYS
 
 
 _url_cache: dict[str, tuple[bool, float]] = {}
@@ -259,7 +281,9 @@ async def async_url_is_reachable(url: str) -> bool:
         else:
             response = await client.head(url, follow_redirects=True, timeout=5.0, headers=headers)
             if response.status_code in {405, 501}:
-                response = await client.get(url, follow_redirects=True, timeout=5.0, headers=headers)
+                response = await client.get(
+                    url, follow_redirects=True, timeout=5.0, headers=headers
+                )
             result = 200 <= response.status_code < 400
         _set_cached_url(url, result)
         return result

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from app.models import (
     OpportunityRevision,
     OpportunityStatus,
     OrganizationProfile,
+    Source,
 )
 from app.schemas import OpportunityCreate
 from app.services.dedup import (
@@ -41,7 +43,13 @@ from app.services.embeddings import (
     upsert_opportunity_embedding,
 )
 from app.services.scoring import calculate_score
-from app.services.validation import async_url_is_reachable, is_noise_payload, slugify, url_is_reachable
+from app.services.validation import (
+    async_url_is_reachable,
+    is_noise_payload,
+    slugify,
+    url_check_is_untrusted,
+    url_is_reachable,
+)
 
 
 def _parse_ai_close_date(value: object) -> datetime | None:
@@ -134,7 +142,10 @@ def _parse_funding_amount(
     is_co_context = False
     if country and country.strip().lower() == "colombia":
         is_co_context = True
-    if url and any(dom in url.lower() for dom in [".gov.co", ".edu.co", "fondoemprender.com", "minciencias.gov.co"]):
+    if url and any(
+        dom in url.lower()
+        for dom in [".gov.co", ".edu.co", "fondoemprender.com", "minciencias.gov.co"]
+    ):
         is_co_context = True
     if has_bare_dollar and is_co_context:
         currency = "COP"
@@ -142,7 +153,10 @@ def _parse_funding_amount(
     is_us_context = False
     if country and country.strip() in ("United States", "USA", "US"):
         is_us_context = True
-    if url and ("grants.gov" in url.lower() or (".gov" in url.lower() and "colombia" not in (country or "").lower())):
+    if url and (
+        "grants.gov" in url.lower()
+        or (".gov" in url.lower() and "colombia" not in (country or "").lower())
+    ):
         is_us_context = True
     # Defer bare $ USD assignment until after value parsing (>=500 guard); gate handles it
     # bare $ without CO/US context and no explicit currency -> remain None (rejected by gate)
@@ -311,7 +325,9 @@ async def enrich_opportunity_payload(data: OpportunityCreate) -> OpportunityCrea
     settings = get_settings()
     # LLM 100% coverage: force LLM if close_date/funding missing even when not thin,
     # or when EXTRACTION_LLM_ALWAYS flag is set (covers thin→0 goal).
-    missing_critical = (data.close_date is None and data.funding_amount_raw is None and data.open_date is None)
+    missing_critical = (
+        data.close_date is None and data.funding_amount_raw is None and data.open_date is None
+    )
     force_llm_for_missing = missing_critical or bool(settings.extraction_llm_always)
     if not raw_text or len(raw_text) < 120:
         merged = data.model_dump()
@@ -354,7 +370,7 @@ async def enrich_opportunity_payload(data: OpportunityCreate) -> OpportunityCrea
             if not merged.get("close_date") and cd:
                 merged["close_date"] = cd
         return OpportunityCreate(**merged)
-    extraction = await create_ai_extraction(raw_text)
+    extraction: dict[str, Any] = await create_ai_extraction(raw_text)
     merged = data.model_dump()
     merged["title"] = data.title or str(extraction.get("title") or merged["title"])
     merged["entity"] = data.entity or str(extraction.get("entity") or merged["entity"])
@@ -365,9 +381,7 @@ async def enrich_opportunity_payload(data: OpportunityCreate) -> OpportunityCrea
     )
     merged["categories"] = data.categories or list(extraction.get("category") or [])
     merged["topics"] = data.topics or list(extraction.get("matched_keywords") or [])
-    incoming_summary = (
-        data.summary if not is_thin_or_metadata_summary(data.summary) else ""
-    )
+    incoming_summary = data.summary if not is_thin_or_metadata_summary(data.summary) else ""
     extraction_summary = str(extraction.get("summary") or "")
     if is_thin_or_metadata_summary(extraction_summary):
         extraction_summary = ""
@@ -469,7 +483,7 @@ async def reanalyze_opportunity(
     text = opportunity_reanalysis_text(db, opportunity)
     if not text.strip():
         return opportunity
-    extraction = await create_ai_extraction(text)
+    extraction: dict[str, Any] = await create_ai_extraction(text)
     changed = False
     if force or not opportunity.summary:
         opportunity.summary = str(extraction.get("summary") or opportunity.summary)
@@ -657,12 +671,9 @@ def _update_opportunity(
     # missing raw) only when the incoming value is absent or matches the
     # stored one — never mix a new raw/currency with a different stored
     # value, never overwrite a stored value or currency.
-    values_coincide = (
-        data.funding_amount_value is None
-        or (
-            opportunity.funding_amount_value is not None
-            and data.funding_amount_value == opportunity.funding_amount_value
-        )
+    values_coincide = data.funding_amount_value is None or (
+        opportunity.funding_amount_value is not None
+        and data.funding_amount_value == opportunity.funding_amount_value
     )
     if (
         values_coincide
@@ -686,9 +697,7 @@ def _update_opportunity(
         if opportunity.close_date is None:
             opportunity.close_date = data.close_date
         elif data.close_date != opportunity.close_date:
-            _record_revision(
-                db, opportunity, "close_date", opportunity.close_date, data.close_date
-            )
+            _record_revision(db, opportunity, "close_date", opportunity.close_date, data.close_date)
             opportunity.close_date = data.close_date
     # Merge-path backfill: live scraping keeps the year-guard (bare date
     # mentions from other years stay noise), so a genuinely extracted past
@@ -747,11 +756,16 @@ async def _update_and_score(
         await upsert_opportunity_embedding(db, opportunity)
     except Exception:
         import structlog as _sl
-        _sl.get_logger(__name__).warning("embedding_upsert_failed_backfill", opportunity_id=opportunity.id)
+
+        _sl.get_logger(__name__).warning(
+            "embedding_upsert_failed_backfill", opportunity_id=opportunity.id
+        )
     if actual_org_id:
         try:
             profile = db.scalar(
-                select(OrganizationProfile).where(OrganizationProfile.organization_id == actual_org_id)
+                select(OrganizationProfile).where(
+                    OrganizationProfile.organization_id == actual_org_id
+                )
             )
             if profile:
                 calculate_score(db, opportunity, profile)
@@ -764,7 +778,9 @@ def preload_external_ids(db: Session, source_id: str) -> set[str]:
     """Bulk preload existing external_ids for a source — 1 query per source."""
     if source_id in _BULK_EXTERNAL_CACHE:
         return _BULK_EXTERNAL_CACHE[source_id]
-    rows = db.scalars(select(Opportunity.external_id).where(Opportunity.source_id == source_id)).all()
+    rows = db.scalars(
+        select(Opportunity.external_id).where(Opportunity.source_id == source_id)
+    ).all()
     cache = {r for r in rows if r}
     _BULK_EXTERNAL_CACHE[source_id] = cache
     return cache
@@ -773,6 +789,33 @@ def preload_external_ids(db: Session, source_id: str) -> set[str]:
 def clear_bulk_cache() -> None:
     _BULK_EXTERNAL_CACHE.clear()
     _EMBEDDING_HASH_CACHE.clear()
+    _SOURCE_KEY_CACHE.clear()
+
+
+#: source_id -> Source.key, filled lazily from one indexed read per source.
+#: ``create_opportunity`` runs once per candidate (hundreds per source per
+#: sweep) and only needs the key to decide whether the URL probe can be
+#: trusted, so this must never become an N+1.
+_SOURCE_KEY_CACHE: dict[str, str] = {}
+
+
+def source_key_for(db: Session, source_id: str | None) -> str | None:
+    """Resolve ``source_id`` -> ``Source.key`` (one read per source, cached).
+
+    The key is immutable for the life of a source row, so a process-level
+    cache is safe; ``clear_bulk_cache()`` (already called after each source
+    batch) drops it as well. Unknown or absent source_ids resolve to ``None``:
+    no key means no per-source opt-out, i.e. the historical behaviour.
+    """
+    if not source_id:
+        return None
+    cached = _SOURCE_KEY_CACHE.get(source_id)
+    if cached is not None:
+        return cached
+    key = db.scalar(select(Source.key).where(Source.id == source_id))
+    if key:
+        _SOURCE_KEY_CACHE[source_id] = key
+    return key
 
 
 async def create_opportunity(
@@ -786,7 +829,17 @@ async def create_opportunity(
         raise ValueError("Opportunity title looks like scraping noise")
     slug = slugify(f"{normalized_title}-{data.entity}")
     score_org_id = organization_id
-    if data.official_url and not await async_url_is_reachable(data.official_url):
+    # Per-source URL probe opt-out (T2/S2). Some sources sit behind a WAF
+    # (Imperva/Incapsula) whose challenge makes a plain HTTP probe look dead,
+    # so a NULL official_url there means "probe blocked", not "link dead"
+    # (prod evidence: 5/5 caf-convocatorias rows lost a valid link). Declared
+    # keys keep the connector's URL verbatim and skip the probe; every other
+    # source keeps the historical behaviour byte-for-byte.
+    if (
+        data.official_url
+        and not url_check_is_untrusted(source_key_for(db, data.source_id))
+        and not await async_url_is_reachable(data.official_url)
+    ):
         data = data.model_copy(update={"official_url": None})
     if data.application_url and not await async_url_is_reachable(data.application_url):
         data = data.model_copy(update={"application_url": None})
@@ -856,7 +909,10 @@ async def create_opportunity(
             await upsert_opportunity_embedding(db, existing)
         except Exception:
             import structlog as _sl
-            _sl.get_logger(__name__).warning("embedding_upsert_failed_slug", opportunity_id=existing.id)
+
+            _sl.get_logger(__name__).warning(
+                "embedding_upsert_failed_slug", opportunity_id=existing.id
+            )
         return existing
 
     # ── Create new opportunity ────────────────────────────────────────────
@@ -883,11 +939,16 @@ async def create_opportunity(
         await upsert_opportunity_embedding(db, opportunity)
     except Exception:
         import structlog as _sl
-        _sl.get_logger(__name__).warning("embedding_upsert_failed_create", opportunity_id=opportunity.id)
+
+        _sl.get_logger(__name__).warning(
+            "embedding_upsert_failed_create", opportunity_id=opportunity.id
+        )
     if score_org_id:
         try:
             profile = db.scalar(
-                select(OrganizationProfile).where(OrganizationProfile.organization_id == score_org_id)
+                select(OrganizationProfile).where(
+                    OrganizationProfile.organization_id == score_org_id
+                )
             )
             if profile:
                 calculate_score(db, opportunity, profile)
@@ -981,7 +1042,11 @@ async def enrich_opportunity_payloads_batch(
         # Confidence
         try:
             merged["confidence_score"] = round(
-                max(float(orig.confidence_score), float(data.get("confidence") or orig.confidence_score)), 2
+                max(
+                    float(orig.confidence_score),
+                    float(data.get("confidence") or orig.confidence_score),
+                ),
+                2,
             )
         except Exception:
             pass
