@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from collections.abc import Sequence
 from collections import Counter
 from datetime import UTC, datetime
 
@@ -88,7 +89,7 @@ URL_CHECK_WARMUP_CONCURRENCY = 16
 URL_CHECK_WARMUP_TIMEOUT_SECONDS = 15.0
 
 
-async def _warm_url_cache(urls: list[str | None]) -> None:
+async def _warm_url_cache(urls: Sequence[str | None], *, deadline: float | None = None) -> None:
     """Best-effort concurrent pre-flight of persist url-checks.
 
     Calls the same ``async_url_is_reachable`` (same 24h TTL cache) the
@@ -96,12 +97,27 @@ async def _warm_url_cache(urls: list[str | None]) -> None:
     HEADs become one bounded wave. Any failure is swallowed: the serial
     loop re-checks through the cache-or-fresh path regardless, so
     semantics are identical with or without the warmup.
+
+    ``deadline`` is the persist ``time.monotonic()`` instant. The wave is
+    sized from the budget it actually has — ``max(WARMUP_FLOOR, half of the
+    remaining budget)``, never past the deadline — instead of the flat
+    ``URL_CHECK_WARMUP_TIMEOUT_SECONDS`` window. Measured (TED-shape: 70
+    distinct URLs, 5s/probe, 16 slots): the flat 15s cap probed 32 URLs and
+    left 38 to the serial loop, i.e. 190s of serial tail inside a 180s
+    per-source budget. ``None`` keeps the historical fixed window.
     """
     from app.services.validation import async_url_is_reachable
 
     distinct = sorted({url for url in urls if url})
     if not distinct:
         return
+    timeout = URL_CHECK_WARMUP_TIMEOUT_SECONDS
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        # Cap at half the remaining budget: the persist loop still needs its
+        # own half to write what the wave resolves. Never exceed the deadline,
+        # and keep the historical floor when the budget is large enough.
+        timeout = max(1.0, min(max(URL_CHECK_WARMUP_TIMEOUT_SECONDS, remaining * 0.5), remaining))
     semaphore = asyncio.Semaphore(URL_CHECK_WARMUP_CONCURRENCY)
 
     async def _one(url: str) -> None:
@@ -114,7 +130,7 @@ async def _warm_url_cache(urls: list[str | None]) -> None:
     try:
         await asyncio.wait_for(
             asyncio.gather(*(_one(url) for url in distinct)),
-            timeout=URL_CHECK_WARMUP_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
     except Exception:
         pass
@@ -166,7 +182,14 @@ async def _scrape_candidates(
 
     Fetches raw data from the source connector, parses candidates,
     filters noise, validates, and normalizes into OpportunityCreate list.
+
+    Detail enrichment is bounded by what is LEFT of the per-source budget
+    (same formula the ``wait_for`` wrapper uses), not by the flat 120s walk, so
+    a slow host degrades to partial enrichment instead of spending the persist
+    budget (measured: a 90s source ended with 0 items persisted). The
+    signature stays ``(source, stats)``: callers and test doubles keep working.
     """
+    _t0 = time.monotonic()
     from app.connectors.factory import connector_for
 
     connector = connector_for(
@@ -247,9 +270,19 @@ async def _scrape_candidates(
     # E1/E4/E11 pilot detail enrichment: innpulsa / grants-gov (/minciencias
     # gated, triage pending) plus fapesp-brasil (SSR batch) and
     # developmentaid-tenders (bounded render; plain fetch is CF-blocked).
-    # Bounded by extraction_detail_limit inside
-    # enrich_candidates_batch; non-pilot keys pass through untouched.
-    candidates = await enrich_pilot_candidates(source.key, candidates)
+    # Bounded by extraction_detail_limit inside enrich_candidates_batch;
+    # non-pilot keys pass through untouched. The walk only gets what is left
+    # of the per-source budget, so detail enrichment can never become the
+    # reason the persist phase finds no time.
+    _settings = get_settings()
+    _phase_budget = float(
+        min(
+            max(_settings.scraping_max_source_seconds, 30),
+            int(_settings.per_connector_timeout_seconds),
+        )
+    )
+    _enrich_budget = max(1.0, _phase_budget - (time.monotonic() - _t0))
+    candidates = await enrich_pilot_candidates(source.key, candidates, budget_s=_enrich_budget)
     if stats is not None:
         stats["detail_enriched"] = sum(
             1
@@ -630,7 +663,10 @@ async def _persist_opportunities(
     # Concurrent pre-flight of the serial url-checks below (same function,
     # same cache — best-effort, never blocks persistence on failure).
     try:
-        await _warm_url_cache([o.official_url for o in kept] + [o.application_url for o in kept])
+        await _warm_url_cache(
+            [o.official_url for o in kept] + [o.application_url for o in kept],
+            deadline=deadline,
+        )
     except Exception:
         pass
     created = 0

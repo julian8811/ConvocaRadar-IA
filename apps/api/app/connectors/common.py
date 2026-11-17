@@ -4,6 +4,7 @@ import asyncio
 import html
 import re
 import socket
+import time
 from collections.abc import Callable, Sequence
 from datetime import datetime
 import unicodedata
@@ -2715,47 +2716,150 @@ def infer_country_from_entity(entity_name: str | None, official_url: str | None 
     return "Por validar"
 
 
+#: Worst-case wall time one detail fetch can burn: the 15s request cap inside
+#: ``enrich_from_detail_page`` plus its 10s slack. A *bounded* walk never
+#: starts a fetch with less than this left, so a budget cut degrades to
+#: partial enrichment instead of the outer per-source ``wait_for`` killing the
+#: whole run (measured: a 90s source spending the flat 120s walk ended with 0
+#: items persisted).
+_DETAIL_FETCH_START_MARGIN_S: float = DETAIL_PAGE_TIMEOUT + 10.0
+
+
+def _detail_slot_count(url: str) -> int:
+    """Concurrent detail fetches the domain budget grants for *url*'s host.
+
+    Read-only: the walk sizes its own pool to the slots the budget would give,
+    so ``fetch_httpx_text`` always finds a free slot and never refuses with
+    "Domain budget exhausted" — the denial storm that made this walk serial
+    (E20). Falls back to 1 (fully sequential, the old behaviour) when the
+    budget cannot be read.
+    """
+    try:
+        from app.scraper.domain_budget import get_domain_budget
+
+        return max(1, int(get_domain_budget().max_concurrent_for(url)))
+    except Exception:
+        return 1
+
+
+#: Detail-page extraction cache, keyed by URL.
+#:
+#: ``enrich_pilot_candidates`` re-selects the same missing fichas on every run
+#: (the filter and its window are stable by design), so back-to-back runs
+#: refetched byte-identical pages: 5 fetches x ~0.2s of pure waste, and up to
+#: 5 x 25s when the host hangs. Only *successful* extractions are stored (a
+#: failure must be retried, never cached as empty), the merge stays gap-fill
+#: only, and the TTL bounds staleness on a page that changed.
+_DETAIL_EXTRACTION_CACHE_TTL_S: float = 1800.0
+_DETAIL_EXTRACTION_CACHE_MAX: int = 256
+_DETAIL_EXTRACTION_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+def clear_detail_extraction_cache() -> None:
+    """Drop every cached detail extraction (tests and admin resets)."""
+    _DETAIL_EXTRACTION_CACHE.clear()
+
+
+def _cached_detail_extraction(url: str) -> dict | None:
+    """Return a fresh cached extraction for *url*, or ``None`` to go fetch."""
+    entry = _DETAIL_EXTRACTION_CACHE.get(url)
+    if entry is None:
+        return None
+    stored_at, detail = entry
+    if (time.monotonic() - stored_at) > _DETAIL_EXTRACTION_CACHE_TTL_S:
+        _DETAIL_EXTRACTION_CACHE.pop(url, None)
+        return None
+    # Re-insert to keep the dict ordered by recency (LRU eviction below).
+    _DETAIL_EXTRACTION_CACHE.pop(url, None)
+    _DETAIL_EXTRACTION_CACHE[url] = (stored_at, detail)
+    return detail
+
+
+def _store_detail_extraction(url: str, detail: dict) -> None:
+    """Cache a non-empty extraction; a title-less page carries nothing to reuse."""
+    if not detail.get("title"):
+        return
+    while len(_DETAIL_EXTRACTION_CACHE) >= _DETAIL_EXTRACTION_CACHE_MAX:
+        _DETAIL_EXTRACTION_CACHE.pop(next(iter(_DETAIL_EXTRACTION_CACHE)), None)
+    _DETAIL_EXTRACTION_CACHE[url] = (time.monotonic(), detail)
+
+
 async def enrich_candidates_batch(
     candidates: list[OpportunityCandidate],
     max_fetches: int | None = None,
+    *,
+    budget_s: float | None = None,
 ) -> list[OpportunityCandidate]:
     """Batch-enrich low-confidence candidates by fetching detail pages.
 
     Fetches up to ``max_fetches`` detail pages, extracts close_date,
     funding_amount, and title, then returns an enriched copy of the full
-    candidate list.
+    candidate list. Order and count are preserved and the merge is gap-fill
+    only, so a field that arrived in the listing always wins.
+
+    Concurrency: pages for the same host run in parallel up to that host's
+    ``domain_budget`` slot count and never above it. E20 made this walk serial
+    because a 25-wide gather starved the per-host budget (1-2 slots) and
+    ``fetch_httpx_text`` refused the excess; sizing the pool *from* the budget
+    keeps that guarantee and removes the serial cost (measured, 70 pages of
+    0.2s: 14.2s serial vs 7.2s with 2 slots/host).
+
+    ``budget_s`` bounds the walk by wall time; ``None`` keeps the historical
+    flat ``_DETAIL_BATCH_TIMEOUT_S`` cap and start behaviour. With a bounded
+    budget no fetch is started once less than
+    ``_DETAIL_FETCH_START_MARGIN_S`` remains.
     """
     from copy import deepcopy
 
     limit = max_fetches if max_fetches is not None else int(get_settings().extraction_detail_limit)
-    to_enrich = candidates[:limit]
-
-    # E20: walk the window SEQUENTIALLY, not concurrently. The domain
-    # budget (DomainBudgetManager) grants 1-2 concurrent slots per host
-    # (fallback 2; fapesp.br 1) and fetch_httpx_text raises "Domain budget
-    # exhausted" past capacity — a 25-wide gather filled ~1-2 details per
-    # run (live novo 2/111, fapesp funding 1/124) instead of the intended
-    # window. Sequential fetches always find a free slot; denials stay
-    # free (no burst burn), so the weekly cap self-throttles instead of
-    # starving listings. Bounded by _DETAIL_BATCH_TIMEOUT_S so a half-down
-    # host degrades to partials, never to a source timeout.
-    url_to_data: dict[str, dict | None] = {}
+    queue: list[str] = []
     seen_urls: set[str] = set()
-    try:
-        async with asyncio.timeout(_DETAIL_BATCH_TIMEOUT_S):
-            for candidate in to_enrich:
-                url = candidate.official_url
-                if not url or url in seen_urls:
-                    continue
-                seen_urls.add(url)
-                try:
-                    detail = await enrich_from_detail_page(url)
-                except Exception:
-                    detail = None
-                if isinstance(detail, dict) and detail.get("title"):
-                    url_to_data.setdefault(url, detail)
-    except TimeoutError:
-        pass
+    for candidate in candidates[:limit]:
+        url = candidate.official_url
+        if not url or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        queue.append(url)
+
+    loop = asyncio.get_running_loop()
+    bounded = budget_s is not None
+    budget = max(0.0, budget_s) if bounded else _DETAIL_BATCH_TIMEOUT_S
+    deadline = loop.time() + budget
+    start_margin = _DETAIL_FETCH_START_MARGIN_S if bounded else 0.0
+    semaphores: dict[str, asyncio.Semaphore] = {}
+    url_to_data: dict[str, dict | None] = {}
+
+    def _semaphore_for(url: str) -> asyncio.Semaphore:
+        host = (urlparse(url).hostname or "").lower()
+        semaphore = semaphores.get(host)
+        if semaphore is None:
+            semaphore = asyncio.Semaphore(_detail_slot_count(url))
+            semaphores[host] = semaphore
+        return semaphore
+
+    async def _one(url: str) -> None:
+        async with _semaphore_for(url):
+            cached = _cached_detail_extraction(url)
+            if cached is not None:
+                url_to_data.setdefault(url, cached)
+                return
+            if deadline - loop.time() <= start_margin:
+                return
+            try:
+                detail = await enrich_from_detail_page(url)
+            except Exception:
+                detail = None
+            if isinstance(detail, dict) and detail.get("title"):
+                url_to_data.setdefault(url, detail)
+                _store_detail_extraction(url, detail)
+
+    if queue:
+        try:
+            async with asyncio.timeout(max(0.05, budget)):
+                await asyncio.gather(*(_one(url) for url in queue))
+        except TimeoutError:
+            # Half-down host: keep whatever completed and degrade to partials.
+            pass
 
     enriched: list[OpportunityCandidate] = []
     for c in candidates:
@@ -2870,6 +2974,8 @@ def _candidate_needs_detail_enrichment(candidate: OpportunityCandidate) -> bool:
 async def enrich_pilot_candidates(
     source_key: str,
     candidates: list[OpportunityCandidate],
+    *,
+    budget_s: float | None = None,
 ) -> list[OpportunityCandidate]:
     """Enrich pilot-source candidates from their detail pages.
 
@@ -2881,7 +2987,9 @@ async def enrich_pilot_candidates(
 
     At most ``DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN`` missing candidates
     are fetched per run (first in stable order); the rest pass through
-    untouched and are retried on later runs.
+    untouched and are retried on later runs. ``budget_s`` is the wall time the
+    caller still has for enrichment; it bounds the detail walk so a slow host
+    degrades to partial enrichment instead of eating the persist budget.
     """
     if source_key not in DETAIL_ENRICHMENT_PILOT_KEYS:
         return candidates
@@ -2895,7 +3003,9 @@ async def enrich_pilot_candidates(
             return await enrich_developmentaid_render(candidates)
         except Exception:
             return candidates
-    enriched = await enrich_candidates_batch(missing[:DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN])
+    enriched = await enrich_candidates_batch(
+        missing[:DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN], budget_s=budget_s
+    )
     if not enriched:
         return candidates
     by_url: dict[str, OpportunityCandidate] = {}

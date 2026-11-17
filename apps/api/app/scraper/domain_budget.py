@@ -80,7 +80,9 @@ class DomainBudgetManager:
         # Burst / daily cap tracking (023 S3) — per-domain counter with window
         self._burst_counts: dict[str, int] = {}
         self._burst_window_start: dict[str, float] = {}
-        self._burst_window_seconds: float = 604800.0  # 7d window for throttle_max_per_day (spec 023: burst 7d)
+        self._burst_window_seconds: float = (
+            604800.0  # 7d window for throttle_max_per_day (spec 023: burst 7d)
+        )
 
     # ------------------------------------------------------------------
     # Public API
@@ -160,6 +162,16 @@ class DomainBudgetManager:
             return delay_seconds - elapsed
         return 0.0
 
+    def max_concurrent_for(self, url: str) -> int:
+        """Return the concurrent slot count configured for *url*'s domain.
+
+        Read-only companion of :meth:`acquire`: callers that want to run N
+        requests in parallel can size their own worker pool from this number so
+        they never call ``acquire`` past capacity (a denial means a refused
+        request, not a queued one). Thread-safe: reads the config only.
+        """
+        return self._max_concurrent_for(self._domain_from_url(url))
+
     def handle_429(self, url: str, retry_after: str | float | None) -> float:
         """Record 429 Retry-After for domain — returns effective delay.
 
@@ -174,7 +186,9 @@ class DomainBudgetManager:
         delay = max(1.0, min(delay, 60.0))
         domain = self._domain_from_url(url)
         with self._lock:
-            self._last_times[domain] = time.monotonic() + delay - self._config_for(domain).get("delay_seconds", 0)
+            self._last_times[domain] = (
+                time.monotonic() + delay - self._config_for(domain).get("delay_seconds", 0)
+            )
         try:
             from app.scraper import metrics as _metrics
 
@@ -201,7 +215,13 @@ class DomainBudgetManager:
     def burst_exceeded(self, url: str) -> bool:
         domain = self._domain_from_url(url)
         try:
-            limit = int(getattr(__import__("app.core.config", fromlist=["get_settings"]).get_settings(), "throttle_max_per_day", 150))
+            limit = int(
+                getattr(
+                    __import__("app.core.config", fromlist=["get_settings"]).get_settings(),
+                    "throttle_max_per_day",
+                    150,
+                )
+            )
         except Exception:
             limit = 150
         with self._lock:
