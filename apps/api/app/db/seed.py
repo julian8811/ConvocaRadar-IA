@@ -4416,10 +4416,10 @@ def seed_default_sources(
             # navegador** (captura HAR: 1×403 en el listado y 0 llamadas a
             # SearchStax), así que el widget nunca monta. Con 5 corridas vacías
             # el auto-pause la apaga sola.
-                        # Apagada por decisión del usuario (2026-11-17): Cloudflare da
+            # Apagada por decisión del usuario (2026-11-17): Cloudflare da
             # 403 también al navegador, así que el widget nunca monta y la
             # fuente rinde 0. Ver L9 en el documento del feature.
-"enabled": False,
+            "enabled": False,
         },
         {
             "key": "afdb-current-solicitations",
@@ -4965,6 +4965,227 @@ def seed_default_sources(
             # candidatos como close-date-unknown. Encender = decisión del dueño del
             # catálogo (datos parciales y sin fecha), no del conector.
             "enabled": False,
+        },
+        {
+            "key": "anr-france",
+            "name": "ANR — Appels à projets (France)",
+            "base_url": "https://anr.fr/fr/appels/",
+            "country": "France",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "france"],
+            "allowed_domains": ["anr.fr", "www.anr.fr"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): GET /fr/appels/ -> 200,
+            # 493.707 bytes y 23 tarjetas div.card.appel; 17 con rango numérico
+            # dd/mm/aaaa en div.date (p. ej. EP PerMed 16/11/2026 - 25/05/2027).
+            # Las 6 pre-annonces sólo publican ventana mes-a-mes -> close_date
+            # None + marca close-date-unknown. HTTP plano, sin navegador.
+            # robots.txt legible (200, 569 bytes): prohíbe /rss/, /*?q= y las
+            # rutas de búsqueda; /fr/appels/ no está cubierto. El feed
+            # /rss/?aap se probó y se descarta por dos motivos: robots lo
+            # prohíbe y sólo trae pubDate, no el cierre. Ojo con el UA: el WAF
+            # corta la conexión TLS con "Chrome/125.0.0.0" (medido 3/3 fallos
+            # con 125 y 3/3 OK con 126), por eso el conector fija un UA estable.
+            "enabled": True,
+        },
+        {
+            "key": "arc-australia",
+            "name": "ARC — Scheme Calendar (Australia)",
+            "base_url": "https://www.arc.gov.au/funding-research/ARC_scheme-calendar",
+            "country": "Australia",
+            "region": "Oceania",
+            "source_type": "html",
+            "category": ["grants", "research", "australia"],
+            "allowed_domains": ["arc.gov.au", "www.arc.gov.au"],
+            "scraping_frequency": "daily",
+            # DISABLED — no verificable desde esta red (2026-11-17):
+            # www.arc.gov.au resuelve (Akamai) y no devuelve un byte. curl
+            # --http1.1 agota 40 s; Chromium falla con
+            # net::ERR_HTTP2_PROTOCOL_ERROR y con --disable-http2 agota 40 s en
+            # HTTPS y en HTTP; httpx da ReadTimeout. robots.txt tampoco se lee
+            # (mismo timeout), así que la política no es verificable por máquina
+            # y la fuente va apagada. El conector y su fixture están: el fixture
+            # es el markup archivado por Internet Archive (snapshot
+            # 20260116171712), no una respuesta servida hoy, así que el parseo
+            # queda verificado y el fetch en vivo pendiente. Las convocatorias
+            # abiertas del ARC se publican en GrantConnect (grants.gov.au), ya
+            # cubierto por grantconnect-au: este conector aporta el calendario de
+            # rondas, que GrantConnect no tiene.
+            "enabled": False,
+        },
+        {
+            "key": "cihr-canada",
+            "name": "CIHR — Upcoming funding opportunities (Canada)",
+            "base_url": "https://cihr-irsc.gc.ca/e/51605.html",
+            "country": "Canada",
+            "region": "North America",
+            "source_type": "html",
+            "category": ["health", "research", "grants", "canada"],
+            "allowed_domains": ["cihr-irsc.gc.ca"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): GET /e/51605.html -> 200,
+            # 17.775 bytes, dos paneles <details> con 13 avisos enlazados a
+            # fichas /e/<id>.html del propio dominio. Sin feed: /rss, /rss.xml,
+            # /sitemap.xml, /en/rss.xml y /e/rss.xml dan 404. robots.txt legible
+            # (200, 371 bytes): prohíbe /cgi-bin/, /web/social_media,
+            # /web/secure, /lms/ y dos PDF; /e/ no está cubierto. Caveat: esta
+            # página NO publica plazos; los plazos reales viven en ResearchNet
+            # (www.researchnet-recherchenet.ca, host de terceros fuera de
+            # allowed_domains) y en las fichas son casi siempre mes-año
+            # ("April 2027", "Winter 2027"). Medido en las 12 fichas: sólo 2
+            # tenían día completo y en ambas extract_close_date devolvía la
+            # "Funding Start Date", no el plazo; por eso el conector emite
+            # close_date None + marca close-date-unknown en vez de inventar.
+            "enabled": True,
+        },
+        {
+            "key": "nwo-netherlands",
+            "name": "NWO — Calls for proposals (Netherlands)",
+            "base_url": "https://www.nwo.nl/en/calls",
+            "country": "Netherlands",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "netherlands"],
+            "allowed_domains": ["nwo.nl", "www.nwo.nl"],
+            "scraping_frequency": "daily",
+            # Acceso intermitente (2026-11-17): la primera sonda dio 403 en todo
+            # el host, robots.txt incluido (403 HTML, 239 bytes) con curl y con
+            # Chromium; minutos después robots.txt (200, 2.317 bytes, plantilla
+            # Drupal) y /en/calls (200, 440.878 bytes, 12 li.list-item)
+            # respondieron bien desde la misma red. robots.txt no prohíbe
+            # /en/calls (sólo /core/, /profiles/, /admin/, /search/, /user/*,
+            # /media/oembed), así que se habilita. Caveat medido: en la página
+            # viva las tarjetas publican Status/Budget y ningún plazo (0/12 con
+            # fecha), y 9 de 12 están "Closed"; el conector descarta las cerradas
+            # y marca el resto close-date-unknown. El plazo, cuando existe, va en
+            # div.highlight (span.card__subtitle "Upcoming submission date" /
+            # "Closing date"): visible en el snapshot archivado
+            # (20260827142053) y soportado por el parser.
+            "enabled": True,
+        },
+        {
+            "key": "fct-portugal",
+            "name": "FCT — Concursos abertos (Portugal)",
+            "base_url": "https://www.fct.pt/concursos/?tab=open",
+            "country": "Portugal",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "portugal"],
+            "allowed_domains": ["fct.pt", "www.fct.pt"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el listado ?tab=open -> 200,
+            # 101.109 bytes y 4 article.calendar; cada ficha /concursos/<slug>
+            # trae div.timeline con "04 novembro 2026 (09h) / Abertura de
+            # candidaturas" y "20 janeiro 2027 (13h) / Encerramento das
+            # candidaturas" (las 4 fichas leídas). El listado NO sirve para el
+            # día: lo pinta como imagen (number-N.svg) y sólo publica mes/año. Se
+            # probaron /rss (HTML del sitio), /feed, /feed/ y ?feed=rss2 (404) y
+            # /wp-json/wp/v2/types: el WordPress no expone tipo de contenido para
+            # concursos, así que la API REST no aplica. robots.txt legible (200,
+            # 115 bytes): sólo /wp-admin/ y /wp-login.php. Una corrida = 1
+            # listado + hasta 8 fichas.
+            "enabled": True,
+        },
+        {
+            "key": "aka-finland",
+            "name": "Research Council of Finland — Calls for applications",
+            "base_url": (
+                "https://www.aka.fi/en/research-funding/apply-for-funding/calls-for-applications/"
+            ),
+            "country": "Finland",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "finland"],
+            "allowed_domains": ["aka.fi", "www.aka.fi"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200, 49.424 bytes, 11
+            # bloques div.application-box con "Call opens" (div.app-start) y
+            # "Call closes" (div.app-end); 10/11 con fecha de cierre real
+            # (18 Nov 2026, 30 November 2026, 15 Dec 2026, 10 Jan 2027, …). El
+            # único sin día ("Early November (pre-proposals)") sale con
+            # close_date None + marca. /rss, /feed, /api/ y ?feed=rss2 dan 404:
+            # el sitio sólo publica Sitemap.xml. robots.txt legible (200, 63
+            # bytes): "User-agent: *" + "Allow: /". HTTP plano, sin navegador.
+            "enabled": True,
+        },
+        {
+            "key": "tubitak-turkey",
+            "name": "TÜBİTAK — Duyurular (Türkiye)",
+            "base_url": "https://tubitak.gov.tr/tr/rss.xml",
+            "country": "Türkiye",
+            "region": "Europe",
+            "source_type": "rss",
+            "category": ["grants", "research", "turkey"],
+            "allowed_domains": ["tubitak.gov.tr", "www.tubitak.gov.tr"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): /tr/rss.xml -> 200
+            # application/rss+xml, 72.913 bytes y 10 ítems. /tr/rss.xml en la
+            # raíz es una página de redirección HTML: hay que seguirla. Las
+            # fichas /tr/duyuru/<slug> -> 200 (~70 KB) publican el plazo en el
+            # bloque "Çağrı Takvimi": "… için Son Tarih: 27 Ocak 2027 (23.59,
+            # TSİ)"; 4/10 ítems con plazo reconocible. Los meses y etiquetas
+            # turcas no están en el vocabulario del extractor compartido: el
+            # conector traduce mes a ISO y "Son Tarih" a "Deadline" antes de
+            # llamar a extract_close_date (normalización, no invención); si no
+            # reconoce la fecha deja close_date None + marca. robots.txt legible
+            # (200, plantilla Drupal): /tr/rss.xml y /tr/duyuru/ no están
+            # cubiertos. Una corrida = 1 feed + hasta 10 fichas.
+            "enabled": True,
+        },
+        {
+            "key": "snf-switzerland",
+            "name": "SNSF — Open calls (Switzerland)",
+            "base_url": "https://www.snf.ch/en/LlLsqrrZVo4EqWui/page/open-calls",
+            "country": "Switzerland",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "switzerland"],
+            "allowed_domains": ["snf.ch", "www.snf.ch"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el HTTP plano recibe 194 KB
+            # de shell SPA sin ni un article.topic-teaser; con Chromium
+            # aparecen 7 tarjetas. Render-first, con degradación a [] cuando no
+            # hay navegador (CI). /rss, /feed, /en/rss y /en/feed dan 404;
+            # /api/sitemap -> 200 (4,7 MB) y robots.txt lo autoriza. robots.txt
+            # legible (200, 178 bytes): Allow / con Disallow /api,
+            # /media-noindex y /SiteCollectionDocuments; no se usa ningún /api.
+            # Caveat: los 7 calls abiertos son rolling — el footer dice
+            # "Submission deadline: Anytime" (o "No application necessary"),
+            # así que los 7 salen con close_date None + marca close-date-unknown.
+            "enabled": True,
+        },
+        {
+            "key": "ncn-poland",
+            "name": "NCN — Otwarte konkursy (Poland)",
+            "base_url": "https://ncn.gov.pl/",
+            "country": "Poland",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "poland"],
+            "allowed_domains": ["ncn.gov.pl"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): la portada (200, 66 KB) trae
+            # el bloque "Otwarte konkursy" con 8 <li class="call">, cada uno con
+            # el enlace /ogloszenia/konkursy/<slug> y la fecha de cierre legible
+            # por máquina en <time datetime="2026-12-15T12:00:00Z">. Una sola
+            # petición por corrida, a propósito: ncn.gov.pl está detrás de
+            # Imperva/Incapsula y cualquier petición posterior que lleve su
+            # cookie (visid_incap_*/incap_ses_*) recibe 403 en el cliente
+            # compartido (medido: home 200 → ficha 403, con y sin espera de 2 s,
+            # con y sin Connection: close; cookie limpia o cliente nuevo → 200).
+            # /rss.xml -> 200 pero es el feed de noticias (/aktualnosci/), sin
+            # plazos; /ogloszenia-o-konkursach -> 302 a página de error;
+            # /konkursy-krajowe es el archivo histórico. robots.txt legible
+            # (200, 2 KB, plantilla Drupal): la portada y
+            # /ogloszenia/konkursy/ no están cubiertas.
+            # Caveat medido el mismo día: después de ~20 peticiones de sondeo,
+            # ncn.gov.pl pasó a responder 302 en bucle (50 redirects) y luego 403
+            # a cualquier UA desde esta IP; el fetch que valida la fuente (200,
+            # 66 KB, 8 <time> con fecha) es anterior a ese bloqueo temporario del
+            # WAF. Si en producción la fuente rinde 0 de forma sostenida, el
+            # auto-pause la apaga.
+            "enabled": True,
         },
     ]
 

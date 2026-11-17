@@ -117,6 +117,33 @@ from app.connectors.devpost import (  # noqa: F401 — @register side effect
 from app.connectors.yet2 import (  # noqa: F401 — @register side effect
     Yet2Connector,
 )
+from app.connectors.anr import (  # noqa: F401 — @register side effect
+    AnrFranceConnector,
+)
+from app.connectors.arc import (  # noqa: F401 — @register side effect
+    ArcAustraliaConnector,
+)
+from app.connectors.cihr import (  # noqa: F401 — @register side effect
+    CihrCanadaConnector,
+)
+from app.connectors.nwo import (  # noqa: F401 — @register side effect
+    NwoNetherlandsConnector,
+)
+from app.connectors.fct import (  # noqa: F401 — @register side effect
+    FctPortugalConnector,
+)
+from app.connectors.aka import (  # noqa: F401 — @register side effect
+    AkaFinlandConnector,
+)
+from app.connectors.tubitak import (  # noqa: F401 — @register side effect
+    TubitakTurkeyConnector,
+)
+from app.connectors.snf import (  # noqa: F401 — @register side effect
+    SnfSwitzerlandConnector,
+)
+from app.connectors.ncn import (  # noqa: F401 — @register side effect
+    NcnPolandConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

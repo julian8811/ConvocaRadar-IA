@@ -231,6 +231,11 @@ URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
     # ted.europa.eu: responde 405 + challenge de AWS WAF a todo request plano,
     # así que el probe anularía un link válido (mismo caso que CAF/AfDB/ADB).
     "ted-search",
+    # arc-australia: inalcanzable (timeouts HTTPS/HTTP, robots ilegible).
+    # nwo-netherlands y ncn-poland: WAF intermitente (403/302 en ráfaga).
+    "arc-australia",
+    "nwo-netherlands",
+    "ncn-poland",
     # www.fundsforngos.org: Cloudflare managed challenge incluso al navegador.
     "fundsforngos",
     # canada.ca: Akamai descarta el HTTP plano desde esta red; las fichas viven

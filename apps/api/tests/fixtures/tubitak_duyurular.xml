@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixture sanitizado de https://tubitak.gov.tr/tr/rss.xml (feed real de
+     duyurular servido el 2026-11-17, 200, 72.913 bytes). Se conservan 3
+     <item> reales con title/link/pubDate/description tal como los sirve el
+     sitio; el resto del feed se recortó. -->
+<rss version="2.0" xml:lang="tr" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+<title>TÜBİTAK Duyurular</title>
+<link>https://tubitak.gov.tr/tr/rss.xml</link>
+<description>TÜBİTAK duyuruları</description>
+<item>
+  <title>Kişiselleştirilmiş Tıp Avrupa Ortaklığı 2027 Yılı Çağrısı Açıldı</title>
+  <link>https://tubitak.gov.tr/tr/duyuru/kisisellestirilmis-tip-avrupa-ortakligi-2027-yili-cagrisi-acildi</link>
+  <description>
+&lt;span&gt;Kişiselleştirilmiş Tıp Avrupa Ortaklığı 2027 Yılı Çağrısı Açıldı&lt;/span&gt;
+
+&lt;span&gt;&lt;span&gt;utku.cetin&lt;/span&gt;&lt;/span&gt;
+
+&lt;span&gt;&lt;time datetime="2026-11-10T16:21:56+03:00" title="Salı, Kasım 10, 2026 - 16:21 [+03:0016+03:00 30ösTue, 10 Nov 2026 16:21:56 +03002104 b21ç211121]" class="datetime"&gt;Sa, 11/10/2026 - 16:21&lt;/time&gt;
+&lt;/span&gt;
+
+      &lt;div class="field field--name-field-fotograflar field--type-image field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;img loading="lazy" src="https://tubitak.gov.tr/sites/default/files/styles/original/public/2026-11/kisisellestirilmis-tip-web.jpg.jpeg.webp?itok=U9L4uvHc" width="1533" height="857" alt="Haber" class="image-style-original"&gt;
+
+
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+            &lt;div class="field field--name-field-ozet field--type-string-long field--label-hidden field__item"&gt;Kişiselleştirilmiş Tıp için Avrupa Ortaklığı’nın “Kişiselleştirilmiş Tıp Yaklaşımı için Hücre ve Gen Tedavileri (CGT4PM2027)” başlıklı 2027 yılı çağrısı açılmıştır. &lt;/div&gt;
+      
+      &lt;div class="field field--name-field-bilesenler field--type-entity-reference-revisions field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;div class="paragraph paragraph--type--duz-metin paragraph--view-mode--default" id="paragraph-id--7942"&gt;
+          
+            &lt;div class="field field--name-field-icerik field--type-text-long field--label-hidden field__item"&gt;&lt;p class="text-align-justify"&gt;Kişiselleştirilmiş Tıp için Avrupa Ortaklığı (European Partnership for Personalised Medicine-EP PerMed), kişiselleştirilmiş tıp alanındaki araştırmalara ve yenilikçi yaklaşımlara destek verilmesini ve sağlık sisteminin güçlendirilmesini hedeflemektedir.&lt;/p&gt;&lt;p class="text-align-justify"&gt;EP PerMed JTC2027 çağrısı kişiselleştirilmiş tıp yaklaşımı kapsamında insan sağlığına yönelik yenilikçi hücre ve gen tedavilerinin geliştirilmesi ve doğrulanmasını amaçlamaktadır.&amp;nbsp;&lt;/p&gt;&lt;p class="text-align-justify"&gt;Proje önerilerinde aşağıdaki yaklaşımlardan en az birinin kullanılması zorunludur:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p class="text-align-justify"&gt;Somatik hücre tedavileri: Kök hücreler, organoidler veya bağışıklık sistemi hücreleri gibi canlı hücrelerin tedavi amacıyla kullanılması&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p class="text-align-justify"&gt;Gen tedavileri: Viral veya viral olmayan vektörler ya da genom düzenleme yoluyla gen eklenmesi, değiştirilmesi veya baskılanması&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p class="text-align-justify"&gt;Birleşik hücre ve gen tedavileri: Tedavi amacıyla hastaya uygulanmadan önce genetik olarak değiştirilmiş hücrelerin kullanılması&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p class="text-align-justify"&gt;Yeni biyolojik ürünler: mRNA, diğer nükleik asit temelli yöntemler ve gen temelli tedavilerde taşıyıcı olarak kullanılan hücre dışı veziküller&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p class="text-align-justify"&gt;Çok ortaklı uluslararası konsorsiyumlar tarafından sunulacak proje önerilerinin destekleneceği JTC2027 Çağrısı iki aşamalı bir başvuru sürecine sahiptir. Çağrı sekretaryasına iletilecek uluslararası proje başvurularının yanı sıra projelerde Türkiye’den yer alacak araştırmacılar tarafından TÜBİTAK’a &lt;a href="https://uidb-pbs.tubitak.gov.tr/" target="_blank"&gt;Proje Başvuru Sistemi&lt;/a&gt; üzerinden ulusal proje başvurusu yapılması da zorunludur.&amp;nbsp;&lt;/p&gt;&lt;p class="text-align-justify"&gt;Söz konusu çağrı kapsamında ülkemizden sunulacak proje önerileri, TÜBİTAK 1071 Uluslararası Araştırma Fonlarından Yararlanma Kapasitesinin ve Uluslararası Ar-Ge İşbirliklerine Katılımın Artırılmasına Yönelik Destek Programı kapsamında desteklenecektir.&lt;/p&gt;&lt;p class="text-align-justify"&gt;Çağrı hakkında detaylı bilgilerin yer aldığı ulusal ve uluslararası çağrı dokümanları aşağıda paylaşılmıştır.&lt;/p&gt;&lt;p class="text-align-justify"&gt;&lt;strong&gt;Çağrı Takvimi:&amp;nbsp;&lt;/strong&gt;&lt;/p&gt;&lt;p class="text-align-justify"&gt;Uluslararası Kısa Proje Önerilerinin Çağrı Sekretaryasına Sunulması için Son Tarih: &lt;strong&gt;20 Ocak 2027&lt;/strong&gt; &lt;strong&gt;(14.00, CET)&lt;/strong&gt;&lt;/p&gt;&lt;p class="text-align-justify"&gt;1.&amp;nbsp;Aşama Proje Önerileri TÜBİTAK Ulusal Başvurusu için&amp;nbsp;Son Tarih: &lt;strong&gt;27 Ocak 2027&amp;nbsp;(23.59, TSİ)&lt;/strong&gt;&lt;/p&gt;&lt;p class="text-align-justify"&gt;2.&amp;nbsp;Aşama Önerilerinin Çağrı Sekretaryasına Sunulması için Son Tarih: &lt;strong&gt;25 Mayıs 2027 (14.00, CEST)&lt;/strong&gt;&lt;/p&gt;&lt;p class="text-align-justify"&gt;&lt;strong&gt;İletişim:&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;u&gt;EP PerMed ve Uluslararası Başvuru Kuralları:&lt;/u&gt;&lt;/p&gt;&lt;p&gt;Doç. Dr. N. Selcan TÜRKER&lt;/p&gt;&lt;p&gt;&lt;a href="mailto:selcan.turker@tubitak.gov.tr"&gt;selcan.turker@tubitak.gov.tr&lt;/a&gt;&lt;/p&gt;&lt;p&gt;0312 2981760&lt;/p&gt;&lt;p&gt;&lt;u&gt;TÜBİTAK-1071 Programı ve Ulusal Başvuru Kuralları:&lt;/u&gt;&lt;/p&gt;&lt;p&gt;Azmi Serhat YILDIRIM&lt;/p&gt;&lt;p&gt;&lt;a href="mailto:azmiserhat.yildirim@tubitak.gov.tr"&gt;azmiserhat.yildirim@tubitak.gov.tr&lt;/a&gt;&lt;/p&gt;&lt;p class="text-align-justify"&gt;0312 2981823&lt;/p&gt;&lt;/div&gt;
+      
+      &lt;/div&gt;
+&lt;/div&gt;
+              &lt;div class="field__item"&gt;  &lt;div class="paragraph paragraph--type--dosya-listesi-media paragraph--view-mode--default" id="paragraph-id--7943"&gt;
+          
+            &lt;div class="field field--name-field-baslik field--type-string field--label-hidden field__item"&gt;Çağrı Dokümanları&lt;/div&gt;
+      
+      &lt;div class="field field--name-field-dosyalar-media field--type-entity-reference field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;&lt;div&gt;
+  
+  
+  &lt;div class="field field--name-field-media-document field--type-file field--label-visually_hidden"&gt;
+    &lt;div class="field__label visually-hidden"&gt;Belge&lt;/div&gt;
+              &lt;div class="field__item"&gt;&lt;span class="file file--mime-application-pdf file--application-pdf"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-11/EK2_EP_PERMED_JTC2027_Ulusal_Basvuru_Kurallari_Dokumani_Olur_sonrasi.pdf" type="application/pdf" title="EK2_EP_PERMED_JTC2027_Ulusal_Basvuru_Kurallari_Dokumani_Olur_sonrasi.pdf" target="_blank"&gt;Ulusal Çağrı Metni&lt;/a&gt;&lt;/span&gt;
+  &lt;span class="file-size"&gt;882.63 KB&lt;/span&gt;
+&lt;span class="file-link"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-11/EK2_EP_PERMED_JTC2027_Ulusal_Basvuru_Kurallari_Dokumani_Olur_sonrasi.pdf" type="application/pdf" title="EK2_EP_PERMED_JTC2027_Ulusal_Basvuru_Kurallari_Dokumani_Olur_sonrasi.pdf" target="_blank"&gt;Ulusal Çağrı Metni&lt;/a&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+
+&lt;/div&gt;
+&lt;/div&gt;
+              &lt;div class="field__item"&gt;&lt;div&gt;
+  
+  
+  &lt;div class="field field--name-field-media-document field--type-file field--label-visually_hidden"&gt;
+    &lt;div class="field__label visually-hidden"&gt;Belge&lt;/div&gt;
+              &lt;div class="field__item"&gt;&lt;span class="file file--mime-application-pdf file--application-pdf"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-11/EPPerMed_JTC2027_CGT4PM2027_Call-Text.pdf" type="application/pdf" title="EPPerMed_JTC2027_CGT4PM2027_Call-Text.pdf" target="_blank"&gt;Uluslararası Çağrı Metni&lt;/a&gt;&lt;/span&gt;
+  &lt;span class="file-size"&gt;858.32 KB&lt;/span&gt;
+&lt;span class="file-link"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-11/EPPerMed_JTC2027_CGT4PM2027_Call-Text.pdf" type="application/pdf" title="EPPerMed_JTC2027_CGT4PM2027_Call-Text.pdf" target="_blank"&gt;Uluslararası Çağrı Metni&lt;/a&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+
+&lt;/div&gt;
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+      &lt;/div&gt;
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+
+&lt;div style="display: none"&gt;&lt;link rel="preload" href="https://tubitak.gov.tr/modules/contrib/better_social_sharing_buttons/assets/dist/sprites/social-icons--square.svg" as="image" type="image/svg+xml" crossorigin="anonymous"&gt;&lt;/div&gt;
+
+&lt;div class="social-sharing-buttons"&gt;
+
+    &lt;div class="social-share-label"&gt;PAYLAŞ&lt;/div&gt;
+                &lt;a href="https://www.facebook.com/sharer/sharer.php?u=https://tubitak.gov.tr/tr/duyuru/kisisellestirilmis-tip-avrupa-ortakligi-2027-yili-cagrisi-acildi&amp;amp;title=Kişiselleştirilmiş Tıp Avrupa Ortaklığı 2027 Yılı Çağrısı Açıldı" target="_blank" title="Share to Facebook" aria-label="Share to Facebook" class="social-sharing-buttons__button share-facebook" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+                &lt;a href="https://twitter.com/intent/tweet?text=Kişiselleştirilmiş Tıp Avrupa Ortaklığı 2027 Yılı Çağrısı Açıldı+https://tubitak.gov.tr/tr/duyuru/kisisellestirilmis-tip-avrupa-ortakligi-2027-yili-cagrisi-acildi" target="_blank" title="Share to X" aria-label="Share to X" class="social-sharing-buttons__button share-x" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+                &lt;a href="https://www.linkedin.com/sharing/share-offsite/?url=https://tubitak.gov.tr/tr/duyuru/kisisellestirilmis-tip-avrupa-ortakligi-2027-yili-cagrisi-acildi" target="_blank" title="Share to Linkedin" aria-label="Share to Linkedin" class="social-sharing-buttons__button share-linkedin" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+        
+        
+                &lt;a href="mailto:?subject=Kişiselleştirilmiş Tıp Avrupa Ortaklığı 2027 Yılı Çağrısı Açıldı&amp;amp;body=https://tubitak.gov.tr/tr/duyuru/kisisellestirilmis-tip-avrupa-ortakligi-2027-yili-cagrisi-acildi" title="Share to Email" aria-label="Share to Email" class="social-sharing-buttons__button share-email" target="_blank" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+    &lt;/div&gt;
+</description>
+  <pubDate>Tue, 10 Nov 2026 13:21:56 +0000</pubDate>
+    <dc:creator>utku.cetin</dc:creator>
+    <guid isPermaLink="false">19474 at https://tubitak.gov.tr</guid>
+    </item>
+<item>
+  <title>4006-TÜBİTAK Bilim Fuarları Destekleme Programı 13. Dönem Çağrılarının Başvuru Süresi Uzatıldı</title>
+  <link>https://tubitak.gov.tr/tr/duyuru/4006-tubitak-bilim-fuarlari-destekleme-programi-13-donem-cagrilarinin-basvuru-suresi-uzatildi</link>
+  <description>
+&lt;span&gt;4006-TÜBİTAK Bilim Fuarları Destekleme Programı 13. Dönem Çağrılarının Başvuru Süresi Uzatıldı&lt;/span&gt;
+
+&lt;span&gt;&lt;span&gt;utku.cetin&lt;/span&gt;&lt;/span&gt;
+
+&lt;span&gt;&lt;time datetime="2026-11-10T16:19:45+03:00" title="Salı, Kasım 10, 2026 - 16:19 [+03:0016+03:00 30ösTue, 10 Nov 2026 16:19:45 +03001904 b19ç191119]" class="datetime"&gt;Sa, 11/10/2026 - 16:19&lt;/time&gt;
+&lt;/span&gt;
+
+      &lt;div class="field field--name-field-fotograflar field--type-image field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;img loading="lazy" src="https://tubitak.gov.tr/sites/default/files/styles/original/public/2026-11/4006_sonuc_WEB_tr.png.webp?itok=TXorTT76" width="1920" height="857" alt="4006" class="image-style-original"&gt;
+
+
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+            &lt;div class="field field--name-field-ozet field--type-string-long field--label-hidden field__item"&gt;4006-TÜBİTAK Bilim Fuarları Destekleme Programı’nın 13. dönem 4006-A ve 4006-B çağrılarının başvuru süresi uzatılmıştır. &lt;/div&gt;
+      
+      &lt;div class="field field--name-field-bilesenler field--type-entity-reference-revisions field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;div class="paragraph paragraph--type--duz-metin paragraph--view-mode--default" id="paragraph-id--7941"&gt;
+          
+            &lt;div class="field field--name-field-icerik field--type-text-long field--label-hidden field__item"&gt;&lt;p class="text-align-justify"&gt;2013 yılından bu yana TÜBİTAK Bilim ve Toplum Başkanlığı tarafından yürütülen&amp;nbsp;4006-TÜBİTAK Bilim Fuarları Destekleme Programı kapsamında 5-12. sınıf öğrencilerinin ülkemizin öncelikleri ile bilim ve teknolojideki güncel yönelimler doğrultusunda belirlenen tematik konularda hazırladıkları projeler desteklenmektedir. 81 ilimizde milyonlarca öğrencinin bilimsel proje geliştirme, hazırlama ve sunma deneyimi kazandığı 4006-TÜBİTAK Bilim Fuarları Destekleme Programı’nın 13. dönem 4006-A ve 4006-B çağrılarının başvuru süresi uzatılmıştır.&lt;/p&gt;&lt;p class="text-align-justify"&gt;Programa başvurular&amp;nbsp;&lt;a href="https://bilimiz.tubitak.gov.tr/bilimFuari.htm" target="_blank"&gt;Proje Başvuru Sistemi&lt;/a&gt; üzerinden çevrim içi olarak alınmakta olup başvuruların tamamlanması için son tarih &lt;strong&gt;30 Kasım 2026 (17.30, TSİ)&lt;/strong&gt; olarak belirlenmiştir.&amp;nbsp;&lt;/p&gt;&lt;p class="text-align-justify"&gt;Başvuru süreci ve programla ilgili sorularınız için&amp;nbsp;&lt;a href="mailto:bt4006@tubitak.gov.tr"&gt;bt4006@tubitak.gov.tr&lt;/a&gt; e-posta adresi üzerinden iletişime geçebilirsiniz.&lt;/p&gt;&lt;/div&gt;
+      
+      &lt;/div&gt;
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+
+&lt;div style="display: none"&gt;&lt;link rel="preload" href="https://tubitak.gov.tr/modules/contrib/better_social_sharing_buttons/assets/dist/sprites/social-icons--square.svg" as="image" type="image/svg+xml" crossorigin="anonymous"&gt;&lt;/div&gt;
+
+&lt;div class="social-sharing-buttons"&gt;
+
+    &lt;div class="social-share-label"&gt;PAYLAŞ&lt;/div&gt;
+                &lt;a href="https://www.facebook.com/sharer/sharer.php?u=https://tubitak.gov.tr/tr/duyuru/4006-tubitak-bilim-fuarlari-destekleme-programi-13-donem-cagrilarinin-basvuru-suresi-uzatildi&amp;amp;title=4006-TÜBİTAK Bilim Fuarları Destekleme Programı 13. Dönem Çağrılarının Başvuru Süresi Uzatıldı" target="_blank" title="Share to Facebook" aria-label="Share to Facebook" class="social-sharing-buttons__button share-facebook" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+                &lt;a href="https://twitter.com/intent/tweet?text=4006-TÜBİTAK Bilim Fuarları Destekleme Programı 13. Dönem Çağrılarının Başvuru Süresi Uzatıldı+https://tubitak.gov.tr/tr/duyuru/4006-tubitak-bilim-fuarlari-destekleme-programi-13-donem-cagrilarinin-basvuru-suresi-uzatildi" target="_blank" title="Share to X" aria-label="Share to X" class="social-sharing-buttons__button share-x" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+                &lt;a href="https://www.linkedin.com/sharing/share-offsite/?url=https://tubitak.gov.tr/tr/duyuru/4006-tubitak-bilim-fuarlari-destekleme-programi-13-donem-cagrilarinin-basvuru-suresi-uzatildi" target="_blank" title="Share to Linkedin" aria-label="Share to Linkedin" class="social-sharing-buttons__button share-linkedin" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+        
+        
+                &lt;a href="mailto:?subject=4006-TÜBİTAK Bilim Fuarları Destekleme Programı 13. Dönem Çağrılarının Başvuru Süresi Uzatıldı&amp;amp;body=https://tubitak.gov.tr/tr/duyuru/4006-tubitak-bilim-fuarlari-destekleme-programi-13-donem-cagrilarinin-basvuru-suresi-uzatildi" title="Share to Email" aria-label="Share to Email" class="social-sharing-buttons__button share-email" target="_blank" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+    &lt;/div&gt;
+</description>
+  <pubDate>Tue, 10 Nov 2026 13:19:45 +0000</pubDate>
+    <dc:creator>utku.cetin</dc:creator>
+    <guid isPermaLink="false">19473 at https://tubitak.gov.tr</guid>
+    </item>
+<item>
+  <title>2244–Sanayi Doktora Programı 2026 Yılı Çağrısı Açıldı</title>
+  <link>https://tubitak.gov.tr/tr/duyuru/2244-sanayi-doktora-programi-2026-yili-cagrisi-acildi-0</link>
+  <description>
+&lt;span&gt;2244–Sanayi Doktora Programı 2026 Yılı Çağrısı Açıldı&lt;/span&gt;
+
+&lt;span&gt;&lt;span&gt;utku.cetin&lt;/span&gt;&lt;/span&gt;
+
+&lt;span&gt;&lt;time datetime="2026-11-04T19:40:55+03:00" title="Çarşamba, Kasım 4, 2026 - 19:40 [+03:0019+03:00 30ösWed, 04 Nov 2026 19:40:55 +03004007 b40ç401140]" class="datetime"&gt;Çar, 11/04/2026 - 19:40&lt;/time&gt;
+&lt;/span&gt;
+
+      &lt;div class="field field--name-field-fotograflar field--type-image field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;img loading="lazy" src="https://tubitak.gov.tr/sites/default/files/styles/original/public/2026-11/BIDEB-2244_web.jpg.webp?itok=7HU97151" width="1920" height="857" alt="2244" class="image-style-original"&gt;
+
+
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+            &lt;div class="field field--name-field-ozet field--type-string-long field--label-hidden field__item"&gt;Sanayide doktoralı araştırmacı istihdamının teşvik edilmesini amaçlayan 2244-Sanayi Doktora Programı çağrısı açılmıştır.&lt;/div&gt;
+      
+      &lt;div class="field field--name-field-bilesenler field--type-entity-reference-revisions field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;  &lt;div class="paragraph paragraph--type--duz-metin paragraph--view-mode--default" id="paragraph-id--7933"&gt;
+          
+            &lt;div class="field field--name-field-icerik field--type-text-long field--label-hidden field__item"&gt;&lt;p class="text-align-justify"&gt;Sanayide ihtiyaç duyulan doktora derecesine sahip nitelikli insan kaynağının üniversite-sanayi iş birliğiyle yetiştirilmesi ve sanayide doktoralı araştırmacı istihdamının teşvik edilmesini amaçlayan, TÜBİTAK Bilim İnsanı Destek Programları Başkanlığı (BİDEB) tarafından yürütülen 2244–Sanayi Doktora Programı çağrısı&amp;nbsp;açılmıştır.&lt;/p&gt;&lt;p class="text-align-justify"&gt;2244–Sanayi Doktora Programı’na&amp;nbsp;başvurular çevrim içi olarak&amp;nbsp;&lt;a href="https://giris-tybsng.tubitak.gov.tr/realms/tybs/protocol/openid-connect/auth?client_id=tybs-frontend-test&amp;amp;redirect_uri=https%3A%2F%2Ftybsng.tubitak.gov.tr%2F&amp;amp;state=af92b727-50de-4ecc-9f2d-02e9d30ed993&amp;amp;response_mode=fragment&amp;amp;response_type=code&amp;amp;scope=openid&amp;amp;nonce=d3deaf1f-f795-479f-8e9e-a9f586bc4675&amp;amp;code_challenge=pMLuNSnE6CG_aGQvIRtdCzZ60i4SOxGCnsCLfqYK1IQ&amp;amp;code_challenge_method=S256" target="_blank"&gt;TÜBİTAK Yönetim Bilgi Sistemi (TYBS)&lt;/a&gt; üzerinden&amp;nbsp;&lt;strong&gt;22 Aralık 2026&lt;/strong&gt; tarihine kadar alınacaktır.&amp;nbsp;&lt;/p&gt;&lt;p class="text-align-justify"&gt;2244–Sanayi Doktora Programı hakkında bilgi almak ve çağrı duyurusuna ulaşmak için&amp;nbsp;&lt;a href="https://tubitak.gov.tr/tr/burslar/lisansustu/egitim-burs-programlari/2244-sanayi-doktora-programi" target="_blank"&gt;tıklayınız.&lt;/a&gt;&lt;/p&gt;&lt;/div&gt;
+      
+      &lt;/div&gt;
+&lt;/div&gt;
+              &lt;div class="field__item"&gt;  &lt;div class="paragraph paragraph--type--dosya-listesi-media paragraph--view-mode--default" id="paragraph-id--7934"&gt;
+          
+            &lt;div class="field field--name-field-baslik field--type-string field--label-hidden field__item"&gt;Çağrı Dokümanı&lt;/div&gt;
+      
+      &lt;div class="field field--name-field-dosyalar-media field--type-entity-reference field--label-hidden field__items"&gt;
+              &lt;div class="field__item"&gt;&lt;div&gt;
+  
+  
+  &lt;div class="field field--name-field-media-document field--type-file field--label-visually_hidden"&gt;
+    &lt;div class="field__label visually-hidden"&gt;Belge&lt;/div&gt;
+              &lt;div class="field__item"&gt;&lt;span class="file file--mime-application-pdf file--application-pdf"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-10/2244_Cagri_Metni_2026.pdf" type="application/pdf" title="2244_Cagri_Metni_2026.pdf" target="_blank"&gt;2244 - Çağrı Metni&lt;/a&gt;&lt;/span&gt;
+  &lt;span class="file-size"&gt;755.54 KB&lt;/span&gt;
+&lt;span class="file-link"&gt;&lt;a href="https://tubitak.gov.tr/sites/default/files/2026-10/2244_Cagri_Metni_2026.pdf" type="application/pdf" title="2244_Cagri_Metni_2026.pdf" target="_blank"&gt;2244 - Çağrı Metni&lt;/a&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+
+&lt;/div&gt;
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+      &lt;/div&gt;
+&lt;/div&gt;
+          &lt;/div&gt;
+  
+
+&lt;div style="display: none"&gt;&lt;link rel="preload" href="https://tubitak.gov.tr/modules/contrib/better_social_sharing_buttons/assets/dist/sprites/social-icons--square.svg" as="image" type="image/svg+xml" crossorigin="anonymous"&gt;&lt;/div&gt;
+
+&lt;div class="social-sharing-buttons"&gt;
+
+    &lt;div class="social-share-label"&gt;PAYLAŞ&lt;/div&gt;
+                &lt;a href="https://www.facebook.com/sharer/sharer.php?u=https://tubitak.gov.tr/tr/duyuru/2244-sanayi-doktora-programi-2026-yili-cagrisi-acildi-0&amp;amp;title=2244–Sanayi Doktora Programı 2026 Yılı Çağrısı Açıldı" target="_blank" title="Share to Facebook" aria-label="Share to Facebook" class="social-sharing-buttons__button share-facebook" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+                &lt;a href="https://twitter.com/intent/tweet?text=2244–Sanayi Doktora Programı 2026 Yılı Çağrısı Açıldı+https://tubitak.gov.tr/tr/duyuru/2244-sanayi-doktora-programi-2026-yili-cagrisi-acildi-0" target="_blank" title="Share to X" aria-label="Share to X" class="social-sharing-buttons__button share-x" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+                &lt;a href="https://www.linkedin.com/sharing/share-offsite/?url=https://tubitak.gov.tr/tr/duyuru/2244-sanayi-doktora-programi-2026-yili-cagrisi-acildi-0" target="_blank" title="Share to Linkedin" aria-label="Share to Linkedin" class="social-sharing-buttons__button share-linkedin" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+        
+        
+        
+        
+                &lt;a href="mailto:?subject=2244–Sanayi Doktora Programı 2026 Yılı Çağrısı Açıldı&amp;amp;body=https://tubitak.gov.tr/tr/duyuru/2244-sanayi-doktora-programi-2026-yili-cagrisi-acildi-0" title="Share to Email" aria-label="Share to Email" class="social-sharing-buttons__button share-email" target="_blank" rel="noopener"&gt;
+        &lt;/a&gt;
+    
+        
+    &lt;/div&gt;
+</description>
+  <pubDate>Wed, 04 Nov 2026 16:40:55 +0000</pubDate>
+    <dc:creator>utku.cetin</dc:creator>
+    <guid isPermaLink="false">19470 at https://tubitak.gov.tr</guid>
+    </item>
+</channel>
+</rss>

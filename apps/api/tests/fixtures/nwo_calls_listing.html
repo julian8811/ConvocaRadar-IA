@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- Fixture sanitizado de https://www.nwo.nl/en/calls ("Calls").
+     Origen: markup real servido el 2026-11-17 (200, 440.878 bytes, 12
+     li.list-item), recortado a 3 tarjetas reales: una sin etiquetas de estado,
+     una con Status "Closed" (div.status--closed) y una de estado continuo
+     (div.status--other). La estructura es la viva: li.list-item > div.card >
+     div.card__info con h3.card__title > a, un <p> de resumen y ul.listing.labels
+     (Status / Budget). En esta página el plazo NO se publica hoy: la etiqueta
+     "Upcoming submission date" sólo apareció en el snapshot archivado, así que
+     el parser la soporta pero el fixture no la inventa; el caso con fecha se
+     cubre con un test sintético.
+     Nota de acceso: el 2026-11-17 la primera sonda dio 403 en todo el host,
+     incluido robots.txt; minutos después robots.txt (2.317 bytes, plantilla
+     Drupal) y /en/calls respondieron 200. El 403 es intermitente, no un bloqueo
+     fijo. -->
+<html lang="en"><head><meta charset="utf-8"><title>Calls | NWO</title></head>
+<body><main><div class="overviewContent"><ul class="listing listing-cards">
+<li class="list-item reveal reveal-slideup"> <div class="card "> <div class="card__info"> <h3 class="card__title"><a href="/en/calls/nwo-talent-programme">NWO Talent Programme</a></h3> <p>The NWO Talent Programme has three funding instruments (Veni, Vidi, Vici) tailored to various phases in researchers&#039; scientific careers. The funding instrument enables them to conduct the research of their…</p> <ul class="listing labels"> </ul> </div> <div class="card__icons"> </div> </div> </li>
+<li class="list-item reveal reveal-slideup"> <div class="card card--closed"> <div class="card__info"> <h3 class="card__title"><a href="/en/calls/kiem-arbeidsbesparende-ai">KIEM Arbeidsbesparende AI</a></h3> <p>The aim of KIEM Arbeidsbesparende AI is to conduct (explorative) applied research through new practice-oriented research activities focused on the application of testable and existing AI applications (use cases) in…</p> <ul class="listing labels"> <li> <span>Status</span> <div class="status--closed">Closed</div> </li> <li> <span>Budget</span> &euro;1,800,000 </li> </ul> </div> <div class="card__icons"> </div> </div> </li>
+<li class="list-item reveal reveal-slideup"> <div class="card "> <div class="card__info"> <h3 class="card__title"><a href="/en/calls/computing-time-on-national-computing-facilities-0">Computing Time on National Computing Facilities</a></h3> <p>Through the Call for Proposals Computing Time on National Computer Facilities 2026, researchers and research groups can gain access to computing time and the associated data services and expertise on…</p> <ul class="listing labels"> <li> <span>Status</span> <div class="status--other">Continuous</div> </li> </ul> </div> <div class="card__icons"> </div> </div> </li>
+</ul></div></main></body></html>
