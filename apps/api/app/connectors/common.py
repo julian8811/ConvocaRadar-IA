@@ -1828,13 +1828,13 @@ def extract_structured_data(html: str, base_url: str | None = None) -> dict[str,
             _apply_structured_item(result, microdata, base_url)
 
         if result["title"] is None:
-            node = tree.css_first("meta[property='og:title']")
+            node = cast("_CssNode", tree.css_first("meta[property='og:title']"))
             title = clean_text(node.attributes.get("content") if node else None)
             if title:
                 result["title"] = title
         if result["summary"] is None:
             for selector in ("meta[property='og:description']", "meta[name='description']"):
-                node = tree.css_first(selector)
+                node = cast("_CssNode", tree.css_first(selector))
                 summary = clean_text(node.attributes.get("content") if node else None)
                 if summary:
                     result["summary"] = summary
