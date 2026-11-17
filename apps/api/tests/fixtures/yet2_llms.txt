@@ -1,0 +1,13 @@
+# Fixture sanitizado de llms.txt de yet2 (unico canal que sirve el sitio a
+# clientes no interactivos: la pagina /active-projects/ responde 403 de Cloudflare
+# tanto a curl como a Chromium headless). Origen: GET https://www.yet2.com/llms.txt
+# (2026-11-17, 200 text/plain, 5.638 bytes). Se conserva la seccion "## Projects"
+# tal cual, que es la unica que trae oportunidades; el resto de secciones
+# (Insights, Case Studies, Team, Job) se recorto por no aportar candidatos.
+
+## Projects
+- [波力発電装置向け 系統連系のための電力変換装置（パワーコンディショナー・変圧器等の電力変換装置）の開発・製造](https://www.yet2.com/grid-connected-power-conversion/)
+- [Development and Manufacture of a Grid\-Connected Power Conversion System for Wave Energy Generation](https://www.yet2.com/grid-connected-power-conversion/)
+- [NASA AMPERE \(Advanced Mid\-Power Electric Rocket\) Challenge](https://www.yet2.com/active-projects/nasa-ampere-advanced-mid-power-electric-rocket-challenge/)
+- [Seeking: Methods to Reduce the Stickiness of Polysaccharide Products](https://www.yet2.com/active-projects/seeking-methods-to-reduce-the-stickiness-of-polysaccharide-products/)
+- [CSL Seeking: Novel Approaches and Biotherapies for Hematology](https://www.yet2.com/active-projects/csl-seeking-novel-approaches-biotherapies-for-hematology/)

@@ -96,6 +96,27 @@ from app.connectors.grantbite import (  # noqa: F401 — @register side effect
 from app.connectors.vc4a import (  # noqa: F401 — @register side effect
     Vc4aProgramsConnector,
 )
+from app.connectors.inpart import (  # noqa: F401 — @register side effect
+    InpartCampaignsConnector,
+)
+from app.connectors.halo import (  # noqa: F401 — @register side effect
+    HaloScienceConnector,
+)
+from app.connectors.wazoku import (  # noqa: F401 — @register side effect
+    WazokuInnocentiveConnector,
+)
+from app.connectors.herox import (  # noqa: F401 — @register side effect
+    HeroxConnector,
+)
+from app.connectors.mit_solve import (  # noqa: F401 — @register side effect
+    MitSolveConnector,
+)
+from app.connectors.devpost import (  # noqa: F401 — @register side effect
+    DevpostConnector,
+)
+from app.connectors.yet2 import (  # noqa: F401 — @register side effect
+    Yet2Connector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

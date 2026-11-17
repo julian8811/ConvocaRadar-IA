@@ -1,0 +1,83 @@
+{
+ "_fixture": {
+  "origin": "GET https://www.halo.science/requests/marketplace?options=%7B%22search_filter%22%3A%5B%5D%7D",
+  "captured": "2026-11-17",
+  "note": "200 application/json, 428.905 bytes, 611 requests; se conservan 3. Sin cambios de forma: mismas claves y mismos valores que el endpoint real."
+ },
+ "requests": [
+  {
+   "id": 2082,
+   "enabled": true,
+   "confidential": true,
+   "slug": "objective-fluid-overload-measurement-device-for-hemodialysis-patients",
+   "title": "Objective fluid‑overload measurement device for hemodialysis patients",
+   "requestable_type": "PulseCheck",
+   "use_case": "TECHNOLOGY_SOURCING",
+   "company": {
+    "private_alias": "Private Company",
+    "verification_status": "unclaimed"
+   },
+   "requestable": {
+    "launch_date": "2026-11-06T15:55:06.289-05:00",
+    "deadline": "2026-11-20T15:55:06.289-05:00"
+   }
+  },
+  {
+   "id": 2085,
+   "enabled": true,
+   "confidential": true,
+   "slug": "oil-absorbing-food-grade-coating-for-rotogravure-and-flexographic-printed-packaging",
+   "title": "Oil-absorbing food-grade coating for rotogravure and flexographic printed packaging",
+   "requestable_type": "PulseCheck",
+   "use_case": "TECHNOLOGY_SOURCING",
+   "company": {
+    "private_alias": "Private Company",
+    "verification_status": "verified"
+   },
+   "requestable": {
+    "launch_date": "2026-11-08T13:32:07.275-05:00",
+    "deadline": "2026-11-22T13:32:07.275-05:00"
+   }
+  },
+  {
+   "id": 2023,
+   "enabled": true,
+   "confidential": true,
+   "slug": "weight-management-companion-animals",
+   "title": "Weight management therapeutic solutions for companion animals",
+   "requestable_type": "Rfp",
+   "use_case": "PROCESS_PRODUCT_IMPROVEMENTS",
+   "company": {
+    "private_alias": "Private Company",
+    "verification_status": "verified"
+   },
+   "requestable": {
+    "launch_date": "2026-10-16T00:00:00.000-04:00",
+    "deadline": "2026-11-27T23:59:00.000-05:00",
+    "partnership_models": [
+     "CO_DEVELOPMENT",
+     "EQUITY_INVESTMENT",
+     "FEE_FOR_SERVICE",
+     "LICENSING",
+     "PILOT_TRIAL_ENGAGEMENT",
+     "SPONSORED_RESEARCH",
+     "SUPPLY_PURCHASE"
+    ],
+    "display_priority": 0
+   }
+  }
+ ],
+ "scores": {},
+ "available_partnership_models": [
+  "SPONSORED_RESEARCH",
+  "GIFT",
+  "CO_DEVELOPMENT",
+  "SUPPLY_PURCHASE",
+  "LICENSING",
+  "FEE_FOR_SERVICE",
+  "EQUITY_INVESTMENT",
+  "EMPLOYMENT",
+  "PILOT_TRIAL_ENGAGEMENT",
+  "CAPSTONE_PROJECT"
+ ]
+}

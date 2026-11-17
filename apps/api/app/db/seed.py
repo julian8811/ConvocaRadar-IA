@@ -4622,10 +4622,10 @@ def seed_default_sources(
             # source_licence y text_included: sólo se copia resumen/alcance
             # cuando la fila lo autoriza; el resto son hechos + enlace al
             # financiador.
-                        # Deshabilitada hasta obtener permiso: la compilación es CC BY-NC
+            # Deshabilitada hasta obtener permiso: la compilación es CC BY-NC
             # 4.0 y la licencia pide consultar antes de la reutilización
             # sistemática, que es exactamente este caso (224 filas diarias).
-"enabled": False,
+            "enabled": False,
         },
         {
             "key": "grantbite",
@@ -4813,6 +4813,155 @@ def seed_default_sources(
             # 30/09/2027). Sin RSS (/rss.xml 404) ni navegador. robots.txt
             # legible (200 text/plain) y no prohíbe /tourism/.
             "enabled": True,
+        },
+        {
+            "key": "inpart-campaigns",
+            "name": "in-part Connect Campaigns",
+            "base_url": "https://www.inpart.io/network/campaigns",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["innovation", "open-innovation", "technology-scouting"],
+            "allowed_domains": ["inpart.io", "www.inpart.io"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200 text/html 318.617 bytes en
+            # 0,94 s, HTML renderizado en servidor (SvelteKit) con 4 campañas
+            # públicas y su cierre ("Closing on Nov 23, 2026"). Sin navegador ni
+            # endpoint oculto. robots.txt (546 bytes) sólo prohíbe /admin.
+            "enabled": True,
+        },
+        {
+            "key": "halo-science",
+            "name": "HALO Open Requests",
+            "base_url": "https://www.halo.science/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "api",
+            "category": ["innovation", "technology-sourcing", "open-innovation"],
+            "allowed_domains": ["halo.science", "www.halo.science"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): la portada es Webflow de
+            # marketing y no lista nada; el marketplace que enlaza se alimenta de
+            # GET /requests/marketplace?options={"search_filter":[]} -> 200
+            # application/json 428.905 bytes con 611 requests. Contrato medido con
+            # navegador real por mitmproxy (carril B). Host propio (sin Algolia ni
+            # terceros), sin token ni sesión. deadline y launch_date en ISO con
+            # offset; el conector descarta los vencidos. robots.txt (395 bytes) sin
+            # Disallow activo.
+            "enabled": True,
+        },
+        {
+            "key": "wazoku-innocentive",
+            "name": "InnoCentive Challenges (Wazoku)",
+            "base_url": "https://www.innocentive.com/challenges/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["innovation", "open-innovation", "challenges"],
+            "allowed_domains": ["innocentive.com", "www.innocentive.com"],
+            "scraping_frequency": "daily",
+            # Desvío documentado: el documento cita www.wazoku.com/innocentive/,
+            # que medido en vivo (2026-11-17) es una página de marketing de
+            # WordPress sin un solo reto; el listado real es el que esa página
+            # enlaza, www.innocentive.com/challenges/ (misma empresa, otro host).
+            # www.wazoku.com y www.innocentive.com CORTAN la conexión a clientes
+            # HTTP pelados (curl: código 000, SSL_ERROR_SYSCALL tras el handshake,
+            # también con --http1.1 y TLS 1.2, robots.txt incluido). Chromium real
+            # headless sí recibe 200 y renderiza 15 tarjetas + /page/2/: por eso el
+            # conector es render-first, con fallback httpx que degrada a [].
+            # robots.txt (177 bytes, leído con navegador) = "User-agent: *" /
+            # "Disallow:" sin prohibiciones. Costo: 2 navegaciones por corrida.
+            "enabled": True,
+        },
+        {
+            "key": "herox",
+            "name": "HeroX Challenges",
+            "base_url": "https://www.herox.com/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "api",
+            "category": ["innovation", "challenges", "prizes"],
+            "allowed_domains": ["herox.com", "www.herox.com"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): /crowdsourcing-projects es
+            # SPA (95.551 bytes sin tarjetas) y el endpoint que la alimenta es del
+            # mismo host: GET /async/api-internals/public/challenge/search?page=1
+            # &page_size=50&order=popularity&stage=enter -> 200 application/json,
+            # count 53 de 682 (stage=enter deja sólo los de envío abierto;
+            # page_size se recorta a 50). Contrato descubierto con navegador real
+            # por mitmproxy; el fetch plano funciona sin token pese al AWS WAF del
+            # sitio. El payload NO publica fecha de cierre (sólo days_left
+            # relativo): los candidatos salen con close_date=None + marca
+            # close-date-unknown y la fecha la llena el enriquecimiento de detalle.
+            # robots.txt (205 bytes) sólo prohíbe afiliados/ordenación y pide
+            # Crawl-delay: 1.
+            "enabled": True,
+        },
+        {
+            "key": "mit-solve",
+            "name": "MIT Solve Challenges",
+            "base_url": "https://solve.mit.edu/challenges",
+            "country": "International",
+            "region": "Global",
+            "source_type": "api",
+            "category": ["innovation", "challenges", "social-impact"],
+            "allowed_domains": ["solve.mit.edu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el HTML del listado (189.575
+            # bytes) NO trae tarjetas; se cargan por Livewire 3. Contrato medido
+            # con navegador real por mitmproxy y reproducido con httpx:
+            # (1) GET /challenges -> cookies XSRF-TOKEN + mit_solve_session y los
+            # atributos wire:snapshot + x-intersect (payload base64 __lazyLoad);
+            # (2) POST /livewire/update con X-XSRF-TOKEN -> 200 application/json
+            # 26.282 bytes con components[0].effects.html ya renderizado (3 retos
+            # abiertos, cierre en el tooltip "Solution Deadline - <fecha>").
+            # Sin el header: 419 Page Expired. Host propio, sin terceros ni clave.
+            # robots.txt (24 bytes) = "Disallow:" vacío; sitemap.xml publica 115
+            # fichas de reto.
+            "enabled": True,
+        },
+        {
+            "key": "devpost",
+            "name": "Devpost Hackathons",
+            "base_url": "https://devpost.com/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "api",
+            "category": ["hackathons", "innovation", "software"],
+            "allowed_domains": ["devpost.com", "www.devpost.com"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): /hackathons es SPA (151.811
+            # bytes sin enlaces) pero Devpost publica el listado en JSON del mismo
+            # host: GET /api/hackathons?page=1&status[]=open&per_page=40 -> 200
+            # application/json; status[]=open deja 60 de 14.367 y per_page se
+            # recorta a 40 (2 páginas). Cierre desde submission_period_dates
+            # ("Oct 30 - Dec 04, 2026" / "Nov 11 - 30, 2026"). Las fichas viven en
+            # subdominios (kiroween.devpost.com): allowed_domains los cubre por
+            # sufijo. robots.txt (198 bytes) sin Disallow para * y /api/ libre.
+            "enabled": True,
+        },
+        {
+            "key": "yet2",
+            "name": "yet2 Open Projects",
+            "base_url": "https://www.yet2.com/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["technology-transfer", "open-innovation", "scouting"],
+            "allowed_domains": ["yet2.com", "www.yet2.com"],
+            "scraping_frequency": "daily",
+            # DISABLED aunque el conector funcione: medido 2026-11-17, la portada y
+            # el listado /active-projects/ devuelven 403 "Attention Required!" de
+            # Cloudflare a curl Y a Chromium headless (el que usa el pipeline),
+            # incluso con Accept: text/markdown y 15 s de espera; sólo pasa un
+            # Chromium headful (200, 309.584 bytes). El único canal servido a
+            # clientes máquina es GET /llms.txt (200 text/plain 5.638 bytes), que
+            # robots.txt autoriza explícitamente con "Allow: /llms.txt": trae 4
+            # URLs de proyecto SIN fecha ni premio, mientras el listado bloqueado
+            # muestra 5 fichas. El conector parsea ese llms.txt y marca todos los
+            # candidatos como close-date-unknown. Encender = decisión del dueño del
+            # catálogo (datos parciales y sin fecha), no del conector.
+            "enabled": False,
         },
     ]
 
