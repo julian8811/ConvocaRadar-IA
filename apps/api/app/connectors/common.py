@@ -2925,6 +2925,23 @@ DETAIL_ENRICHMENT_PILOT_KEYS: frozenset[str] = frozenset(
         # them, no connector change.
         "secihti-mexico-ciencias",
         "universidad-nacional-colombia",
+        # Habilitadas por medición (2026-11-17): fuentes con más filas sin
+        # `close_date` que estaban fuera del piloto (top del ranking medido en
+        # producción). Si su ficha tampoco publica la fecha, quedará sin fecha y
+        # eso es información, no un fallo. El costo está acotado: ventana de
+        # pilotos, caché por URL y corte por presupuesto.
+        "unwomen-innovate",
+        "eurimages-council-europe",
+        "findeter-convocatorias",
+        "anp-brasil",
+        "faperj-brasil",
+        "canada-research-calendar",
+        "lundbeck-foundation",
+        "bogota-cultura-recreacion",
+        "secihti-mexico-becas-extranjero",
+        "idrd-convocatorias",
+        "bogota-desarrollo-economico",
+        "inct-brasil",
         # E19: novo-nordisk-grants. The WP JSON list carries ``acf: []``
         # always (no deadline anywhere), but each grant links to a full SSR
         # detail page whose header/sidebar structure is parsed by the

@@ -80,3 +80,6 @@ sdd/
 *.swp
 *.swo
 *~
+
+# venv temporal para correr la suite (uv + python del sistema)
+.venv-sys/
