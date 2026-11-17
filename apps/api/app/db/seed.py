@@ -4439,6 +4439,88 @@ def seed_default_sources(
             # cadencia diaria. httpx sólo degrada a [].
             "enabled": True,
         },
+        {
+            "key": "ted-search",
+            "name": "TED — Tenders Electronic Daily",
+            "base_url": "https://ted.europa.eu/",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "api",
+            "category": ["procurement", "tenders", "european-union"],
+            "allowed_domains": ["ted.europa.eu", "api.ted.europa.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): POST al Search API
+            # documentado (https://docs.ted.europa.eu/api/latest/search.html),
+            # 71 avisos en la ventana de 3 días y 71 con deadline parseado.
+            # El API es público ("does not require authentication"): NO se envía
+            # clave. Si algún día hiciera falta, se configura en
+            # connector_config["api_key"] o en la env TED_API_KEY, nunca en
+            # código. El portal ted.europa.eu está detrás de AWS WAF (405 +
+            # "Human Verification" a toda petición plana, robots.txt incluido),
+            # por eso no se scrapea HTML; api.ted.europa.eu responde 404 en
+            # robots.txt (host de API, no sitio rastreable).
+            "enabled": True,
+        },
+        {
+            "key": "eit-opportunities",
+            "name": "EIT Opportunities",
+            "base_url": "https://www.eit.europa.eu/our-activities/opportunities",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["innovation", "convocatorias", "european-union"],
+            "allowed_domains": ["eit.europa.eu", "www.eit.europa.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): listado Drupal en HTML plano,
+            # 10 oportunidades con apertura y cierre (dd/mm/yyyy), 10 con
+            # close_date. Sin RSS ni JSON (/rss.xml y /jsonapi responden 404) y
+            # sin navegador. robots.txt legible (200 text/plain) y no prohíbe
+            # /our-activities/opportunities.
+            "enabled": True,
+        },
+        {
+            "key": "een-partnering",
+            "name": "EEN Partnering Opportunities",
+            "base_url": "https://een.ec.europa.eu/partnering-opportunities",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["partnering", "internationalisation", "european-union"],
+            "allowed_domains": ["een.ec.europa.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 10 tarjetas en el listado
+            # (585 páginas en total) y la ventana "Term of Validity" de la ficha
+            # (17 November 2026 - 17 November 2027) parseada como
+            # apertura/cierre. El listado NO publica fecha (sólo antigüedad
+            # relativa), así que sin ficha el candidato queda con close_date=None
+            # + marca. Sin RSS/JSON de partnering (/rss.xml es el feed
+            # corporativo; ?_format=json responde 406). robots.txt legible
+            # (200 text/plain, Drupal por defecto) y no prohíbe
+            # /partnering-opportunities; una segunda sonda recibió 403 de
+            # CloudFront, o sea que el CDN bloquea de forma intermitente.
+            # Presupuesto: 1 listado + hasta 10 fichas por corrida.
+            "enabled": True,
+        },
+        {
+            "key": "eu-tourism-funding",
+            "name": "EU Tourism Funding (DG MOVE)",
+            "base_url": "https://transport.ec.europa.eu/tourism/eu-funding-and-businesses_en",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["convocatorias", "turismo", "european-union"],
+            "allowed_domains": ["transport.ec.europa.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): la landing del documento no
+            # publica convocatorias (92 KB de prosa y enlaces), así que el
+            # conector pide la subsección que la propia landing enlaza
+            # (/tourism/eu-funding-and-businesses/guide-eu-funding-tourism_en):
+            # 8 items con fecha o marca de convocatoria abierta, 6 con close_date
+            # (05/11/2026, 18/11/2026, 30/11/2026, 21/09/2027, 23/09/2027,
+            # 30/09/2027). Sin RSS (/rss.xml 404) ni navegador. robots.txt
+            # legible (200 text/plain) y no prohíbe /tourism/.
+            "enabled": True,
+        },
     ]
 
     inserted = 0

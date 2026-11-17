@@ -54,6 +54,12 @@ from app.connectors.caricom import CaricomConnector  # noqa: F401
 from app.connectors.ascun import AscunConnector  # noqa: F401
 from app.connectors.caf import CafConvocatoriasConnector  # noqa: F401 — @register side effect
 from app.connectors.ungm import UngmNoticesConnector  # noqa: F401 — @register side effect
+from app.connectors.ted import TedSearchConnector  # noqa: F401 — @register side effect
+from app.connectors.eit import EitOpportunitiesConnector  # noqa: F401 — @register side effect
+from app.connectors.een import EenPartneringConnector  # noqa: F401 — @register side effect
+from app.connectors.eu_tourism import (  # noqa: F401 — @register side effect
+    EuTourismFundingConnector,
+)
 from app.connectors.adb import (  # noqa: F401 — @register side effect
     AdbBusinessOpportunitiesConnector,
 )
@@ -210,6 +216,11 @@ def connector_for(
         return DevelopmentAidConnector(
             source_key, base_url or "", connector_config=connector_config
         )
+    if source_key == "ted-search":
+        # El Search API de TED acepta query/ventana por connector_config
+        # (``window_days``) y una clave opcional (``api_key``), así que necesita
+        # construcción explícita: el registry sólo pasa ``base_url``.
+        return TedSearchConnector(base_url or "", connector_config=connector_config)
     if source_key == "grants-gov-rss":
         return GrantsGovRssConnector(source_key, base_url or "")
     if source_key == "nsf-funding-rss":

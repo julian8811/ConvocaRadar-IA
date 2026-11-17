@@ -228,6 +228,9 @@ URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
     # official_url por esta causa.
     "afdb-current-solicitations",
     "adb-business-opportunities",
+    # ted.europa.eu: responde 405 + challenge de AWS WAF a todo request plano,
+    # así que el probe anularía un link válido (mismo caso que CAF/AfDB/ADB).
+    "ted-search",
 }
 
 

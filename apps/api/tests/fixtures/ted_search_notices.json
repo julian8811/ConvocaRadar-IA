@@ -1,0 +1,158 @@
+{
+  "_fixture": {
+    "comment": "Fixture sanitizado de la respuesta del Search API de TED (POST https://api.ted.europa.eu/v3/notices/search). Capturado en vivo el 2026-11-17 con la consulta documentada en ted.py; se conservan la forma exacta de la respuesta (notices/totalNoticeCount/timedOut) y los campos realmente pedidos: publication-number, notice-title, buyer-name, buyer-country, deadline-receipt-tender-date-lot, publication-date y links. Sanitizaciones: compradores reemplazados por etiquetas '(sample buyer)', titulos parafraseados sobre avisos reales, resto de los 71 avisos eliminado y diccionarios de titulo recortados a 3 idiomas. Los casos A-E son deliberados: (A) deadline con offset, (B) deadline en formato Z, (C) sin bloque links.html (fallback a URL canonica), (D) sin deadline (close_date=None + marca), (E) sin titulo (ruido descartado)."
+  },
+  "notices": [
+
+  {
+    "buyer-country": [
+      "POL"
+    ],
+    "buyer-name": {
+      "eng": [
+        "Ministry of Infrastructure (sample buyer)"
+      ]
+    },
+    "deadline-receipt-tender-date-lot": [
+      "2026-11-23+01:00"
+    ],
+    "links": {
+      "html": {
+        "BUL": "https://ted.europa.eu/bg/notice/-/detail/793001-2026",
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793001-2026"
+      },
+      "htmlDirect": {
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793001-2026"
+      },
+      "pdf": {
+        "ENG": "https://ted.europa.eu/en/notice/793001-2026/pdf"
+      },
+      "xml": {
+        "MUL": "https://ted.europa.eu/en/notice/793001-2026/xml"
+      }
+    },
+    "notice-title": {
+      "eng": "Poland - Advertising and marketing services - Communication, promotion and information activities",
+      "pol": "Polska - Uslugi reklamowe i marketingowe - Dzialania komunikacyjne, promocyjne i informacyjne",
+      "spa": "Polonia - Servicios de publicidad y marketing - Actividades de comunicacion, promocion e informacion"
+    },
+    "publication-date": "2026-11-16+01:00",
+    "publication-number": "793001-2026"
+  },
+  {
+    "buyer-country": [
+      "FRA"
+    ],
+    "buyer-name": {
+      "eng": [
+        "Agence de la transition ecologique (sample buyer)"
+      ]
+    },
+    "deadline-receipt-tender-date-lot": [
+      "2026-12-14Z"
+    ],
+    "links": {
+      "html": {
+        "BUL": "https://ted.europa.eu/bg/notice/-/detail/793002-2026",
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793002-2026"
+      },
+      "htmlDirect": {
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793002-2026"
+      },
+      "pdf": {
+        "ENG": "https://ted.europa.eu/en/notice/793002-2026/pdf"
+      },
+      "xml": {
+        "MUL": "https://ted.europa.eu/en/notice/793002-2026/xml"
+      }
+    },
+    "notice-title": {
+      "eng": "France - Research and development services - Study on sustainable coastal tourism"
+    },
+    "publication-date": "2026-11-16+01:00",
+    "publication-number": "793002-2026"
+  },
+  {
+    "buyer-country": [
+      "ESP"
+    ],
+    "buyer-name": {
+      "eng": [
+        "Ayuntamiento de ejemplo (sample buyer)"
+      ]
+    },
+    "deadline-receipt-tender-date-lot": [
+      "2026-12-01+01:00"
+    ],
+    "links": {
+      "xml": {
+        "MUL": "https://ted.europa.eu/en/notice/793003-2026/xml"
+      }
+    },
+    "notice-title": {
+      "eng": "Spain - Event services - Congress organisation for tourism SMEs"
+    },
+    "publication-date": "2026-11-15+01:00",
+    "publication-number": "793003-2026"
+  },
+  {
+    "buyer-country": [
+      "NLD"
+    ],
+    "buyer-name": {
+      "eng": [
+        "Provincie voorbeeld (sample buyer)"
+      ]
+    },
+    "deadline-receipt-tender-date-lot": [],
+    "links": {
+      "html": {
+        "BUL": "https://ted.europa.eu/bg/notice/-/detail/793004-2026",
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793004-2026"
+      },
+      "htmlDirect": {
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793004-2026"
+      },
+      "pdf": {
+        "ENG": "https://ted.europa.eu/en/notice/793004-2026/pdf"
+      },
+      "xml": {
+        "MUL": "https://ted.europa.eu/en/notice/793004-2026/xml"
+      }
+    },
+    "notice-title": {
+      "eng": "Netherlands - Market research services - Visitor survey programme"
+    },
+    "publication-date": "2026-11-15+01:00",
+    "publication-number": "793004-2026"
+  },
+  {
+    "buyer-country": [
+      "DEU"
+    ],
+    "deadline-receipt-tender-date-lot": [
+      "2026-12-20+01:00"
+    ],
+    "links": {
+      "html": {
+        "BUL": "https://ted.europa.eu/bg/notice/-/detail/793005-2026",
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793005-2026"
+      },
+      "htmlDirect": {
+        "ENG": "https://ted.europa.eu/en/notice/-/detail/793005-2026"
+      },
+      "pdf": {
+        "ENG": "https://ted.europa.eu/en/notice/793005-2026/pdf"
+      },
+      "xml": {
+        "MUL": "https://ted.europa.eu/en/notice/793005-2026/xml"
+      }
+    },
+    "notice-title": {},
+    "publication-date": "2026-11-15+01:00",
+    "publication-number": "793005-2026"
+  }
+  ],
+  "totalNoticeCount": 71,
+  "timedOut": false
+}
