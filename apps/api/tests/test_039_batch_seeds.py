@@ -105,7 +105,7 @@ def test_039_catalog_count_and_uniqueness():
     # -> 208 (041: 5 agro/biodiversidad verificadas)
     # 215 = 211 + caf-convocatorias, ungm-notices, adb-business-opportunities y
     # afdb-current-solicitations (directorio mundial, 2026-11-16).
-    assert len(defs) == 215, f"expected 215 keys, got {len(defs)}"
+    assert len(defs) == 226, f"expected 226 keys, got {len(defs)}"
     # uniqueness via keys already dict, also check no dup via Counter logic
     from collections import Counter
 
