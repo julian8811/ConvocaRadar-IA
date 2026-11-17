@@ -105,6 +105,10 @@ RENDER_WAIT_SELECTOR_TIMEOUT_MS = 25000
 RENDER_CONTENT_READY_TIMEOUT_MS = 20000
 RENDER_POST_WAIT_MS = 1000
 RENDER_NAV_TIMEOUT_MS = 60000
+# El widget sólo monta cuando su contenedor entra en viewport: sin scroll el
+# fetch devuelve 0 bloques (medido). 12 pasos cubren el listado inicial.
+RENDER_SCROLL_STEPS = 12
+RENDER_SCROLL_WAIT_MS = 600
 
 
 def _has_detail_link(content: str) -> bool:
@@ -277,6 +281,10 @@ class AdbBusinessOpportunitiesConnector:
                 user_agent=BROWSER_UA,
                 content_ready=lambda html: result_blocks(html) > 0,
                 content_ready_timeout_ms=RENDER_CONTENT_READY_TIMEOUT_MS,
+                # El widget de SearchStax se monta recién cuando su contenedor
+                # entra en viewport: sin scroll no hay ni un bloque de resultado.
+                scroll_steps=RENDER_SCROLL_STEPS,
+                scroll_wait_ms=RENDER_SCROLL_WAIT_MS,
             )
         except Exception as exc:
             logger.warning(

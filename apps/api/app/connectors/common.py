@@ -146,6 +146,35 @@ async def _poll_until_content_ready(
             return
 
 
+async def _scroll_until_content_ready(
+    page,
+    content_ready: Callable[[str], bool] | None,
+    *,
+    steps: int,
+    step_px: int,
+    wait_ms: int,
+) -> None:
+    """Scroll the viewport to mount lazy-rendered listings.
+
+    Some listing widgets only mount when their container enters the viewport
+    (measured on ADB/SearchStax: 0 result blocks without scrolling, 12 with).
+    Stops as soon as ``content_ready`` accepts the DOM, so it never scrolls more
+    than needed, and every failure is non-fatal: the caller keeps the DOM it has.
+    """
+    for _ in range(max(0, steps)):
+        if content_ready is not None:
+            try:
+                if content_ready(await page.content()):
+                    return
+            except Exception:
+                pass
+        try:
+            await page.mouse.wheel(0, step_px)
+            await page.wait_for_timeout(wait_ms)
+        except Exception:
+            return
+
+
 async def render_page_html(
     url: str,
     *,
@@ -159,6 +188,9 @@ async def render_page_html(
     content_ready: Callable[[str], bool] | None = None,
     content_ready_timeout_ms: int = 20000,
     content_ready_poll_ms: int = 500,
+    scroll_steps: int = 0,
+    scroll_step_px: int = 900,
+    scroll_wait_ms: int = 600,
 ) -> tuple[str, str, str]:
     """Render *url* in Chromium and return ``(final_url, html, content_type)``.
 
@@ -230,6 +262,14 @@ async def render_page_html(
                                 pass
                         if post_wait_ms > 0:
                             await page.wait_for_timeout(post_wait_ms)
+                        if scroll_steps > 0:
+                            await _scroll_until_content_ready(
+                                page,
+                                content_ready,
+                                steps=scroll_steps,
+                                step_px=scroll_step_px,
+                                wait_ms=scroll_wait_ms,
+                            )
                         if content_ready is not None:
                             await _poll_until_content_ready(
                                 page,
