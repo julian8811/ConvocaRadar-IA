@@ -17,10 +17,8 @@ import asyncio
 import time
 from typing import Any, cast
 
-from app.connectors.base import OpportunityCandidate
 from app.scraper import runner
 
-# El guard sólo mueve listas: no necesita candidatos reales para probarse.
 Items = cast(Any, list)
 
 
@@ -46,7 +44,10 @@ async def test_fast_batch_returns_enriched(monkeypatch) -> None:
 
     monkeypatch.setattr(runner, "_batch_enrich", _fast)
 
-    assert await runner._batch_enrich_bounded(cast(Any, ["original"]), 30) == ["original", "enriquecido"]
+    assert await runner._batch_enrich_bounded(cast(Any, ["original"]), 30) == [
+        "original",
+        "enriquecido",
+    ]
 
 
 async def test_batch_error_falls_back_to_input(monkeypatch) -> None:

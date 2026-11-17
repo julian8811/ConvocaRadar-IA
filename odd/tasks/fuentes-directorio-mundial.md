@@ -31,7 +31,7 @@ Cada conector es una tarea: conector + fixture + test + entrada de seed, en una 
 
 | ID | Spec | Fuente(s) | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | S5 | Triaje legal de las 3 bloqueadas (Pivot-RP, GrantForward, Devex) | inline | — |
+| T1 | S5 | Triaje legal: Pivot-RP, GrantForward y Devex **descartadas** por licencia paga (decisión del usuario, 2026-11-17) | inline | — |
 | T2 | S2 | `caf-convocatorias` (incluye RE-SET turismo, cierre 2026-11-21) | worker | pendiente |
 | T3 | S2 | `ungm-notices` | worker | pendiente |
 | T4 | S2 | `adb-business-opportunities` | worker | pendiente |
@@ -69,3 +69,5 @@ Cada conector es una tarea: conector + fixture + test + entrada de seed, en una 
 **L8 (defecto de código encontrado, sin arreglar):** `_batch_enrich` se invoca en `run_source_inline` **fuera** del bloque `asyncio.wait_for` que aplica `scraping_max_source_seconds`. Con `EXTRACTION_BATCH_ENABLED=false` nunca se ejecuta y el techo se respeta; al prenderlo, el presupuesto por fuente deja de aplicarse. Medido en el server: UNGM pasó de 85,1s a **550,0s** con batch activo, y AfDB terminó en `PendingRollbackError`. Conclusión operativa: el batch **no** se enciende en producción hasta mover su llamada dentro del presupuesto (o darle uno propio). El flag quedó en `false` en `.env` del server.
 
 **L9 (ADB, intento de desbloqueo fallido con causa aislada):** se agregó un knob de scroll a `render_page_html` (`scroll_steps`) y se probó en ADB: 99.628 bytes, 55,7s, **0 bloques**. Se descartó el route handler (sólo aborta image/media/font). La captura con navegador real detrás de mitmproxy dio el veredicto: **`adb.org` responde 403 de Cloudflare al navegador también** (21 entradas, 1×403 en el listado, 0 peticiones a SearchStax). O sea: el widget no monta porque no hay página, y la vía del endpoint de terceros no existe hasta que Cloudflare deje pasar. ADB queda `enabled: False`; reintentar sólo desde otra red o cuando cambie el bloqueo.
+
+**L10 (política de licencias, decisión del usuario 2026-11-17):** *todo lo que exija licencia paga se descarta*. Aplicado a Pivot-RP (Clarivate), GrantForward y Devex: **ninguna tiene conector ni entrada de seed** (verificado: 0 ocurrencias). No se reintentan. `funding-radar` entra en la misma bolsa por evidencia: su página `/licence` (verificada 2026-11-17) ofrece CC BY-NC 4.0 para uso no comercial con atribución, pero dice literalmente "Commercial or systematic reuse — a paid …" y "And why not fully open: the paid …", es decir que la reutilización sistemática tiene **vía paga**. El conector, el fixture y los tests quedan en el repo como material deshabilitado; no se pide permiso ni se habilita.
