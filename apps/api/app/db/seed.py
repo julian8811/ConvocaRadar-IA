@@ -4410,10 +4410,13 @@ def seed_default_sources(
             # deadline (p. ej. 11 Jan 2027). Con render_page_html (sin scroll):
             # 0 bloques en 30s, medido. HTTP plano: 403 Cloudflare en todas las
             # rutas, robots.txt incluido (con navegador sí se lee y no prohíbe
-            # /projects/tenders). El parser y el fixture quedan listos; se
-            # habilita cuando exista un render con scroll o se autorice el
-            # endpoint JSON de SearchStax (host de terceros).
-            "enabled": False,
+            # /projects/tenders).
+            # Habilitada por decisión del usuario (2026-11-17) aun sabiendo que
+            # hoy rinde 0: `adb.org` responde 403 de Cloudflare **también al
+            # navegador** (captura HAR: 1×403 en el listado y 0 llamadas a
+            # SearchStax), así que el widget nunca monta. Con 5 corridas vacías
+            # el auto-pause la apaga sola.
+            "enabled": True,
         },
         {
             "key": "afdb-current-solicitations",
