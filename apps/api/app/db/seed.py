@@ -4440,6 +4440,160 @@ def seed_default_sources(
             "enabled": True,
         },
         {
+            "key": "grantconnect-au",
+            "name": "GrantConnect (Australia)",
+            "base_url": "https://www.grants.gov.au/",
+            "country": "Australia",
+            "region": "Oceania",
+            "source_type": "html",
+            "category": ["grants", "government", "australia"],
+            "allowed_domains": ["grants.gov.au", "www.grants.gov.au"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): GET /Go/List devuelve 200
+            # (138.031 bytes) con 15 tarjetas article[role=article] y 15 fichas
+            # /Go/Show?GoUuid=…, orden por defecto "Close Date & Time
+            # ascending" (121 registros, 9 páginas; se piden 2 = 30 fechas más
+            # próximas). HTTP plano alcanza, sin navegador. robots.txt legible
+            # (200 text/plain, 152 bytes) y sólo prohíbe /Search/*, /Reports/*
+            # y /admin*: ni /Go/List ni /Go/Show quedan cubiertos.
+            "enabled": True,
+        },
+        {
+            "key": "canada-research-calendar",
+            "name": "Canada Research Funding Calendar",
+            "base_url": (
+                "https://www.canada.ca/en/research-coordinating-committee/program-calendar.html"
+            ),
+            "country": "Canada",
+            "region": "North America",
+            "source_type": "html",
+            "category": ["grants", "research", "canada"],
+            "allowed_domains": [
+                "canada.ca",
+                "www.canada.ca",
+                "nserc-crsng.canada.ca",
+                "sshrc-crsh.canada.ca",
+                "www.nserc-crsng.gc.ca",
+                "www.researchnet-recherchenet.ca",
+            ],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): render-first con Chromium,
+            # 200 y tabla #dataset-filter con 66 filas. El HTTP plano NO recibe
+            # respuesta de Akamai desde esta red: el TLS termina bien y el
+            # servidor no devuelve un byte (curl 000, httpx ReadTimeout),
+            # tampoco en robots.txt, así que la política no es verificable por
+            # máquina. En CI sin Chromium el conector degrada a [] (nunca a
+            # candidatos inventados).
+            "enabled": True,
+        },
+        {
+            "key": "icetex-snibce",
+            "name": "ICETEX SNIBCE — Becas y Créditos",
+            "base_url": "https://snibce.icetex.gov.co/",
+            "country": "Colombia",
+            "region": "LatAm",
+            "source_type": "api",
+            "category": ["becas", "creditos-educativos", "colombia"],
+            "allowed_domains": ["snibce.icetex.gov.co"],
+            "scraping_frequency": "daily",
+            # DISABLED — decisión pendiente de un humano, no un defecto del
+            # conector. Fetch verificado en vivo (2026-11-17): el SPA no sirve
+            # ofertas en el HTML; su API interna (GET
+            # /SNIBCE_API/api/homesnibce/offers_active_search?PageSize=200,
+            # contrato tomado del propio JS del sitio: assets/js/environment.js
+            # + search-results.js) responde 200 text/plain con total=17 ofertas
+            # vigentes y 17 con offer_validity_until parseado. Ficha:
+            # offers.html?offer=<id_offers>.
+            # Caveat medido: robots.txt (200 text/plain, 203 bytes) prohíbe
+            # /api/ entre otros. La regla es de prefijo y NO alcanza el path
+            # servido (/SNIBCE_API/api/…), pero el dueño está pidiendo
+            # explícitamente dejar su API fuera del rastreo: se deja apagada
+            # hasta que el usuario decida. Encender = enabled: True.
+            "enabled": False,
+        },
+        {
+            "key": "untourism-startups",
+            "name": "ONU Turismo — Retos y Competiciones Startup",
+            "base_url": ("https://www.untourism.int/es/onu-turismo-competiciones-startup"),
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["turismo", "startups", "innovacion", "competiciones"],
+            "allowed_domains": ["untourism.int", "www.untourism.int"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): GET del listado devuelve 200
+            # (174.206 bytes) con las tarjetas div.paragraph--paragraph-cards
+            # agrupadas por año; el bloque del año más nuevo (2026) trae 5
+            # competiciones con ficha en untourism.int (/es/node/<id> y
+            # /es/onu-turismo-competiciones-startup/<slug>). El listado no
+            # publica cierres: close_date=None + marca close-date-unknown.
+            # robots.txt legible (200 text/plain, endurecido de Drupal) y no
+            # cubre el path del listado ni /es/node/<id>. Sin navegador.
+            "enabled": True,
+        },
+        {
+            "key": "terra-viva-grants",
+            "name": "Terra Viva Grants",
+            # Transporte = feed WordPress (no el HTML del tema). Verificado en
+            # vivo 2026-11-17: 200 application/rss+xml, 31.858 bytes, 10 items
+            # y 10/10 con cierre parseado desde content:encoded
+            # ("the deadline is 15 November 2026").
+            "base_url": "https://www.terravivagrants.org/feed/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "rss",
+            "category": ["grants", "funding", "international"],
+            "allowed_domains": ["terravivagrants.org", "www.terravivagrants.org"],
+            "scraping_frequency": "daily",
+            # robots.txt legible (200 text/plain, 329 bytes): sólo prohíbe
+            # wp-content/uploads/wc-*, /*?add-to-cart= y /wp-admin/ (con
+            # Allow: /wp-admin/admin-ajax.php). /feed/ no está cubierto.
+            "enabled": True,
+        },
+        {
+            "key": "opportunity-desk",
+            "name": "Opportunity Desk",
+            # Transporte = feed WordPress. Verificado en vivo 2026-11-17: 200
+            # application/rss+xml, 13.958 bytes, 10 items y 9/10 con cierre en
+            # la línea "Deadline: <fecha>" de <description> (el feed no
+            # publica content:encoded).
+            "base_url": "https://opportunitydesk.org/feed/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "rss",
+            "category": ["oportunidades", "becas", "internacional"],
+            "allowed_domains": ["opportunitydesk.org", "www.opportunitydesk.org"],
+            "scraping_frequency": "daily",
+            # robots.txt legible (200 text/plain, 1.248 bytes) SIN directivas de
+            # rastreo: sólo comentarios de content signals (search/ai-input/
+            # ai-train). No prohíbe ningún path.
+            "enabled": True,
+        },
+        {
+            "key": "fundsforngos",
+            "name": "fundsforNGOs",
+            # Transporte = feed WordPress. Verificado en vivo 2026-11-17: 200
+            # application/rss+xml, 49.449 bytes, 25 items (5 con cierre real;
+            # 10 son "A Sample Grant Proposal" editoriales que el conector
+            # descarta por path /all-proposals/ y por título).
+            "base_url": "https://www.fundsforngos.org/feed/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "rss",
+            "category": ["grants", "ong", "internacional"],
+            "allowed_domains": ["fundsforngos.org", "www.fundsforngos.org"],
+            "scraping_frequency": "daily",
+            # Caveat medido: la portada está detrás de un managed challenge de
+            # Cloudflare (403 "Just a moment..." a HTTP plano Y a Chromium
+            # headless real, 44.780 bytes) y robots.txt NO es legible (Cloudflare
+            # devuelve el challenge también ahí, 403 HTML), así que la política
+            # de rastreo no es verificable por máquina; se asume el feed público
+            # de sindicación con una petición diaria. Si el challenge llega al
+            # feed, el detector estructural devuelve 0 candidatos y la fuente
+            # deja de aportar en vez de romper la corrida.
+            "enabled": True,
+        },
+        {
             "key": "ted-search",
             "name": "TED — Tenders Electronic Daily",
             "base_url": "https://ted.europa.eu/",

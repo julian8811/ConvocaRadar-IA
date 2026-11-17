@@ -1,0 +1,262 @@
+{
+ "current_page": 0,
+ "data": [
+  {
+   "website_url": "https://web.icetex.gov.co/es/-/2026-beca-del-100-servidores-publicos-singapur-inclusivity-in-multicultural-societies",
+   "closing_time": "17:00",
+   "call_number": "",
+   "id_offers": 143,
+   "offer_validity_until": "2026-11-19",
+   "important": true,
+   "offer_name": "Beca del 100 % en matrícula para curso corto presencial para servidores públicos en Singapur: ¿Inclusivity in Multicultural Societies¿ - Singapore Cooperation Programme",
+   "publication_date": "2026-09-21",
+   "program_degree": "Certificado de participación otorgado por el Singapure Cooperation Programme",
+   "validity_of_the_offer_from": "2026-09-21",
+   "offer_code": 143,
+   "percentage": 100,
+   "type_of_offer": {
+    "id_type_of_offer": 5,
+    "type_of_offer": "Beca",
+    "created_at": null,
+    "updated_at": null
+   },
+   "cities": {
+    "id_cities": 131,
+    "city": "Singapur",
+    "states": {
+     "id_states": 142,
+     "states": "Capital District",
+     "country": {
+      "id_country": 132,
+      "country": "Singapur",
+      "icon": "",
+      "code": 0,
+      "continent": null,
+      "id_continent": 0,
+      "active": false,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": null
+     },
+     "id_country": 132,
+     "created_at": null,
+     "updated_at": null,
+     "deleted_at": null
+    },
+    "fullName": "Singapur, Singapur"
+   },
+   "modality": {
+    "id_modality": 3,
+    "modality": "Presencial",
+    "created_at": null,
+    "updated_at": null
+   },
+   "knowledge_area": {
+    "id_knowledge_area": 37,
+    "knowledge_area": "Ciencias sociales",
+    "created_at": null,
+    "updated_at": null
+   },
+   "level_of_education": {
+    "id_level_of_education": 20,
+    "level_of_education": "Curso corto",
+    "created_at": null,
+    "updated_at": null
+   },
+   "institution": {
+    "id_institution": 34,
+    "educational_institution": "Cualquier Universidad en el Exterior",
+    "snies": "000",
+    "other": ""
+   },
+   "offerer_sec": {
+    "id_offerer": 1,
+    "name": "ICETEX",
+    "code": "899999035-7",
+    "is_it_ally": true
+   },
+   "offer_status": {
+    "id_offer_status": 1,
+    "offer_status": "Vigente",
+    "color": "rgb(56,116,27)",
+    "created_at": null
+   },
+   "offer_description": "El Singapore Cooperation Programme (SCP), o Programa de Cooperación de Singapur, es una iniciativa gubernamental creada en 1992 con el propósito de compartir",
+   "observations": "N.° de becas  Porcentaje  &nbsp;  &nbsp;      1 beca  100 % del valor de la matrícula del curso corto"
+  },
+  {
+   "website_url": "https://web.icetex.gov.co/creditos/planes-de-financiacion/gente-milagro-30",
+   "closing_time": "23:59",
+   "call_number": "",
+   "id_offers": 155,
+   "offer_validity_until": "2026-11-20",
+   "important": true,
+   "offer_name": "Gente Milagro 30%",
+   "publication_date": "2026-11-05",
+   "program_degree": "",
+   "validity_of_the_offer_from": "2026-11-05",
+   "offer_code": 155,
+   "percentage": 1,
+   "type_of_offer": {
+    "id_type_of_offer": 4,
+    "type_of_offer": "Crédito educativo",
+    "created_at": null,
+    "updated_at": null
+   },
+   "cities": {
+    "id_cities": 10,
+    "city": "Bogotá",
+    "states": {
+     "id_states": 10,
+     "states": "Distrito Capital de Bogotá",
+     "country": {
+      "id_country": 10,
+      "country": "Colombia",
+      "icon": "",
+      "code": 0,
+      "continent": null,
+      "id_continent": 0,
+      "active": false,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": null
+     },
+     "id_country": 10,
+     "created_at": null,
+     "updated_at": null,
+     "deleted_at": null
+    },
+    "fullName": "Colombia, Bogotá"
+   },
+   "modality": {
+    "id_modality": 5,
+    "modality": "Indiferente",
+    "created_at": null,
+    "updated_at": null
+   },
+   "knowledge_area": {
+    "id_knowledge_area": 41,
+    "knowledge_area": "Diferentes áreas",
+    "created_at": null,
+    "updated_at": null
+   },
+   "level_of_education": {
+    "id_level_of_education": 16,
+    "level_of_education": "Profesional (o Profesional Universitario)",
+    "created_at": null,
+    "updated_at": null
+   },
+   "institution": {
+    "id_institution": 33,
+    "educational_institution": "Cualquier Universidad de Colombia",
+    "snies": "",
+    "other": ""
+   },
+   "offerer_sec": {
+    "id_offerer": 0,
+    "name": "",
+    "code": "",
+    "is_it_ally": false
+   },
+   "offer_status": {
+    "id_offer_status": 1,
+    "offer_status": "Vigente",
+    "color": "rgb(56,116,27)",
+    "created_at": null
+   },
+   "offer_description": "Gente Milagro | UNGRD  Personas registradas en el censo oficial de damnificados del UNGRD.  ó&nbsp;  Gente Milagro | Estudiantes IES</h2",
+   "observations": "Mientras estudias:  Pagarás el 30% del valor financiado.   Después de terminado el periodo de estudios, es decir, la financiación del crédito:  Tendrás 1,5 veces"
+  },
+  {
+   "website_url": "https://web.icetex.gov.co/es/-/academia-industry-training-ait-colombia-5",
+   "closing_time": "17:00",
+   "call_number": "",
+   "id_offers": 163,
+   "offer_validity_until": "2026-11-23",
+   "important": true,
+   "offer_name": "Academia-Industry Training (AIT) Colombia 5",
+   "publication_date": "2026-11-05",
+   "program_degree": "",
+   "validity_of_the_offer_from": "2026-11-05",
+   "offer_code": 163,
+   "percentage": 100,
+   "type_of_offer": {
+    "id_type_of_offer": 5,
+    "type_of_offer": "Beca",
+    "created_at": null,
+    "updated_at": null
+   },
+   "cities": {
+    "id_cities": 96,
+    "city": "Berna",
+    "states": {
+     "id_states": 90,
+     "states": "Berna",
+     "country": {
+      "id_country": 96,
+      "country": "Suiza",
+      "icon": "",
+      "code": 0,
+      "continent": null,
+      "id_continent": 0,
+      "active": false,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": null
+     },
+     "id_country": 96,
+     "created_at": null,
+     "updated_at": null,
+     "deleted_at": null
+    },
+    "fullName": "Suiza, Berna"
+   },
+   "modality": {
+    "id_modality": 3,
+    "modality": "Presencial",
+    "created_at": null,
+    "updated_at": null
+   },
+   "knowledge_area": {
+    "id_knowledge_area": 35,
+    "knowledge_area": "Administración, Ingeniería, Arquitectura, Matemáticas y Ciencias Físicas y demás áreas objeto",
+    "created_at": null,
+    "updated_at": null
+   },
+   "level_of_education": {
+    "id_level_of_education": 20,
+    "level_of_education": "Curso corto",
+    "created_at": null,
+    "updated_at": null
+   },
+   "institution": {
+    "id_institution": 34,
+    "educational_institution": "Cualquier Universidad en el Exterior",
+    "snies": "000",
+    "other": ""
+   },
+   "offerer_sec": {
+    "id_offerer": 0,
+    "name": "",
+    "code": "",
+    "is_it_ally": false
+   },
+   "offer_status": {
+    "id_offer_status": 1,
+    "offer_status": "Vigente",
+    "color": "rgb(56,116,27)",
+    "created_at": null
+   },
+   "offer_description": "Descripción de la convocatoria:   La Secretaría de Estado para Educación, Investigación e Innovación (SERI) suiza, ha conferido mandato",
+   "observations": "N.º de beneficiarios a seleccionar  Porcentaje      10 personas beneficiarias  100 % del valor del programa en Suiz"
+  }
+ ],
+ "from": 1,
+ "last_page": 0,
+ "next_page_url": "",
+ "path": "",
+ "per_page": "200",
+ "prev_page_url": "",
+ "to": 3,
+ "total": 3
+}

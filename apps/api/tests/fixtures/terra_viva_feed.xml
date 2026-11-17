@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fixture sanitizado del feed WordPress de Terra Viva Grants.
+  Origen: GET https://www.terravivagrants.org/feed/ (2026-11-17,
+  application/rss+xml, 31.858 bytes, 10 items). Se conservan 5 items.
+  Sanitizado: se elimino dc:creator (nombre de la persona que publica).
+-->
+<rss xmlns:ns0="http://www.w3.org/2005/Atom" xmlns:ns1="http://purl.org/rss/1.0/modules/syndication/" xmlns:ns2="http://purl.org/rss/1.0/modules/content/" version="2.0">
+
+<channel>
+	<title>Terra Viva Grants</title>
+	<ns0:link href="https://www.terravivagrants.org/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.terravivagrants.org</link>
+	<description>Information Service</description>
+	<lastBuildDate>Thu, 12 Nov 2026 21:12:53 +0000</lastBuildDate>
+	<language>en-US</language>
+	<ns1:updatePeriod>
+	hourly	</ns1:updatePeriod>
+	<ns1:updateFrequency>
+	1	</ns1:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.4</generator>
+
+<image>
+	<url>https://www.terravivagrants.org/wp-content/uploads/2022/03/cropped-customLogo-32x32.jpg</url>
+	<title>Terra Viva Grants</title>
+	<link>https://www.terravivagrants.org</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>GIZ SAIS Accelerator — Livestock Investment Readiness Program</title>
+		<link>https://www.terravivagrants.org/livestock-investment-readiness-program/</link>
+		
+		<pubDate>Thu, 12 Nov 2026 12:30:24 +0000</pubDate>
+				<category>Agriculture, Fisheries, Forestry</category>
+		<category>Africa</category>
+		<category>agriculture</category>
+		<category>business/enterprise</category>
+		<category>fisheries</category>
+		<category>november2026</category>
+		<category>partnerships/collaboration</category>
+		<guid isPermaLink="false">https://www.terravivagrants.org/?p=112409</guid>
+
+					<description>&lt;p&gt;The SAIS Accelerator (Scaling Agriculture Innovations through Start-ups) offers a one-year, equity-free programme for technology-driven African start-ups in dairy and aquaculture. Participants receive up to €15,000 in technical assistance budget and an additional sector conference, plus investor introductions and pitch sessions. Eligible start-ups can later apply for a Scale-up Grant of up to €40,000 and ... &lt;a title="GIZ SAIS Accelerator — Livestock Investment Readiness Program" class="read-more" href="https://www.terravivagrants.org/livestock-investment-readiness-program/" aria-label="Read more about GIZ SAIS Accelerator — Livestock Investment Readiness Program"&gt;Read more&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/livestock-investment-readiness-program/"&gt;GIZ SAIS Accelerator — Livestock Investment Readiness Program&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</description>
+										<ns2:encoded>&lt;p&gt;&lt;span style="font-weight: 400;"&gt;The SAIS Accelerator (Scaling Agriculture Innovations through Start-ups) offers a one-year, equity-free programme for technology-driven African start-ups in dairy and aquaculture. Participants receive up to €15,000 in technical assistance budget and an additional sector conference, plus investor introductions and pitch sessions. Eligible start-ups can later apply for a Scale-up Grant of up to €40,000 and working capital loans of up to €50,000. Applicants must be for-profit and registered in Africa. Priority areas are dairy animal health, genetics and feed (Kenya and Ethiopia) and aquaculture genetics and feed (Nigeria and Senegal), though start-ups elsewhere in Africa are welcome. The deadline is 15 November 2026. &lt;/span&gt;&lt;a href="https://sais-accelerator.com/livestock-apply-now-for-2027/" target="_blank" rel="noopener"&gt;&lt;b&gt;Details here&lt;/b&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/livestock-investment-readiness-program/"&gt;GIZ SAIS Accelerator — Livestock Investment Readiness Program&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</ns2:encoded>
+					
+		
+		
+			</item>
+		<item>
+		<title>Planet Health Film Fund — Awards for Short Documentaries on Human and Environmental Health</title>
+		<link>https://www.terravivagrants.org/awards-for-short-documentaries/</link>
+		
+		<pubDate>Thu, 12 Nov 2026 12:29:24 +0000</pubDate>
+				<category>Cross-Cutting Subjects</category>
+		<category>awards/prizes</category>
+		<category>biodiversity</category>
+		<category>business/enterprise</category>
+		<category>climate</category>
+		<category>conservation</category>
+		<category>media/journalism</category>
+		<category>natural disasters</category>
+		<category>nonprofit orgs</category>
+		<category>november2026</category>
+		<category>pollution</category>
+		<category>water</category>
+		<category>wildlife</category>
+		<category>worldwide</category>
+		<guid isPermaLink="false">https://www.terravivagrants.org/?p=112406</guid>
+
+					<description>&lt;p&gt;The Planet Health Film Fund supports five filmmakers with £20,000 each to make a 10-minute documentary and short social cuts on the links between human health and the health of the environment. Filmmakers get an online development programme with masterclasses and production support. Applicants must be international directors aged 18 or over who have previously ... &lt;a title="Planet Health Film Fund — Awards for Short Documentaries on Human and Environmental Health" class="read-more" href="https://www.terravivagrants.org/awards-for-short-documentaries/" aria-label="Read more about Planet Health Film Fund — Awards for Short Documentaries on Human and Environmental Health"&gt;Read more&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/awards-for-short-documentaries/"&gt;Planet Health Film Fund — Awards for Short Documentaries on Human and Environmental Health&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</description>
+										<ns2:encoded>&lt;p&gt;&lt;span style="font-weight: 400;"&gt;The Planet Health Film Fund supports five filmmakers with £20,000 each to make a 10-minute documentary and short social cuts on the links between human health and the health of the environment. Filmmakers get an online development programme with masterclasses and production support. Applicants must be international directors aged 18 or over who have previously directed at least one completed film that was festival-selected or commissioned or distributed by an established platform. They must also have a legally registered production company, because awards cannot be paid to individuals. The deadline is 16 November 2026. &lt;/span&gt;&lt;a href="https://planethealthfilmfund.com/#the-fund" target="_blank" rel="noopener"&gt;&lt;b&gt;Planet Health Film Fund&lt;/b&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/awards-for-short-documentaries/"&gt;Planet Health Film Fund — Awards for Short Documentaries on Human and Environmental Health&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</ns2:encoded>
+					
+		
+		
+			</item>
+		<item>
+		<title>Institute of International Education — Ocean Futures Fellowship</title>
+		<link>https://www.terravivagrants.org/institute-of-international-education-ocean-futures-fellowship/</link>
+		
+		<pubDate>Thu, 12 Nov 2026 12:28:02 +0000</pubDate>
+				<category>Biodiversity, Conservation, Wildlife</category>
+		<category>fellowships/scholarships</category>
+		<category>individuals</category>
+		<category>marine/coastal</category>
+		<category>november2026</category>
+		<category>travel/mobility</category>
+		<category>worldwide</category>
+		<guid isPermaLink="false">https://www.terravivagrants.org/?p=111445</guid>
+
+					<description>&lt;p&gt;The Institute of International Education and OceanX invite applications for the Ocean Futures Fellowship to support the next generation of professionals addressing global ocean challenges. This 12-month remote program is open to individuals at least 21 years old who hold a bachelor’s degree and have full professional proficiency in English. Fellows can apply for one ... &lt;a title="Institute of International Education — Ocean Futures Fellowship" class="read-more" href="https://www.terravivagrants.org/institute-of-international-education-ocean-futures-fellowship/" aria-label="Read more about Institute of International Education — Ocean Futures Fellowship"&gt;Read more&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/institute-of-international-education-ocean-futures-fellowship/"&gt;Institute of International Education — Ocean Futures Fellowship&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</description>
+										<ns2:encoded>&lt;p&gt;&lt;span style="font-weight: 400;"&gt;The Institute of International Education and OceanX invite applications for the Ocean Futures Fellowship to support the next generation of professionals addressing global ocean challenges. This 12-month remote program is open to individuals at least 21 years old who hold a bachelor’s degree and have full professional proficiency in English. Fellows can apply for one of five specialized roles: AI, digital asset and archives, immersive media, marketing and communications, or partnerships. Participants receive a monthly stipend for the duration of the fellowship and may have the opportunity to travel aboard the OceanXplorer vessel. The deadline for applications is 17 November 2026. &lt;/span&gt;&lt;a href="https://www.iie.org/programs/oceanfuturesfellowship/" target="_blank" rel="noopener"&gt;&lt;b&gt;More information&lt;/b&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/institute-of-international-education-ocean-futures-fellowship/"&gt;Institute of International Education — Ocean Futures Fellowship&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</ns2:encoded>
+					
+		
+		
+			</item>
+		<item>
+		<title>International Fund for Agricultural Development — Rapid Crisis Response and Strengthen Rural Resilience</title>
+		<link>https://www.terravivagrants.org/rapid-crisis-response/</link>
+		
+		<pubDate>Thu, 12 Nov 2026 12:27:14 +0000</pubDate>
+				<category>Agriculture, Fisheries, Forestry</category>
+		<category>Africa</category>
+		<category>agriculture</category>
+		<category>Eurasia/Central Asia</category>
+		<category>LAC</category>
+		<category>nonprofit orgs</category>
+		<category>november2026</category>
+		<category>partnerships/collaboration</category>
+		<category>South Asia</category>
+		<guid isPermaLink="false">https://www.terravivagrants.org/?p=112403</guid>
+
+					<description>&lt;p&gt;The International Fund for Agricultural Development (IFAD) invites national and large sub-national farmers’ organizations to design and run targeted interventions for smallholder farmers hit by compounding crises. Applicants choose one primary pillar: access to inputs and production support, small-scale infrastructure, access to finance, or access to markets and market information. A total of US$500,000 is ... &lt;a title="International Fund for Agricultural Development — Rapid Crisis Response and Strengthen Rural Resilience" class="read-more" href="https://www.terravivagrants.org/rapid-crisis-response/" aria-label="Read more about International Fund for Agricultural Development — Rapid Crisis Response and Strengthen Rural Resilience"&gt;Read more&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/rapid-crisis-response/"&gt;International Fund for Agricultural Development — Rapid Crisis Response and Strengthen Rural Resilience&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</description>
+										<ns2:encoded>&lt;p&gt;&lt;span style="font-weight: 400;"&gt;The International Fund for Agricultural Development (IFAD) invites national and large sub-national farmers’ organizations to design and run targeted interventions for smallholder farmers hit by compounding crises. Applicants choose one primary pillar: access to inputs and production support, small-scale infrastructure, access to finance, or access to markets and market information. A total of US$500,000 is available, with two projects expected at up to US$250,000 each for up to 12 months. The call covers 20 priority countries: Afghanistan, Pakistan, Sri Lanka, Papua New Guinea, Malawi, Ethiopia, South Sudan, Mozambique, Haiti, Cuba, Honduras, Bolivia, Yemen, Sudan, Somalia, Syria, Mali, Burkina Faso, Nigeria and Chad. Applicants must be legally registered non-profit farmers’ organizations whose members are mainly smallholders. The deadline is 20 November 2026. &lt;/span&gt;&lt;a href="https://www.ifad.org/en/w/calls-for-proposal/supporting-farmers-organizations-to-deliver-rapid-crisis-response-and-strengthen-rural-resilience" target="_blank" rel="noopener"&gt;&lt;b&gt;Know more&lt;/b&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/rapid-crisis-response/"&gt;International Fund for Agricultural Development — Rapid Crisis Response and Strengthen Rural Resilience&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</ns2:encoded>
+					
+		
+		
+			</item>
+		<item>
+		<title>Global Thinkers Forum — Mentoring Program 2027</title>
+		<link>https://www.terravivagrants.org/global-thinkers-forum-mentoring-program/</link>
+		
+		<pubDate>Thu, 12 Nov 2026 12:26:47 +0000</pubDate>
+				<category>Cross-Cutting Subjects</category>
+		<category>agriculture</category>
+		<category>biodiversity</category>
+		<category>climate</category>
+		<category>conservation</category>
+		<category>early-career</category>
+		<category>energy</category>
+		<category>fisheries</category>
+		<category>forests</category>
+		<category>individuals</category>
+		<category>marine/coastal</category>
+		<category>natural disasters</category>
+		<category>november2026</category>
+		<category>pollution</category>
+		<category>training/education</category>
+		<category>water</category>
+		<category>wildlife</category>
+		<category>worldwide</category>
+		<guid isPermaLink="false">https://terravivagrants.org/?p=20746</guid>
+
+					<description>&lt;p&gt;The Global Thinkers Forum brings together a diverse network of thought leaders to share their visions of the future, create meaningful conversations around them, and effect positive change in the world. The program consists of an 8-month mentoring cycle that includes one-on-one sessions with experienced thought leaders and individuals aged between 18 and 29 from ... &lt;a title="Global Thinkers Forum — Mentoring Program 2027" class="read-more" href="https://www.terravivagrants.org/global-thinkers-forum-mentoring-program/" aria-label="Read more about Global Thinkers Forum — Mentoring Program 2027"&gt;Read more&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/global-thinkers-forum-mentoring-program/"&gt;Global Thinkers Forum — Mentoring Program 2027&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</description>
+										<ns2:encoded>&lt;p&gt;&lt;span style="font-weight: 400;"&gt;The Global Thinkers Forum brings together a diverse network of thought leaders to share their visions of the future, create meaningful conversations around them, and effect positive change in the world. The program consists of an 8-month mentoring cycle that includes one-on-one sessions with experienced thought leaders and individuals aged between 18 and 29 from all over the world. The program’s mentors are successful individuals across several professional fields and countries. The application deadline is &lt;/span&gt;&lt;span style="font-weight: 400;"&gt;23 November&lt;/span&gt;&lt;span style="font-weight: 400;"&gt; 2026. &lt;/span&gt;&lt;a href="https://globalthinkersmentors.org/mentees-application" target="_blank" rel="noopener"&gt;&lt;b&gt;Become a Global Thinkers Mentee&lt;/b&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a rel="nofollow" href="https://www.terravivagrants.org/global-thinkers-forum-mentoring-program/"&gt;Global Thinkers Forum — Mentoring Program 2027&lt;/a&gt; appeared first on &lt;a rel="nofollow" href="https://www.terravivagrants.org"&gt;Terra Viva Grants&lt;/a&gt;.&lt;/p&gt;
+</ns2:encoded>
+					
+		
+		
+			</item>
+		</channel>
+</rss>

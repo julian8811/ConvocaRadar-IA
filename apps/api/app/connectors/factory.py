@@ -66,6 +66,27 @@ from app.connectors.adb import (  # noqa: F401 — @register side effect
 from app.connectors.afdb import (  # noqa: F401 — @register side effect
     AfdbCurrentSolicitationsConnector,
 )
+from app.connectors.grantconnect import (  # noqa: F401 — @register side effect
+    GrantConnectAuConnector,
+)
+from app.connectors.canada import (  # noqa: F401 — @register side effect
+    CanadaResearchCalendarConnector,
+)
+from app.connectors.icetex_snibce import (  # noqa: F401 — @register side effect
+    IcetexSnibceConnector,
+)
+from app.connectors.untourism import (  # noqa: F401 — @register side effect
+    UntourismStartupsConnector,
+)
+from app.connectors.terra_viva import (  # noqa: F401 — @register side effect
+    TerraVivaGrantsConnector,
+)
+from app.connectors.opportunity_desk import (  # noqa: F401 — @register side effect
+    OpportunityDeskConnector,
+)
+from app.connectors.fundsforngos import (  # noqa: F401 — @register side effect
+    FundsForNgosConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

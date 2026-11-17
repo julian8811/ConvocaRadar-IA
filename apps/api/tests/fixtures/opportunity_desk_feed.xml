@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fixture sanitizado del feed WordPress de Opportunity Desk.
+  Origen: GET https://opportunitydesk.org/feed/ (2026-11-17,
+  application/rss+xml, 13.958 bytes, 10 items). Se conservan 5 items.
+  Sanitizado: se elimino dc:creator (nombre de la persona que publica). El
+  feed no publica content:encoded, solo description con la linea
+  "Deadline: <fecha>".
+-->
+<rss xmlns:ns0="http://www.w3.org/2005/Atom" xmlns:ns1="http://purl.org/rss/1.0/modules/syndication/" version="2.0">
+
+<channel>
+	<title>Opportunity Desk</title>
+	<ns0:link href="https://opportunitydesk.org/feed/" rel="self" type="application/rss+xml" />
+	<link>https://opportunitydesk.org</link>
+	<description>The one stop place for global opportunities!</description>
+	<lastBuildDate>Tue, 17 Nov 2026 14:17:10 +0000</lastBuildDate>
+	<language>en-US</language>
+	<ns1:updatePeriod>
+	hourly	</ns1:updatePeriod>
+	<ns1:updateFrequency>
+	1	</ns1:updateFrequency>
+	<generator>https://wordpress.org/?v=6.9.9</generator>
+
+<image>
+	<url>https://opportunitydesk.org/wp-content/uploads/2023/03/cropped-OD-Favicon-Icon-32x32.webp</url>
+	<title>Opportunity Desk</title>
+	<link>https://opportunitydesk.org</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>EJN Methane Reporting Workshop 2027 in Jakarta, Indonesia</title>
+		<link>https://opportunitydesk.org/2026/11/17/ejn-methane-reporting-workshop-2027-in-jakarta-indonesia/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 14:15:19 +0000</pubDate>
+				<category>Asia</category>
+		<category>Conferences</category>
+		<category>EJN Methane Reporting Workshop</category>
+		<category>EJN Methane Reporting Workshop 2027</category>
+		<category>ejn-methane-reporting-workshop-2027-in-jakarta-indonesia apply</category>
+		<guid isPermaLink="false">https://opportunitydesk.org/?p=180287</guid>
+
+					<description>Deadline: December 17, 2026 Applications are invited for the EJN Methane Reporting Workshop 2027 in Jakarta, Indonesia. Control of methane emissions needs public discussion, support from industry and enabling policies, all of which can be catalyzed through media coverage. To spark such coverage, Earth Journalism Network (EJN) is holding a workshop on the issue in [...]</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>EJN Story Grants to Report on Mining, Environment and Human Rights in Africa 2027 (up to $2,000)</title>
+		<link>https://opportunitydesk.org/2026/11/17/ejn-story-grants-to-report-on-mining-environment-and-human-rights-in-africa-2027/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 13:55:58 +0000</pubDate>
+				<category>Africa</category>
+		<category>Grants</category>
+		<category>EJN Story Grants</category>
+		<category>EJN Story Grants to Report on Mining Environment and Human Rights in Africa</category>
+		<category>EJN Story Grants to Report on Mining Environment and Human Rights in Africa 2027</category>
+		<category>ejn-story-grants-to-report-on-mining-environment-and-human-rights-in-africa-2027 apply</category>
+		<guid isPermaLink="false">https://opportunitydesk.org/?p=180286</guid>
+
+					<description>Deadline: December 1, 2026 Applications are open for the EJN Story Grants to Report on Mining, Environment and Human Rights in Africa 2027. EJN is offering reporting grants to journalists in Ghana, DRC, Uganda and South Africa to support the production of in-depth stories on mining, environment and human rights in Africa. They welcome story [...]</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Fast Retailing Global Management Program 2027</title>
+		<link>https://opportunitydesk.org/2026/11/17/fast-retailing-global-management-program-2027/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 13:27:51 +0000</pubDate>
+				<category>Africa</category>
+		<category>America</category>
+		<category>Asia</category>
+		<category>Australia and Oceania</category>
+		<category>Europe</category>
+		<category>Training</category>
+		<category>Fast Retailing</category>
+		<category>Fast Retailing Global Management Program</category>
+		<category>Fast Retailing Global Management Program 2027</category>
+		<category>Global Management Program 2027</category>
+		<guid isPermaLink="false">https://opportunitydesk.org/?p=180284</guid>
+
+					<description>Deadline: February 28, 2027 Applications are open for the Fast Retailing Global Management Program 2027. The Global Management Program (GMP) is a 6-day immersive program in which students are provided with a unique opportunity to interact with global business leaders to learn more about the fashion-retailing industry and Fast Retailing&amp;#8217;s business. During the 6 Days, [...]</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Nigeria Sustainability Competition 2026 (₦1,000,000 prize)</title>
+		<link>https://opportunitydesk.org/2026/11/17/nigeria-sustainability-competition-2026/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 13:18:23 +0000</pubDate>
+				<category>Africa</category>
+		<category>Contests</category>
+		<category>Alt bank</category>
+		<category>Nigeria Sustainability Competition</category>
+		<category>Nigeria Sustainability Competition 2026</category>
+		<category>nigeria-sustainability-competition-2026 apply</category>
+		<category>SDSN Nigeria</category>
+		<category>Sterling Bank</category>
+		<category>Sterling One Foundation</category>
+		<guid isPermaLink="false">https://opportunitydesk.org/?p=180285</guid>
+
+					<description>Deadline: November 20, 2026 Applications are open for the Nigeria Sustainability Competition 2026. The Nigeria Sustainability Competition is an initiative by Sterling Bank, Alt bank, Sterling One Foundation and SDSN Nigeria to promote environmental awareness, sustainability education and practical environmental action among Nigerian students and schools. The competition features two pathways: Prizes Grand prizes and [...]</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Refugee-Led Research Hub (RLRH) East Africa Operations Manager</title>
+		<link>https://opportunitydesk.org/2026/11/16/rlrh-east-africa-operations-manager/</link>
+		
+		<pubDate>Mon, 16 Nov 2026 21:15:16 +0000</pubDate>
+				<category>Africa</category>
+		<category>Hot Jobs</category>
+		<category>British Institute in Eastern Africa</category>
+		<category>Refugee-Led Research Hub</category>
+		<category>Refugee-Led Research Hub (RLRH) East Africa Operations Manager</category>
+		<category>rlrh-east-africa-operations-manager apply</category>
+		<guid isPermaLink="false">https://opportunitydesk.org/?p=180278</guid>
+
+					<description>Deadline: November 23, 2026 Applications are open for the Refugee-Led Research Hub (RLRH) East Africa Operations Manager role. The RLRH East Africa Operations Manager role based at the British Institute in Eastern Africa (BIEA) is a mid-career position responsible for ensuring effective and compliant operations in Nairobi and in the broader East African region. The [...]</description>
+		
+		
+		
+			</item>
+		</channel>
+</rss>

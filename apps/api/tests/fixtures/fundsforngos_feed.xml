@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fixture sanitizado del feed WordPress de fundsforNGOs.
+  Origen: GET https://www.fundsforngos.org/feed/ (2026-11-17,
+  application/rss+xml, 49.449 bytes, 25 items). Se conservan 6 items: 4
+  convocatorias reales, 1 item "A Sample Grant Proposal" (ruido editorial que
+  el conector descarta) y 1 sin fecha publicada. La portada del sitio responde
+  403 de Cloudflare, pero el feed NO esta bloqueado.
+  Sanitizado: se elimino dc:creator.
+-->
+<rss xmlns:ns0="http://www.w3.org/2005/Atom" xmlns:ns1="http://purl.org/rss/1.0/modules/syndication/" version="2.0">
+
+<channel>
+	<title>fundsforNGOs – Grants and Resources for Sustainability</title>
+	<ns0:link href="https://www.fundsforngos.org/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.fundsforngos.org</link>
+	<description>Grants and Resources for Sustainability</description>
+	<lastBuildDate>Tue, 17 Nov 2026 06:48:18 +0000</lastBuildDate>
+	<language>en-US</language>
+	<ns1:updatePeriod>
+	hourly	</ns1:updatePeriod>
+	<ns1:updateFrequency>
+	1	</ns1:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.4</generator>
+
+<image>
+	<url>https://www.fundsforngos.org/wp-content/uploads/cropped-icon-32x32.png</url>
+	<title>fundsforNGOs – Grants and Resources for Sustainability</title>
+	<link>https://www.fundsforngos.org</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Nominations Open for Land and Soil Management Award</title>
+		<link>https://www.fundsforngos.org/how-to-apply/nominations-open-for-land-and-soil-management-award/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 06:48:18 +0000</pubDate>
+				<category>How to Apply</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/nominations-open-for-land-and-soil-management-award/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/Fallback-image-150x150.png" class="attachment-thumbnail size-thumbnail wp-post-image" alt="" decoding="async" /&gt;&lt;p&gt;The Land and Soil Management Award 2026/2027, offered by the European Landowners&amp;#8217; Organization (ELO), recognizes innovative practices in land use and soil management that mitigate soil threats. With a prize of €5,000 and a diploma of recognition, the award promotes sustainable farming practices at local, national, and European levels. Applications are open until 31 January...&amp;#160;&lt;a href="https://www.fundsforngos.org/how-to-apply/nominations-open-for-land-and-soil-management-award/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/how-to-apply/nominations-open-for-land-and-soil-management-award/"&gt;Nominations Open for Land and Soil Management Award&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Submit Applications for Ukraine Agricultural Support Program</title>
+		<link>https://www.fundsforngos.org/how-to-apply/submit-applications-for-ukraine-agricultural-support-program/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 06:46:44 +0000</pubDate>
+				<category>How to Apply</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/submit-applications-for-ukraine-agricultural-support-program/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/Fallback-image-150x150.png" class="attachment-thumbnail size-thumbnail wp-post-image" alt="" decoding="async" loading="lazy" /&gt;&lt;p&gt;The Ukraine Agriculture Support Program (UASP) by Prosper Global, funded by the Howard G. Buffett Foundation, offers financial aid to Ukrainian agricultural producers affected by the war. This initiative aims to help farmers overcome challenges such as damaged infrastructure, lost equipment, and restricted resource access. The program is open for applications until 31 October 2027....&amp;#160;&lt;a href="https://www.fundsforngos.org/how-to-apply/submit-applications-for-ukraine-agricultural-support-program/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/how-to-apply/submit-applications-for-ukraine-agricultural-support-program/"&gt;Submit Applications for Ukraine Agricultural Support Program&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>A Sample Grant Proposal on “Empowering Young Innovators to Address Global Development Challenges”</title>
+		<link>https://www.fundsforngos.org/all-proposals/a-sample-grant-proposal-on-empowering-young-innovators-to-address-global-development-challenges-2/</link>
+		
+		<pubDate>Tue, 17 Nov 2026 04:05:05 +0000</pubDate>
+				<category>All Proposals</category>
+		<category>Global Development Challenges</category>
+		<category>young innovators</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/a-sample-grant-proposal-on-empowering-young-innovators-to-address-global-development-challenges-2/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/wpautoblog-image-224-150x150.jpg" class="attachment-thumbnail size-thumbnail wp-post-image" alt="Photo Youth innovation global development grant proposal" decoding="async" loading="lazy" /&gt;&lt;p&gt;In today’s rapidly changing world, the need for innovative solutions to complex problems has never been more pressing. Young innovators, brimming with fresh ideas and perspectives, are uniquely positioned to tackle these challenges. Empowering them not only fosters creativity but also encourages a sense of responsibility towards their communities and the planet. By providing the...&amp;#160;&lt;a href="https://www.fundsforngos.org/all-proposals/a-sample-grant-proposal-on-empowering-young-innovators-to-address-global-development-challenges-2/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/all-proposals/a-sample-grant-proposal-on-empowering-young-innovators-to-address-global-development-challenges-2/"&gt;A Sample Grant Proposal on “Empowering Young Innovators to Address Global Development Challenges”&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Open Call for ESA Φ-LAB Grand Marathon</title>
+		<link>https://www.fundsforngos.org/how-to-apply/open-call-for-esa-%cf%86-lab-grand-marathon/</link>
+		
+		<pubDate>Mon, 16 Nov 2026 09:37:58 +0000</pubDate>
+				<category>How to Apply</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/open-call-for-esa-%cf%86-lab-grand-marathon/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/Fallback-image-150x150.png" class="attachment-thumbnail size-thumbnail wp-post-image" alt="" decoding="async" loading="lazy" /&gt;&lt;p&gt;The ESA Φ-lab Grand Marathon 2026 invites innovators to use satellite imagery and artificial intelligence (AI) to address the challenge of mapping abandoned croplands in the conflict-affected Sahel region. This initiative aims to enhance food security and support humanitarian efforts. The application deadline is 15 January 2027. The post Open Call for ESA Φ-LAB Grand...&amp;#160;&lt;a href="https://www.fundsforngos.org/how-to-apply/open-call-for-esa-%cf%86-lab-grand-marathon/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/how-to-apply/open-call-for-esa-%cf%86-lab-grand-marathon/"&gt;Open Call for ESA Φ-LAB Grand Marathon&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Call for Applications: ADG Community Grants Program (Australia)</title>
+		<link>https://www.fundsforngos.org/how-to-apply/call-for-applications-adg-community-grants-program-australia/</link>
+		
+		<pubDate>Mon, 16 Nov 2026 09:00:47 +0000</pubDate>
+				<category>How to Apply</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/call-for-applications-adg-community-grants-program-australia/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/Fallback-image-150x150.png" class="attachment-thumbnail size-thumbnail wp-post-image" alt="" decoding="async" loading="lazy" /&gt;&lt;p&gt;The Airport Development Group (ADG) invites community organizations in the Northern Territory, Australia, to apply for its Community Grants Program. This initiative supports projects enhancing Indigenous Advancement, Tourism Enhancement, and Community and Stakeholder Support. The application period for Round 6 opens on 12 November 2026 and closes on 17 December 2026. The post Call for...&amp;#160;&lt;a href="https://www.fundsforngos.org/how-to-apply/call-for-applications-adg-community-grants-program-australia/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/how-to-apply/call-for-applications-adg-community-grants-program-australia/"&gt;Call for Applications: ADG Community Grants Program (Australia)&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		<item>
+		<title>Call for Proposals: CBO Organisational Strengthening Program (South Africa)</title>
+		<link>https://www.fundsforngos.org/how-to-apply/call-for-proposals-cbo-organisational-strengthening-program-south-africa/</link>
+		
+		<pubDate>Fri, 13 Nov 2026 10:04:26 +0000</pubDate>
+				<category>How to Apply</category>
+		<guid isPermaLink="false">https://www.fundsforngos.org/all-listings/call-for-proposals-cbo-organisational-strengthening-program-south-africa/</guid>
+
+					<description>&lt;img width="150" height="150" src="https://www.fundsforngos.org/wp-content/uploads/Fallback-image-150x150.png" class="attachment-thumbnail size-thumbnail wp-post-image" alt="" decoding="async" loading="lazy" /&gt;&lt;p&gt;The Tshikululu Trust invites experienced service providers to submit proposals for the CBO Organisational Strengthening Programme aimed at supporting community-based organizations in the Northern Cape, South Africa. This two-year initiative focuses on enhancing governance and operational capabilities of CBOs. Proposals must be submitted by 3 December 2026. The post Call for Proposals: CBO Organisational Strengthening...&amp;#160;&lt;a href="https://www.fundsforngos.org/how-to-apply/call-for-proposals-cbo-organisational-strengthening-program-south-africa/"&gt;[Read&amp;#160;More]&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;The post &lt;a href="https://www.fundsforngos.org/how-to-apply/call-for-proposals-cbo-organisational-strengthening-program-south-africa/"&gt;Call for Proposals: CBO Organisational Strengthening Program (South Africa)&lt;/a&gt; first appeared on &lt;a href="https://www.fundsforngos.org"&gt;fundsforNGOs - Grants and Resources for Sustainability&lt;/a&gt;.&lt;/p&gt;</description>
+		
+		
+		
+			</item>
+		</channel>
+</rss>
