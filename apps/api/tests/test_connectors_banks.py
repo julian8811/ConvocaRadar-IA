@@ -650,10 +650,9 @@ def test_seed_entries() -> None:
     assert adb["allowed_domains"] == ["adb.org", "www.adb.org"]
     assert adb["source_type"] == "html"
     assert adb["region"] == "Asia"
-    # Habilitada por decisión del usuario (2026-11-17) aun sabiendo que hoy
-    # rinde 0: Cloudflare devuelve 403 también al navegador (captura HAR), así
-    # que el widget de SearchStax nunca monta. Ver el comentario en seed.py.
-    assert adb["enabled"] is True
+    # Apagada por decisión del usuario (2026-11-17): rinde 0 porque Cloudflare
+    # da 403 también al navegador. Ver el comentario en seed.py.
+    assert adb["enabled"] is False
 
     afdb = defs[AFDB_KEY]
     assert afdb["name"] == "AfDB Current Solicitations"

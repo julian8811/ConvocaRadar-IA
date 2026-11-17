@@ -4416,7 +4416,10 @@ def seed_default_sources(
             # navegador** (captura HAR: 1×403 en el listado y 0 llamadas a
             # SearchStax), así que el widget nunca monta. Con 5 corridas vacías
             # el auto-pause la apaga sola.
-            "enabled": True,
+                        # Apagada por decisión del usuario (2026-11-17): Cloudflare da
+            # 403 también al navegador, así que el widget nunca monta y la
+            # fuente rinde 0. Ver L9 en el documento del feature.
+"enabled": False,
         },
         {
             "key": "afdb-current-solicitations",
