@@ -87,6 +87,15 @@ from app.connectors.opportunity_desk import (  # noqa: F401 — @register side e
 from app.connectors.fundsforngos import (  # noqa: F401 — @register side effect
     FundsForNgosConnector,
 )
+from app.connectors.funding_radar import (  # noqa: F401 — @register side effect
+    FundingRadarConnector,
+)
+from app.connectors.grantbite import (  # noqa: F401 — @register side effect
+    GrantbiteConnector,
+)
+from app.connectors.vc4a import (  # noqa: F401 — @register side effect
+    Vc4aProgramsConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

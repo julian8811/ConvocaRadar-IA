@@ -4594,6 +4594,142 @@ def seed_default_sources(
             "enabled": True,
         },
         {
+            "key": "funding-radar",
+            "name": "Funding Radar",
+            # Transporte = API de datos en bloque del propio sitio, anunciada en
+            # su robots.txt y en /data ("Taking the whole list? One request, no
+            # key"). Verificado en vivo 2026-11-17: GET /data/soon.json -> 200
+            # application/json, 582.583 bytes, 1,05 s, count=224 y 224/224 con
+            # deadline. /data/open.json (5.475.000 bytes, 1.194 filas) usa el
+            # mismo esquema para el backfill. La portada y /calls son una SPA:
+            # 157 KB de HTML sin un solo enlace de detalle.
+            "base_url": "https://fundingradar.eu/data/soon.json",
+            "country": "International",
+            "region": "Global",
+            "source_type": "api",
+            "category": ["grants", "funding", "international"],
+            "allowed_domains": ["fundingradar.eu", "www.fundingradar.eu"],
+            "scraping_frequency": "daily",
+            # Política: robots.txt legible (200 text/plain, 734 bytes) es
+            # Allow: / con Disallow de /stats, /review, /admin/, /settings/,
+            # /subscribe/* y /match/confirm; el endpoint de datos no está
+            # cubierto. /licence: la compilación es CC BY-NC 4.0 — "Read it,
+            # search it, put it in your own systems. No conditions", con
+            # atribución a fundingradar.eu para republicación no comercial; la
+            # reutilización comercial o SISTEMÁTICA de la compilación pide
+            # contacto previo (contact@s-n-m.eu), y por eso queda anotado como
+            # decisión del dueño del producto, no del conector. Cada fila trae
+            # source_licence y text_included: sólo se copia resumen/alcance
+            # cuando la fila lo autoriza; el resto son hechos + enlace al
+            # financiador.
+            "enabled": True,
+        },
+        {
+            "key": "grantbite",
+            "name": "GrantBite",
+            # Transporte = HTML SSR del listado. Verificado en vivo 2026-11-17:
+            # GET /en/funding -> 200 text/html 253.560 bytes en 0,7 s con
+            # "Results 3970" y 5 tarjetas; ?page=2 y ?page=3 devuelven 5
+            # tarjetas distintas desde el servidor (el conector pide 6 páginas =
+            # 30 candidatos). /en/coverage, la URL del documento, es marketing
+            # (427 KB, 0 convocatorias).
+            "base_url": "https://www.grantbite.com/en/funding",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "funding", "international"],
+            "allowed_domains": ["grantbite.com", "www.grantbite.com"],
+            "scraping_frequency": "daily",
+            # Anti-bot (L9) — DISABLED: la ruta no sirve al cliente del
+            # proyecto. Medido el mismo minuto (2026-11-17): curl con UA de
+            # Chrome -> 200 text/html 253.896 bytes con el listado; httpx (el
+            # cliente de fetch_httpx_text) -> 403 de Cloudflare (5.662 bytes,
+            # server: cloudflare, "Attention Required! | Cloudflare", 0
+            # tarjetas), con UA de Chrome, con cabeceras de navegador completas
+            # y sin UA. El discriminador es la huella TLS del cliente. Un
+            # navegador real tampoco pasa: Chromium headless y headful (Xvfb)
+            # detrás de mitmproxy dan 403 en /en/funding. El conector queda
+            # escrito y su parse verificado contra la captura real; hoy
+            # fetch() degrada a 0 candidatos y deja el 403 en el log. Encender
+            # sólo cuando el cliente del repo reciba el listado.
+            # robots.txt (2.042 bytes) sí es legible y permite el listado:
+            # sólo prohíbe /private, /home/, /admin/, /api/ y /funding?q=
+            # (buscador). El sitio no publica página de términos (/en/terms ->
+            # 404).
+            "enabled": False,
+        },
+        {
+            "key": "vc4a-programs",
+            "name": "VC4A Programs",
+            # Transporte = WordPress servido. Verificado en vivo 2026-11-17:
+            # GET /programs/ -> 200 text/html 69.753 bytes, 9 tarjetas en dos
+            # bloques, y /programs/page/2/ -> 5 tarjetas más (el conector pide
+            # las 2 páginas). Fecha de cierre en <time datetime>.
+            "base_url": "https://vc4a.com/programs/",
+            "country": "International",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["acceleration", "funding", "africa"],
+            "allowed_domains": ["vc4a.com", "www.vc4a.com"],
+            "scraping_frequency": "daily",
+            # robots.txt legible (147 bytes): sólo prohíbe //wp-admin/ (y bloquea
+            # a SemrushBot/AhrefsBot). Los términos del sitio prohíben el
+            # descargado automatizado "except for ... non-commercial public
+            # archives ... or 'well-behaved' web services/RSS/Atom clients":
+            # este conector es 1 corrida diaria de 2 peticiones, sin login y
+            # respetando robots.txt. Caveat: el dueño define "well-behaved", así
+            # que la fuente se apaga si VC4A lo pide.
+            "enabled": True,
+        },
+        {
+            "key": "proposia",
+            "name": "PROPOSIA Open Calls",
+            "base_url": "https://proposia.ai/open-calls",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "research", "international"],
+            "allowed_domains": ["proposia.ai"],
+            "scraping_frequency": "daily",
+            # DISABLED — robots.txt, no un defecto del conector. Medido en vivo
+            # 2026-11-17 (captura HAR con navegador real detrás de mitmproxy):
+            # el HTML de /open-calls no trae ni una convocatoria (RSC sólo con
+            # FAQ y marketing); el listado lo sirve
+            # GET https://proposia.ai/api/open-calls?status=all&page=1&
+            # page_size=500 -> 200 application/json 519.838 bytes, total_count
+            # 4205, 500 por página, has_next y rows con id/call_id/title/
+            # funder_name/deadline_date/status/source_url/slug. Es host propio,
+            # pero robots.txt (852 bytes) lo cubre con "Disallow: /api/" (y
+            # "Disallow: /*.json$"): el dueño está pidiendo dejar su API fuera
+            # del rastreo. Sin ese endpoint no hay datos servidos. Encender =
+            # decisión del usuario; si autoriza, el host ya está en
+            # allowed_domains y no hay terceros.
+            "enabled": False,
+        },
+        {
+            "key": "f6s-programs",
+            "name": "F6S Programs",
+            "base_url": "https://www.f6s.com/programs",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["accelerators", "startups", "international"],
+            "allowed_domains": ["f6s.com", "www.f6s.com"],
+            "scraping_frequency": "daily",
+            # DISABLED — anti-bot estructural (mismo veredicto que ADB, L9).
+            # Medido 2026-11-17: GET /programs devuelve 405 con un shell
+            # "Checking your browser" (6.971 bytes, meta captcha-challenge=1,
+            # captcha-unavailable=1) tanto a curl como a Chromium real detrás de
+            # mitmproxy (HAR de 5,1 MB: 1×405 en el documento, un POST a
+            # /v2-captcha?d=www.f6s.com que devuelve un token, y 0 peticiones de
+            # datos), y también con navegador headful bajo Xvfb. robots.txt sí
+            # es legible (25.485 bytes) y no prohíbe /programs (sólo paths por
+            # país: /programs/*afghanistan*, ...): el bloqueo es de la CDN, no
+            # de la política. No hay contrato de endpoint que integrar hasta
+            # que el sitio sirva la página; reintentar sólo desde otra red.
+            "enabled": False,
+        },
+        {
             "key": "ted-search",
             "name": "TED — Tenders Electronic Daily",
             "base_url": "https://ted.europa.eu/",
