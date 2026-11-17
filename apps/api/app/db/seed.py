@@ -4622,7 +4622,10 @@ def seed_default_sources(
             # source_licence y text_included: sólo se copia resumen/alcance
             # cuando la fila lo autoriza; el resto son hechos + enlace al
             # financiador.
-            "enabled": True,
+                        # Deshabilitada hasta obtener permiso: la compilación es CC BY-NC
+            # 4.0 y la licencia pide consultar antes de la reutilización
+            # sistemática, que es exactamente este caso (224 filas diarias).
+"enabled": False,
         },
         {
             "key": "grantbite",

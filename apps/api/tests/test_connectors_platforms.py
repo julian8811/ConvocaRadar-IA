@@ -477,8 +477,10 @@ def test_blocked_platforms_stay_disabled_in_the_seed() -> None:
 # ══════════════════════════════════════════════════════════════════════════
 
 EXPECTED_SEED = {
+    # Deshabilitada a propósito: licencia CC BY-NC + cláusula de reutilización
+    # sistemática pendiente de permiso. Ver el comentario en seed.py.
     "funding-radar": {
-        "enabled": True,
+        "enabled": False,
         "hosts": {"fundingradar.eu", "www.fundingradar.eu"},
         "base_url": "https://fundingradar.eu/data/soon.json",
         "source_type": "api",
