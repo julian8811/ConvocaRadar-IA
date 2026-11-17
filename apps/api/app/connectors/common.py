@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 import unicodedata
 import ipaddress
+from typing import Any, Protocol, cast
 from urllib.parse import urljoin, urlparse  # noqa: F401 — kept at module level by test_scraper_fixes guard
 
 import httpx
@@ -699,10 +700,12 @@ def _parse_spanish_month(
         return None
 
 
-_DATEPARSER_STATE: dict[str, object] = {}
+# dateparser ships no type information, so the cached handle stays Any: typing
+# it as object turns every ``module.parse(...)`` call into an attribute error.
+_DATEPARSER_STATE: dict[str, Any] = {}
 
 
-def _load_dateparser():
+def _load_dateparser() -> Any:
     """Return the dateparser module, or None if it is not installed.
 
     dateparser is a declared dependency and the primary parser for the
@@ -1517,6 +1520,30 @@ def _matches_apply_keyword(value: str) -> bool:
     return any(keyword in normalized for keyword in _APPLY_KEYWORDS)
 
 
+class _CssNode(Protocol):
+    """The selectolax node surface the extractors below rely on.
+
+    Declared as a Protocol because selectolax is imported lazily inside the
+    functions; casts to it keep the module-scope import list unchanged.
+    """
+
+    attributes: dict[str, str | None]
+
+    def text(
+        self,
+        deep: bool = True,
+        separator: str = "",
+        strip: bool = False,
+        skip_empty: bool = False,
+    ) -> str: ...
+
+
+class _CssTree(Protocol):
+    """A parsed document (or node) that answers CSS selectors."""
+
+    def css(self, selector: str) -> Sequence[_CssNode]: ...
+
+
 def extract_application_url(html_or_tree: object, base_url: str) -> str | None:
     """Find the most likely "apply here" link on a page.
 
@@ -1529,13 +1556,13 @@ def extract_application_url(html_or_tree: object, base_url: str) -> str | None:
         return None
     try:
         if hasattr(html_or_tree, "css"):
-            tree = html_or_tree
+            tree = cast("_CssTree", html_or_tree)
         else:
             if not isinstance(html_or_tree, str) or not html_or_tree.strip():
                 return None
             from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
-            tree = HTMLParser(html_or_tree)
+            tree = cast("_CssTree", HTMLParser(html_or_tree))
 
         base_domain = _registrable_domain(base_url)
         best_url: str | None = None
@@ -1611,7 +1638,11 @@ _STRUCTURED_URL_ATTR_TAGS = frozenset({"a", "link", "area", "img", "source"})
 
 
 def _structured_skeleton() -> dict[str, object]:
-    result: dict[str, object] = dict.fromkeys(_STRUCTURED_KEYS)
+    # Key by key rather than dict.fromkeys(): that one returns dict[str, None],
+    # which is not assignable to the object-valued mapping the callers share.
+    result: dict[str, object] = {}
+    for key in _STRUCTURED_KEYS:
+        result[key] = None
     result["categories"] = []
     result["eligible_applicants"] = []
     return result
@@ -1819,7 +1850,7 @@ _RAW_TEXT_LIMIT = 15000
 _SUMMARY_LIMIT = 1200
 _DESCRIPTION_LIMIT = 4000
 
-_NARRATIVE_EXTRACTORS: tuple[tuple[str, object], ...] = (
+_NARRATIVE_EXTRACTORS: tuple[tuple[str, Callable[[str], list[str]]], ...] = (
     ("eligible_applicants", extract_eligibility),
     ("requirements", extract_requirements),
     ("documents_required", extract_documents_required),
@@ -1831,10 +1862,11 @@ _NARRATIVE_EXTRACTORS: tuple[tuple[str, object], ...] = (
 def _node_visible_text(node: object) -> str:
     if node is None:
         return ""
+    element = cast("_CssNode", node)
     try:
-        return (node.text(separator="\n") or "").strip()  # type: ignore[union-attr]
+        return (element.text(separator="\n") or "").strip()
     except TypeError:
-        return ((node.text() if hasattr(node, "text") else "") or "").strip()
+        return ((element.text() if hasattr(node, "text") else "") or "").strip()
 
 
 def _prefer_longer_text(current: str | None, incoming: str | None) -> str:
@@ -1897,9 +1929,11 @@ def extract_page_fields(
         if structured.get("application_url"):
             result["application_url"] = structured["application_url"]
         if structured.get("categories"):
-            result["categories"] = list(structured["categories"] or [])
+            result["categories"] = list(cast("list[str]", structured["categories"] or []))
         if structured.get("eligible_applicants"):
-            result["eligible_applicants"] = list(structured["eligible_applicants"] or [])
+            result["eligible_applicants"] = list(
+                cast("list[str]", structured["eligible_applicants"] or [])
+            )
         try:
             from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
@@ -2055,7 +2089,7 @@ def apply_extracted_fields(
         "topics",
     ):
         current = getattr(candidate, key, None) or []
-        incoming = extracted.get(key) or []
+        incoming = cast("list[str]", extracted.get(key) or [])
         if not current and incoming:
             updates[key] = list(incoming)
 
@@ -2926,7 +2960,7 @@ def _llm_data_to_candidate_fields(data: dict[str, object]) -> dict[str, object]:
     value = data.get("funding_amount_value")
     if value is not None:
         try:
-            fields["funding_amount_value"] = float(value)
+            fields["funding_amount_value"] = float(cast("float | int | str", value))
         except (TypeError, ValueError):
             pass
     currency = data.get("funding_amount_currency")
