@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends
 
 from app.api.deps import get_current_user
@@ -19,7 +21,9 @@ async def extract_opportunity(
 async def classify_opportunity(
     payload: AiTextRequest, user: User = Depends(get_current_user)
 ) -> dict[str, object]:
-    extraction = await create_ai_extraction(payload.text)
+    # `create_ai_extraction` devuelve un dict heterogéneo: sin la anotación,
+    # `dict.get` se infiere `object` y rompe `float()` y `join()`.
+    extraction: dict[str, Any] = await create_ai_extraction(payload.text)
     return {
         "category": extraction["category"],
         "confidence": extraction["confidence"],
@@ -32,7 +36,7 @@ async def classify_opportunity(
 async def score_opportunity(
     payload: AiTextRequest, user: User = Depends(get_current_user)
 ) -> dict[str, object]:
-    extraction = await create_ai_extraction(payload.text)
+    extraction: dict[str, Any] = await create_ai_extraction(payload.text)
     score = round(float(extraction.get("confidence", 0.5)) * 100)
     return {
         "score": score,
