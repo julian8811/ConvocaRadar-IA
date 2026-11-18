@@ -5552,6 +5552,52 @@ def seed_default_sources(
             # feeds /*?format=feed&type=rss|atom, asi que se lee SOLO la primera pagina.
             "enabled": True,
         },
+        {
+            "key": "grand-challenges-canada",
+            "name": "Grand Challenges Canada — Apply for funding (open funding opportunities)",
+            "base_url": "https://www.grandchallenges.ca/apply-for-funding/",
+            "country": "Canada",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "health", "climate", "innovation", "international"],
+            "allowed_domains": ["grandchallenges.ca", "www.grandchallenges.ca"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 141,3 KB; el apex
+            # responde 301 al www (Cloudflare, solo cookie __cf_bm). El listado esta
+            # partido en dos secciones h2: 'Current Opportunities' (1 tarjeta: Nexa
+            # Lighthouse, cierre 2026-12-08) y 'Past Opportunities' (Nexa, cerrada el
+            # 2026-08-12), que NUNCA debe emitir candidato. La fecha de cierre sale solo
+            # de la frase 'by <mes> <dia>, <ano>'; la pagina no publica apertura.
+            # robots.txt legible (200, text/plain, 527 bytes): Disallow del tema
+            # WordPress (/wp-admin/, /wp-includes/, /wp-content/{plugins,cache,themes},
+            # /feed/, /comments/, */trackback/) y Allow: /wp-content/uploads/.
+            # Medición: 1 candidato y 1 con close_date.
+            "enabled": True,
+        },
+        {
+            "key": "international-gc-ca",
+            "name": "Global Affairs Canada — Funding opportunities for international assistance",
+            "base_url": "https://www.international.gc.ca/world-monde/funding-financement/open_calls-appels_ouverts.aspx?lang=eng",
+            "country": "Canada",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "development", "international", "canada"],
+            "allowed_domains": ["international.gc.ca", "www.international.gc.ca"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 36,8 KB. La pagina
+            # trae DOS tablas: 'Current and upcoming' (5 columnas, con Geographic focus)
+            # y 'Closed funding opportunities' (3 columnas, historico 2022-2026) que NUNCA
+            # debe emitir candidato; se elige la tabla vigente por la columna Geographic
+            # focus, no por orden. Medicion: 3 candidatos y 1 con close_date (Canadian
+            # Climate Partnerships, 2026-11-24); las filas con 'N/A' y 'Various' salen con
+            # close_date=None + marca close-date-unknown. La fila del Canada Fund for
+            # Local Initiatives se descarta a proposito: su enlace es un hub de directorio
+            # (cfli-fcil/index.aspx) con plazos por pais, no una ficha con un cierre unico.
+            # robots.txt legible (200, text/plain, 1.362 bytes): prohibe /*_draft/,
+            # /_admin/, /includes/, /styles/, wbdisable=true y directorios de trabajo; el
+            # listado y las fichas .aspx no estan prohibidos.
+            "enabled": True,
+        },
     ]
 
     inserted = 0

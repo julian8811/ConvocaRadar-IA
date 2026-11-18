@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Funding opportunities for international assistance</title></head><body>
+<!--
+Fixture derivado del payload real de
+https://www.international.gc.ca/world-monde/funding-financement/open_calls-appels_ouverts.aspx?lang=eng
+(2026-11-18, 200 text/html, 36,8 KB). Se conservan las dos tablas completas que
+deciden el parse:
+
+1. "Current and upcoming funding opportunities" — cinco columnas (incluida
+   *Geographic focus*), con la unica fila fechada (Canadian Climate
+   Partnerships, cierre 24 de noviembre de 2026), dos filas con "N/A", la fila
+   del Canada Fund for Local Initiatives ("Various", y su enlace apunta a un
+   hub de directorio, no a una ficha) y la fila de CanadaBuys sin enlace propio.
+2. "Closed funding opportunities" — tres columnas (sin foco geografico) con
+   cierres historicos 2022-2026 que NUNCA deben emitir candidato.
+
+Se quitan navegacion, scripts y el resto del historico; el texto de las celdas
+es literal.
+-->
+<h2 id="a1">Current and upcoming funding opportunities</h2>
+<p>Global Affairs Canada has multiple <a href="funding_processes-processus_financement.aspx?lang=eng">funding processes for international assistance</a>. They are open to applicants that meet eligibility criteria.</p>
+<table class="table table-bordered">
+  <thead>
+    <tr class="active"><th scope="col">Funding opportunity</th><th scope="col">Status</th><th scope="col">Application closing date</th><th scope="col">Geographic focus</th><th scope="col">Organization eligibility</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="2026-09-15-climate_partnerships-partenariats_climat.aspx?lang=eng">Canadian Climate Partnerships</a></td>
+      <td><div data-wrapper="true" dir="ltr">Application period underway</div></td>
+      <td><div data-wrapper="true" dir="ltr">November 24, 2026</div></td>
+      <td><div data-wrapper="true" dir="ltr"><a href="https://www.oecd.org/dac/financing-sustainable-development/development-finance-standards/daclist.htm" target="_blank" rel="noopener noreferrer">ODA-eligible</a> countries in Sub-Saharan Africa</div></td>
+      <td>Canadian organizations that received funding from Partnering for Climate (see page for details)</td>
+    </tr>
+    <tr>
+      <td><a href="https://www.international.gc.ca/world-monde/funding-financement/apply_funding-demande_financement.aspx?lang=eng">Apply for funding through an unsolicited proposal</a></td>
+      <td>Applications accepted on an ongoing basis<br /><br />*Process updated in February 2023</td>
+      <td>N/A</td>
+      <td><a href="https://www.oecd.org/dac/financing-sustainable-development/development-finance-standards/daclist.htm">All ODA-eligible countries</a></td>
+      <td>Non-governmental or private sector organizations</td>
+    </tr>
+    <tr>
+      <td><a href="https://www.international.gc.ca/world-monde/funding-financement/innovative_finance-financement_innovateurs.aspx?lang=eng">Innovative Finance Programs</a></td>
+      <td>Applications accepted on an ongoing basis for certain Programs</td>
+      <td>N/A</td>
+      <td><a href="https://www.oecd.org/dac/financing-sustainable-development/development-finance-standards/daclist.htm">All ODA-eligible countries</a></td>
+      <td>Various (see page for details)</td>
+    </tr>
+    <tr>
+      <td><a href="https://www.international.gc.ca/world-monde/funding-financement/cfli-fcil/index.aspx?lang=eng">Canada Fund for Local Initiatives</a></td>
+      <td>Varies according to country (see page for details)</td>
+      <td>Various</td>
+      <td>Various</td>
+      <td>Various</td>
+    </tr>
+    <tr>
+      <td>Requests for Proposals &ndash; Contract opportunities</td>
+      <td colspan="4">(Visit <a href="https://canadabuys.canada.ca/en?utm_source=canadabuys&amp;utm_medium=ybanner&amp;utm_campaign=ybanner20210305en1">CanadaBuys</a>)</td>
+    </tr>
+  </tbody>
+</table>
+<h2 id="a2">Closed funding opportunities</h2>
+<table class="table table-bordered">
+  <thead>
+    <tr class="active"><th>Funding Opportunity</th><th>Application closing date</th><th>Status / Results</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://www.international.gc.ca/world-monde/funding-financement/global_Impact-impact_portee_mondiale.aspx?lang=eng">Canadian Global Impact Investment Fund</a></td>
+      <td><div data-wrapper="true" dir="ltr"><span lang="FR-CA">2026-08-11</span></div></td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td><a href="/world-monde/funding-financement/empowerment-afghanistan-autonomisation.aspx?lang=eng">Call for concept notes &ndash; Health, education and women&rsquo;s and girls&rsquo; rights and empowerment in Afghanistan</a></td>
+      <td>2025-04-16</td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td><a href="/world-monde/funding-financement/tvet_fund-eftp_fonds.aspx?lang=eng">Skills development and Technical and vocational education and training (TVET) fund</a></td>
+      <td>2025-03-06</td>
+      <td>N/A</td>
+    </tr>
+  </tbody>
+</table>
+</body></html>

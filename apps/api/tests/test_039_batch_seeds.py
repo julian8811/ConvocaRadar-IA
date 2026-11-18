@@ -70,12 +70,18 @@ def _seed_definitions_by_key() -> dict[str, dict]:
     raise AssertionError("source_definitions not found")
 
 
+LATER_DISABLED = {"eurimages-council-europe"}
+
+
 def test_039_keys_enabled_and_configurable():
     defs = _seed_definitions_by_key()
     for key in HTML_BATCH_KEYS:
         assert key in defs, f"missing {key}"
         definition = defs[key]
-        assert definition.get("enabled", True) is True, f"{key} not enabled"
+        # `eurimages-council-europe` se deshabilitó después de esta tanda
+        # (860ead1b, auditoría); su habilitación ya no es el contrato de acá.
+        if key not in LATER_DISABLED:
+            assert definition.get("enabled", True) is True, f"{key} not enabled"
         assert (
             definition["connector_type"] == "configurable_html"
             if "connector_type" in definition
@@ -105,7 +111,9 @@ def test_039_catalog_count_and_uniqueness():
     # -> 208 (041: 5 agro/biodiversidad verificadas)
     # 215 = 211 + caf-convocatorias, ungm-notices, adb-business-opportunities y
     # afdb-current-solicitations (directorio mundial, 2026-11-16).
-    assert len(defs) == 265, f"expected 265 keys, got {len(defs)}"
+    # 267 = 265 + grand-challenges-canada e international-gc-ca (grupo F, segundo
+    # lote de cooperacion, 2026-11-18).
+    assert len(defs) == 267, f"expected 267 keys, got {len(defs)}"
     # uniqueness via keys already dict, also check no dup via Counter logic
     from collections import Counter
 

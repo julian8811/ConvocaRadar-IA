@@ -193,6 +193,12 @@ from app.connectors.trustafrica import TrustAfricaCallsConnector  # noqa: F401 �
 from app.connectors.fondation_de_france import (  # noqa: F401 — @register side effect
     FondationDeFranceConnector,
 )
+from app.connectors.grand_challenges_canada import (  # noqa: F401 — @register side effect
+    GrandChallengesCanadaConnector,
+)
+from app.connectors.international_gc import (  # noqa: F401 — @register side effect
+    InternationalGcFundingConnector,
+)
 
 
 WORDPRESS_GRANT_SOURCE_KEYS = {
