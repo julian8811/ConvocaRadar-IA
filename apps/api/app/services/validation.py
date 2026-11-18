@@ -231,6 +231,10 @@ URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
     # ted.europa.eu: responde 405 + challenge de AWS WAF a todo request plano,
     # así que el probe anularía un link válido (mismo caso que CAF/AfDB/ADB).
     "ted-search",
+    # thebritishacademy.ac.uk: httpx recibe 403 por fingerprint TLS y el
+    # conector usa render; el probe HTTP plano anula URLs válidas (medido: 3
+    # filas y 0 con URL).
+    "british-academy",
     # arc-australia: inalcanzable (timeouts HTTPS/HTTP, robots ilegible).
     # nwo-netherlands y ncn-poland: WAF intermitente (403/302 en ráfaga).
     "arc-australia",
