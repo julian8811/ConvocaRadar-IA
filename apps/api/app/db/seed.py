@@ -5466,6 +5466,92 @@ def seed_default_sources(
             # candidatos vigentes hasta la proxima ronda.
             "enabled": True,
         },
+        {
+            "key": "gavi",
+            "name": "Gavi — Funding opportunities for civil society organisations (Gavi, the Vaccine Alliance)",
+            "base_url": "https://www.gavi.org/our-work/funding-civil-society-organisations/application-guidance",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "health", "vaccines", "civil-society", "international"],
+            "allowed_domains": ["gavi.org", "www.gavi.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 206,5 KB. El bloque
+            # h3#grant ('Latest grant opportunities') trae un div.boxout por llamado con
+            # el calendario en li: 'Applications open Tuesday 7 July 2026' /
+            # 'Applications close Tuesday 4 August, at 17:00'. La linea de cierre no
+            # repite el ano: se toma el de la linea de apertura del mismo llamado. Las
+            # licitaciones de suministros van por UNGM (ya cubierto por ungm-notices) y
+            # /opportunities, /procurement y /tenders responden 404 (medido), asi que
+            # este bloque es el unico listado de convocatorias en el dominio propio.
+            # robots.txt legible (200, text/plain, 3.480 bytes): Crawl-delay 20, prohibe
+            # /*? (query strings) y /search; la pagina del bloque no lleva query string y
+            # el conector hace UNA peticion por corrida. Caveat: hoy el unico llamado
+            # publicado cerro el 2026-08-04.
+            "enabled": True,
+        },
+        {
+            "key": "elrha",
+            "name": "Elrha — Funding opportunities for humanitarian research and innovation",
+            "base_url": "https://www.elrha.org/funding-opportunities",
+            "country": "United Kingdom",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "research", "humanitarian", "health", "innovation"],
+            "allowed_domains": ["elrha.org", "www.elrha.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): listado 200 text/html, 84,0 KB, 6
+            # tarjetas div.funding-call-card (la cerrada lleva la clase Webflow extra
+            # 'old'); fichas 200, 92-119 KB con el plazo en el par
+            # div.single-key-detail etiquetado 'Application deadline' (20 November 2026
+            # para el EOI abierto) y el CTA 'This call is closed' oculto con
+            # w-condition-invisible mientras el llamado sigue abierto. 1 listado + hasta
+            # 8 fichas por corrida. robots.txt legible (200, 66 bytes): Allow: /. Sin WAF.
+            # Medición: 1 llamado abierto y 5 cerrados (2022-2024), que no producen
+            # candidato.
+            "enabled": True,
+        },
+        {
+            "key": "trustafrica",
+            "name": "TrustAfrica — Call for proposals",
+            "base_url": "https://trustafrica.org/proposals/",
+            "country": "Africa",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["grants", "africa", "civil-society", "democracy", "philanthropy"],
+            "allowed_domains": ["trustafrica.org", "www.trustafrica.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): listado 200 text/html, 605,8 KB, 5
+            # propuestas en div.grid-col.dmach-grid-item (Divi Machine) y una sola
+            # pagina (data-max-page=1); fichas 200, 497-528 KB con el plazo etiquetado en
+            # el cuerpo ('The deadline for the applications is April 30, 2026' en la
+            # WADF). La REST API esta restringida (401 itsec_rest_api_access_restricted),
+            # asi que el listado HTML es la unica via. 1 listado + hasta 10 fichas por
+            # corrida. robots.txt legible (200, 163 bytes): solo /wp-admin/. Sin WAF.
+            # La fecha de publicacion del post ('Apr 7, 2026') nunca se promueve a cierre.
+            "enabled": True,
+        },
+        {
+            "key": "fondation-de-france",
+            "name": "Fondation de France — Appels à projets",
+            "base_url": "https://www.fondationdefrance.org/fr/appels-a-projets",
+            "country": "France",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "france", "philanthropy", "social"],
+            "allowed_domains": ["fondationdefrance.org", "www.fondationdefrance.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 208,5 KB, 14 appels
+            # (12 con 'Date de dépôt des dossiers'; uno publica dos rondas). El plugin JCH
+            # Optimize envuelve el
+            # documento completo en template.jchoptimize-reduce-dom__template: el
+            # conector lo desenvuelve antes de parsear (sin eso, Lexbor ve 0 tarjetas).
+            # Pares etiquetados: 'Date d'ouverture' -> open_date y 'Date de dépôt des
+            # dossiers' -> close_date (con dos rondas de deposito el cierre es la ultima).
+            # robots.txt legible (200, 459 bytes): prohibe /*?start= (paginacion) y los
+            # feeds /*?format=feed&type=rss|atom, asi que se lee SOLO la primera pagina.
+            "enabled": True,
+        },
     ]
 
     inserted = 0

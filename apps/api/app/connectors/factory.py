@@ -187,6 +187,12 @@ from app.connectors.icgeb import (  # noqa: F401 — @register side effect
     IcgebConnector,
 )
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
+from app.connectors.gavi import GaviCsoFundingConnector  # noqa: F401 — @register side effect
+from app.connectors.elrha import ElrhaFundingConnector  # noqa: F401 — @register side effect
+from app.connectors.trustafrica import TrustAfricaCallsConnector  # noqa: F401 — @register side effect
+from app.connectors.fondation_de_france import (  # noqa: F401 — @register side effect
+    FondationDeFranceConnector,
+)
 
 
 WORDPRESS_GRANT_SOURCE_KEYS = {
