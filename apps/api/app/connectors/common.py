@@ -2268,10 +2268,14 @@ _DASH_DATE = re.compile(r"\b(\d{1,2}-\d{1,2}-\d{4})\b")
 
 # Shared alternation of every date shape the tier patterns accept. ISO comes
 # first so a full ISO date is never partially consumed by the numeric branch.
+# The Spanish branch accepts the contracted article too (`16 junio del 2026`),
+# which is how the MinCultura card renders its deadline
+# (`Fecha de cierre: 16 junio del 2026 11:59 p. m.`); without it the label walk
+# found no date at all (auditoría de fechas, ronda 2 2026-11-18).
 _DATE_VALUE_ALT = (
     r"\d{4}-\d{2}-\d{2}"
     r"|\d{1,2}[/-]\d{1,2}[/-]\d{4}"
-    r"|\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+,?\s+(?:de\s+)?\d{4}"
+    r"|\d{1,2}\s+(?:de\s+)?[a-záéíóúñç]+,?\s+(?:de\s+|del\s+)?\d{4}"
     r"|[a-záéíóúñç]+\s+\d{1,2},?\s+\d{4}"
 )
 

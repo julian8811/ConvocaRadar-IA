@@ -216,6 +216,29 @@ CARD_DATE_LABEL_SOURCES: dict[str, tuple[str, ...]] = {
     "inct-brasil": common.DEFAULT_CLOSE_DATE_LABELS,
 }
 
+# Declarative listings whose card states the deadline with a phrase the seed
+# config does not know yet (auditoría de fechas, ronda 2 2026-11-18, clase A).
+# Simons renders it as its own card field
+# (`<p class="grant-tease__deadline">Apply by December 1, 2026</p>`) and the
+# card walk in ConfigurableHtmlConnector only reads *declared* labels, so the
+# phrase has to be declared. Scoped per source on purpose: adding it to the
+# shared default labels would widen the walk for ~120 sources.
+EXTRA_CARD_DATE_LABELS: dict[str, tuple[str, ...]] = {
+    "simons-funding": ("Apply by",),
+}
+
+
+def _with_extra_date_labels(source_key: str, connector_config: dict) -> dict:
+    """Merge the source's extra card date labels into its declarative config."""
+    extra: tuple[str, ...] = EXTRA_CARD_DATE_LABELS.get(source_key, ())
+    if not extra:
+        return connector_config
+    labels = list(connector_config.get("date_labels") or [])
+    for label in extra:
+        if label not in labels:
+            labels.append(label)
+    return {**connector_config, "date_labels": labels}
+
 
 WORDPRESS_GRANT_SOURCE_KEYS = {
     "novo-nordisk-grants",
@@ -421,7 +444,7 @@ def connector_for(
         return ConfigurableHtmlConnector(
             source_key,
             base_url or "",
-            connector_config,
+            _with_extra_date_labels(source_key, connector_config),
             entity_name=entity_name,
             default_country=default_country,
             default_categories=default_categories,
