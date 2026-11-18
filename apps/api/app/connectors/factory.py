@@ -171,6 +171,21 @@ from app.connectors.samrc import (  # noqa: F401 — @register side effect
 from app.connectors.vr_sweden import (  # noqa: F401 — @register side effect
     VrSwedenConnector,
 )
+from app.connectors.icmr import (  # noqa: F401 — @register side effect
+    IcmrIndiaConnector,
+)
+from app.connectors.nrf_korea import (  # noqa: F401 — @register side effect
+    NrfKoreaConnector,
+)
+from app.connectors.ies_ed import (  # noqa: F401 — @register side effect
+    IesEdConnector,
+)
+from app.connectors.neh import (  # noqa: F401 — @register side effect
+    NehGrantsConnector,
+)
+from app.connectors.icgeb import (  # noqa: F401 — @register side effect
+    IcgebConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 

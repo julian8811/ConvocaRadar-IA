@@ -5359,6 +5359,113 @@ def seed_default_sources(
             # lastmod, no de un listado de abiertas.
             "enabled": True,
         },
+        {
+            "key": "icmr-india",
+            "name": "ICMR — Call for proposals (India)",
+            "base_url": "https://www.icmr.gov.in/call-for-proposals",
+            "country": "India",
+            "region": "Asia",
+            "source_type": "html",
+            "category": ["grants", "research", "health", "india"],
+            "allowed_domains": ["icmr.gov.in", "www.icmr.gov.in"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): tabla HTML servida por el sitio, 200,
+            # 115,1 KB, 15 filas con Serial Number / Title / Last Date / Link To Apply /
+            # Document. La celda 'Last Date' trae el dia ("Dec. 7, 2026") y la columna
+            # Document el PDF de la convocatoria en icmr.gov.in/icmrobject/uploads/Call/,
+            # que es el official_url. La columna Link To Apply apunta a
+            # epms.icmr.org.in (portal de postulacion de terceros): no se usa ni entra
+            # en allowed_domains. robots.txt legible (200, 68 bytes): Allow: / sin
+            # Crawl-delay. Una peticion por corrida, sin fichas.
+            "enabled": True,
+        },
+        {
+            "key": "nrf-korea",
+            "name": "NRF Korea — Call for proposal board (South Korea)",
+            "base_url": "https://eng.nrf.re.kr/page/62a7fecb-959a-4dcb-80ff-11dcd9913d1e",
+            "country": "South Korea",
+            "region": "Asia",
+            "source_type": "html",
+            "category": ["grants", "research", "south-korea"],
+            "allowed_domains": ["eng.nrf.re.kr"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el tablero 'Call for proposal' del
+            # sitio ingles se sirve dentro de div.omks--table-list (200, 146,7 KB, 10
+            # filas por pagina, 45 avisos en 5 paginas); las rutas /page/<uuid> sin
+            # query devuelven el shell de la portada (132,3 KB, mismo md5), asi que la
+            # unica ruta que renderiza el tablero es este uuid. Caveat 1: robots.txt
+            # NO es legible por maquina (/robots.txt -> 404 con cuerpo JSON), la
+            # politica no se puede verificar; la corrida se mantiene en una peticion.
+            # Caveat 2: el tablero no publica dia de cierre (la unica fecha es la de
+            # publicacion y el plazo vive en el PDF adjunto), asi que todo candidato
+            # sale con close_date=None + marca close-date-unknown.
+            "enabled": True,
+        },
+        {
+            "key": "ies-ed",
+            "name": "IES — Funding opportunities (Institute of Education Sciences, US)",
+            "base_url": "https://ies.ed.gov/funding",
+            "country": "United States",
+            "region": "North America",
+            "source_type": "html",
+            "category": ["grants", "research", "education", "united-states"],
+            "allowed_domains": ["ies.ed.gov", "www.ies.ed.gov"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el listado sirve del lado del
+            # servidor una tarjeta por RFA FY 2027 (200, 67,5 KB, 5 tarjetas) y cada
+            # ficha (200, 36-40 KB) trae el hero con el estado (Open/Closed), el
+            # 'Letter of intent due' y el 'Application deadline'. Solo 2 de las 5
+            # fichas se declaraban Open. El buscador /funding/grants es un listado
+            # dinamico (data-pagetype="dynamic-listing") que se llena desde
+            # api.ies.ed.gov y el sitemap apunta a nces.ed.gov, asi que el transporte
+            # es el listado + una ficha por tarjeta (maximo 8). robots.txt legible
+            # (200, 2,1 KB, plantilla Drupal) sin cubrir /funding/.
+            "enabled": True,
+        },
+        {
+            "key": "neh-gov",
+            "name": "NEH — Grants search (National Endowment for the Humanities, US)",
+            "base_url": "https://www.neh.gov/grants/listing",
+            "country": "United States",
+            "region": "North America",
+            "source_type": "html",
+            "category": ["grants", "humanities", "research", "united-states"],
+            "allowed_domains": ["neh.gov", "www.neh.gov"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): vista Drupal con una tarjeta
+            # article.grant-teaser por programa (200, 10,8 KB, 20 tarjetas) y el plazo
+            # en div.grant-teaser__date ('Deadline 12/16/26'). El sitio exige
+            # cabeceras de navegador: con la User-Agent sola (y con UA +
+            # Accept-Language) responde 403 'Access denied'; con Accept,
+            # Accept-Language, Accept-Encoding, Sec-Fetch-* y
+            # Upgrade-Insecure-Requests responde 200, asi que el conector manda ese
+            # conjunto. robots.txt legible (200, 1,5 KB) con Crawl-delay: 300: la
+            # corrida se mantiene en UNA peticion.
+            "enabled": True,
+        },
+        {
+            "key": "icgeb",
+            "name": "ICGEB — Grants and fellowships (International Centre for Genetic Engineering and Biotechnology)",
+            "base_url": "https://www.icgeb.org/grants/",
+            "country": "International",
+            "region": "Global",
+            "source_type": "html",
+            "category": ["grants", "research", "biotechnology", "international"],
+            "allowed_domains": ["icgeb.org", "www.icgeb.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): dos archivos WordPress
+            # (/grants/ 200, 109,4 KB, 4 fichas; /fellowship/ 200, 117,3 KB, 13 fichas)
+            # con los enlaces a las fichas, y fichas (200, 113-125 KB) cuyo parrafo
+            # etiquetado trae el plazo: 'Closing Dates for Applications: 30 APRIL
+            # 2026' en grants y 'Application Deadlines: 14 August 2026 (EOI) / 30
+            # September 2026 (full application)' en fellowships. Con dos plazos el
+            # cierre es el ultimo (solicitud completa). Dos peticiones de archivo y
+            # como maximo 12 fichas. robots.txt legible (200, 114 bytes): solo
+            # /wp-admin/. Caveat: hoy todas las rondas publicadas ya cerraron (30 abril
+            # 2026 y 30 septiembre 2026), asi que la corrida se quedara sin
+            # candidatos vigentes hasta la proxima ronda.
+            "enabled": True,
+        },
     ]
 
     inserted = 0
