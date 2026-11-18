@@ -311,8 +311,14 @@ class MitSolveConnector:
         except Exception as exc:  # noqa: BLE001
             logger.warning("mit_solve_client_unavailable", error=str(exc))
             return ""
-        cookie = client.cookies.get("XSRF-TOKEN")
-        return unquote(cookie) if cookie else ""
+        # El sitio setea `XSRF-TOKEN` en más de un dominio/path, y
+        # `cookies.get` lanza CookieConflict cuando hay duplicados. Se toma la
+        # última aparición del jar, que es la que corresponde a la request más
+        # reciente (el GET del listado).
+        matches = [c for c in client.cookies.jar if c.name == "XSRF-TOKEN"]
+        if not matches:
+            return ""
+        return unquote(matches[-1].value or "")
 
     def parse_html(self, html: str, page_url: str = BASE_URL) -> list[OpportunityCandidate]:
         """Parse sincrónico y testeable del fragmento renderizado (sin red)."""
