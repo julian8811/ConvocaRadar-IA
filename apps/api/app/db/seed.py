@@ -530,6 +530,10 @@ def seed_default_sources(
             "source_type": "html",
             "category": ["convocatorias", "emprendimiento", "innovacion"],
             "allowed_domains": ["ccb.org.co", "www.ccb.org.co"],
+            # Apagada por medición (2026-11-18): responde "Access Denied" de
+            # Akamai (337 bytes, errors.edgesuite.net), así que el parser extrae
+            # cero de una página de bloqueo. Misma clase que ADB y F6S.
+            "enabled": False,
             "scraping_frequency": "daily",
         },
         {
@@ -598,11 +602,6 @@ def seed_default_sources(
         {
             "key": "innpulsa-colombia-startup",
             "name": "iNNpulsa Colombia — Startup y Emprendimiento",
-                        # Apagada por medición (2026-11-18): el sitio responde "Access Denied"
-            # de Akamai (337 bytes, errors.edgesuite.net) a cualquier request
-            # plano, así que el parser extrae cero de una página de bloqueo y no
-            # de una página con convocatorias. Misma clase que ADB y F6S.
-"enabled": False,
             "base_url": "https://convocatorias.innpulsacolombia.com/api/convocatorias?active_only=true&include_private=false&include_archive=false",
             "country": "Colombia",
             "region": "LatAm",
