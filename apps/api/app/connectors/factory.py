@@ -1,7 +1,9 @@
 from app.connectors.configurable_html import ConfigurableHtmlConnector
 from app.connectors.cultured_api import CulturedConvocatoriasConnector  # noqa: F401 — @register side effect
 from app.connectors.registry import get_connector
+from app.connectors import common
 from app.connectors.generic_html import GenericHtmlConnector
+
 from app.connectors.grants_gov import (  # noqa: F401 — @register side effect
     GrantsGovConnector,
     GrantsGovForecastConnector,
@@ -207,6 +209,14 @@ from app.connectors.science_for_africa import (  # noqa: F401 — @register side
 )
 
 
+# Listings that publish the deadline as a labelled field of the card, outside
+# the title link (auditoría de fechas 2026-11-18, clase A). The generic
+# connector walks to the card only for the keys listed here.
+CARD_DATE_LABEL_SOURCES: dict[str, tuple[str, ...]] = {
+    "inct-brasil": common.DEFAULT_CLOSE_DATE_LABELS,
+}
+
+
 WORDPRESS_GRANT_SOURCE_KEYS = {
     "novo-nordisk-grants",
 }
@@ -341,6 +351,15 @@ def connector_for(
             entity_name=entity_name or "FAPEMIG",
             default_country=default_country or "Brazil",
             default_categories=default_categories,
+        )
+    if source_key in CARD_DATE_LABEL_SOURCES and source_type in (None, "html"):
+        return GenericHtmlConnector(
+            source_key,
+            base_url or "",
+            entity_name=entity_name,
+            default_country=default_country,
+            default_categories=default_categories,
+            card_date_labels=CARD_DATE_LABEL_SOURCES[source_key],
         )
     if source_key == "dane-convocatorias":
         return DaneConnector(

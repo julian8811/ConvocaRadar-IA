@@ -2300,6 +2300,131 @@ _OPEN_DATE_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
     for label in _OPEN_DATE_LABELS
 )
 
+# ── Labelled close dates inside a listing card ─────────────────────────────
+#
+# Some listings print the deadline as a labelled field of the *card* (a sibling
+# of the title link), not inside the title text: `<span>Cierre: <em>23 Oct
+# 2026</em></span>`, `<li>Inscrições: 26/10/2026 a 08/12/2026</li>`,
+# `<div class="field">Deadline November 19, 2026 - 13:00 CET</div>`. Those
+# dates are in the listing markup, but a parser that only reads the title link
+# (or the heading) never sees them.
+#
+# These helpers read the date that follows a *declared* label. A label that
+# opens a date range (`X a Y`, `de X até Y`, `X - Y`) resolves to the *last*
+# date of the run: that is the authoritative deadline, including a retified one
+# written after the struck-through original. No label with a parseable date →
+# ``None``; the helpers never fall back to an unlabelled date, so a publication
+# or result date in the same card cannot be mistaken for the deadline.
+
+DEFAULT_CLOSE_DATE_LABELS: tuple[str, ...] = (
+    # Spanish
+    "fecha de cierre",
+    "fecha límite",
+    "fecha limite",
+    "plazo máximo",
+    "plazo maximo",
+    "cierre",
+    # English
+    "application deadline",
+    "submission deadline",
+    "closing date",
+    "deadline",
+    "closes",
+    # Portuguese
+    "submissão de propostas",
+    "data de encerramento",
+    "encerramento",
+    "prazo final",
+    "data limite",
+    "data final",
+    "inscrições",
+    "inscricoes",
+    "inscrição",
+    "inscripciones",
+    "inscripción",
+)
+
+# Text allowed between two dates of the same run: whitespace, separators and the
+# connector words used by the sources in the catalog.
+_DATE_RUN_JOINER = re.compile(
+    r"[\s,;:/·–—-]*(?:\b(?:a|al|até|ate|ao|hasta|to|bis|and)\b[\s,;:/·–—-]*)?",
+    re.IGNORECASE,
+)
+_DATE_TOKEN_RE = re.compile(_DATE_VALUE_ALT, re.IGNORECASE)
+_NO_LABEL_RE = re.compile(r"(?!x)x")
+
+
+def _label_pattern(labels: Sequence[str] | None) -> re.Pattern[str]:
+    """Alternation of *labels*, longest first so one line counts as one hit."""
+    ordered = sorted(
+        {
+            label.strip()
+            for label in (labels or DEFAULT_CLOSE_DATE_LABELS)
+            if label and label.strip()
+        },
+        key=len,
+        reverse=True,
+    )
+    if not ordered:
+        return _NO_LABEL_RE
+    return re.compile("|".join(re.escape(label) for label in ordered), re.IGNORECASE)
+
+
+def count_close_label_hits(text: str | None, labels: Sequence[str] | None = None) -> int:
+    """Count declared close-date labels in *text*.
+
+    A listing container holds one label per card (several across siblings), so
+    callers use ``== 1`` to tell a single card from a whole list.
+    """
+    if not text:
+        return 0
+    return len(_label_pattern(labels).findall(text))
+
+
+def _date_run_after(text: str, pos: int) -> str | None:
+    """Return the last date of the run that starts at/after *pos*."""
+    window = text[pos : pos + 200]
+    match = _DATE_TOKEN_RE.search(window)
+    if match is None:
+        return None
+    token = match.group(0)
+    end = match.end()
+    while True:
+        following = _DATE_TOKEN_RE.search(window, end)
+        if following is None:
+            return token
+        if not _DATE_RUN_JOINER.fullmatch(window[end : following.start()]):
+            return token
+        token = following.group(0)
+        end = following.end()
+
+
+def extract_close_date_from_labels(
+    text: str | None,
+    labels: Sequence[str] | None = None,
+    allow_past: bool = False,
+) -> datetime | None:
+    """Extract the deadline announced by a declared label in *text*.
+
+    Uses the last date of the label's date run (range end / retified date) and
+    returns the latest labelled date when a card repeats the label. Unlabelled
+    dates in the same text are ignored. ``None`` when no label carries a
+    parseable date.
+    """
+    if not text:
+        return None
+    pattern = _label_pattern(labels)
+    best: datetime | None = None
+    for match in pattern.finditer(text):
+        token = _date_run_after(text, match.end())
+        if token is None:
+            continue
+        parsed = _year_guard(parse_date_text(token, allow_past=allow_past), allow_past=allow_past)
+        if parsed is not None and (best is None or parsed > best):
+            best = parsed
+    return best
+
+
 # Content-Type patterns that indicate JSON responses, even when the
 # server sends a different Content-Type header. Some API endpoints
 # send text/html or text/plain with JSON body.

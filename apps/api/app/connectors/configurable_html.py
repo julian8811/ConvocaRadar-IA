@@ -23,12 +23,14 @@ from app.connectors.base import OpportunityCandidate, RawSourceResult, Validatio
 
 logger = logging.getLogger(__name__)
 
+
 def _container_text(container: Any) -> str:
     """Visible text with newlines preserved so labelled sections still parse."""
     try:
         return (container.text(separator="\n") or "").strip()
     except TypeError:
         return (container.text() or "").strip()
+
 
 CLOSED_KEYWORDS = (
     "closed",
@@ -135,6 +137,24 @@ def _detail_limit() -> int:
         return int(_gs().extraction_detail_limit)
     except Exception:
         return DEEP_FETCH_LIMIT
+
+
+# ── Labelled close date inside the card ─────────────────────────────────────
+#
+# The list selector often matches the title link of a card, while the deadline
+# is a sibling field (`<span>Cierre: <em>23 Oct 2026</em></span>`, the FAPERJ
+# cronograma `<p>`). When the source declares ``date_labels``, walking up to the
+# enclosing card and reading the labelled date recovers it without inventing one.
+# Bounds: a handful of ancestors, a card-sized text, and exactly one label hit
+# so the walk can never borrow a sibling card's date.
+CARD_DATE_MAX_LEVELS = 4
+CARD_DATE_MAX_CHARS = 6000
+# A call card carries one deadline field, sometimes plus one opening field
+# (`Lançamento do edital` / `Submissão de propostas`). Three or more hits mean
+# the walk reached a list of cards, where the nearest date would belong to a
+# sibling call.
+CARD_DATE_MAX_LABEL_HITS = 2
+CLOSE_DATE_UNKNOWN_TOPIC = "close-date-unknown"
 
 
 # ── Config dataclass ─────────────────────────────────────────────────────────
@@ -292,7 +312,6 @@ class HtmlConnectorConfig:
 PDF_DATE_SCAN_CHARS = 40000
 
 
-
 _RESULT_DOCUMENT_MARKERS = (
     "resultado preliminar",
     "resultado final",
@@ -372,7 +391,7 @@ class ConfigurableHtmlConnector:
 
     async def fetch(self) -> RawSourceResult:
         """Fetch the source URL and return raw content."""
-        kwargs: dict[str, object] = {"fallback_content_type": "text/html"}
+        kwargs: dict[str, Any] = {"fallback_content_type": "text/html"}
         if self.config.user_agent:
             kwargs["headers"] = {"User-Agent": self.config.user_agent}
         final_url, content, content_type = await common.fetch_httpx_text(
@@ -680,9 +699,7 @@ class ConfigurableHtmlConnector:
                 "a",
                 ":self",
             }:
-                self._selector_diagnostics["title_selector"] = (
-                    title_selector_used or ":recovered"
-                )
+                self._selector_diagnostics["title_selector"] = title_selector_used or ":recovered"
 
         # Deduplicate
         if link in seen_urls:
@@ -700,8 +717,20 @@ class ConfigurableHtmlConnector:
         close_date = common.extract_close_date(text)
 
         # Emit closed/past-deadline rows; soft-pass + reconcile own status.
-        card_html = (
-            container.html if isinstance(getattr(container, "html", None), str) else None
+        card_html = container.html if isinstance(getattr(container, "html", None), str) else None
+
+        if close_date is None and self.config.date_labels:
+            labelled_card = self._labelled_close_date(container)
+            if labelled_card is not None:
+                close_date, card_node = labelled_card
+                node_html = (
+                    card_node.html if isinstance(getattr(card_node, "html", None), str) else None
+                )
+                if node_html and common.is_safe_candidate_snippet(node_html, link):
+                    card_html = node_html
+
+        topics = (
+            [CLOSE_DATE_UNKNOWN_TOPIC] if close_date is None and self.config.date_labels else []
         )
 
         return common.fill_candidate_from_content(
@@ -712,6 +741,7 @@ class ConfigurableHtmlConnector:
                 official_url=link,
                 summary=text[:700] or title,
                 raw_text=text[:2500],
+                topics=topics,
                 confidence_score=0.55,
                 close_date=close_date,
                 snippet_html=card_html,
@@ -720,6 +750,33 @@ class ConfigurableHtmlConnector:
             text=_container_text(container) or text,
             page_url=link,
         )
+
+    def _labelled_close_date(self, container: Any) -> tuple[datetime, Any] | None:
+        """Read the declared close-date label from the enclosing card.
+
+        Returns ``(date, card_node)`` for the nearest ancestor that carries the
+        card's labelled deadline, or ``None``. A container with more label hits
+        than a single card can hold means the walk reached a list, so it stops
+        instead of borrowing a sibling call's date.
+        """
+        labels = self.config.date_labels
+        node = container
+        for _ in range(CARD_DATE_MAX_LEVELS):
+            node = getattr(node, "parent", None)
+            if node is None:
+                return None
+            text = common.clean_text(node.text())
+            if not text or len(text) > CARD_DATE_MAX_CHARS:
+                return None
+            hits = common.count_close_label_hits(text, labels)
+            if hits > CARD_DATE_MAX_LABEL_HITS:
+                return None
+            if hits == 0:
+                continue
+            parsed = common.extract_close_date_from_labels(text, labels)
+            if parsed is not None:
+                return parsed, node
+        return None
 
     def _candidate_close_date(self, item: dict, text: str | None = None) -> datetime | None:
         """Extract a close date from a dict item (embedded JSON)."""
@@ -837,7 +894,9 @@ class ConfigurableHtmlConnector:
         """
         import asyncio
 
-        to_enrich = [c for c in candidates if c.confidence_score < 0.82 or not c.funding_amount_raw][:_detail_limit()]
+        to_enrich = [
+            c for c in candidates if c.confidence_score < 0.82 or not c.funding_amount_raw
+        ][: _detail_limit()]
         if not to_enrich:
             return candidates
 

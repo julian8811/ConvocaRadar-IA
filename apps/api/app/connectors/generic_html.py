@@ -10,7 +10,9 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from app.connectors.common import (
     apply_extracted_fields,
     clean_text,
+    count_close_label_hits,
     extract_close_date,
+    extract_close_date_from_labels,
     extract_page_fields,
     fetch_httpx_text,
     fill_candidate_from_content,
@@ -22,6 +24,11 @@ from app.connectors.base import OpportunityCandidate, RawSourceResult, Validatio
 DEEP_FETCH_LIMIT = 25
 DETAIL_PAGE_TIMEOUT = 15
 RESOLVE_URL_TIMEOUT = 20  # Max seconds to spend resolving base URL
+
+# Bounds for the opt-in card-date walk (see ``card_date_labels``).
+CARD_DATE_MAX_LEVELS = 4
+CARD_DATE_MAX_CHARS = 6000
+CLOSE_DATE_UNKNOWN_TOPIC = "close-date-unknown"
 
 
 def _detail_limit() -> int:
@@ -113,23 +120,62 @@ class GenericHtmlConnector:
         "/investigacion/convocatorias",
     )
 
-    def __init__(self, source_key: str, base_url: str, *, entity_name: str | None = None, default_country: str | None = None, default_categories: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        source_key: str,
+        base_url: str,
+        *,
+        entity_name: str | None = None,
+        default_country: str | None = None,
+        default_categories: list[str] | None = None,
+        card_date_labels: tuple[str, ...] | None = None,
+    ) -> None:
         self.source_key = source_key
         self.base_url = base_url
         self._entity_name = entity_name or source_key
         self._default_country = default_country or "Por validar"
         self._default_categories = default_categories or []
         self._resolved_url: str | None = None
+        # Opt-in: read the close date from a labelled field of the enclosing
+        # card when the matched container (often the title link) has none.
+        # Default empty → no source changes behaviour unless it asks for it.
+        self.card_date_labels: tuple[str, ...] = tuple(card_date_labels or ())
 
-    async def _try_url(self, url: str, *, playwright_fallback: bool = False) -> tuple[str, str, str] | None:
+    def _labelled_card_close_date(self, container) -> datetime | None:
+        """Read the declared close-date label from the enclosing card."""
+        if not self.card_date_labels:
+            return None
+        node = container
+        for _ in range(CARD_DATE_MAX_LEVELS):
+            node = getattr(node, "parent", None)
+            if node is None:
+                return None
+            card_text = clean_text(node.text())
+            if not card_text or len(card_text) > CARD_DATE_MAX_CHARS:
+                return None
+            hits = count_close_label_hits(card_text, self.card_date_labels)
+            if hits > 1:
+                return None
+            if hits == 0:
+                continue
+            parsed = extract_close_date_from_labels(card_text, self.card_date_labels)
+            if parsed is not None:
+                return parsed
+        return None
+
+    async def _try_url(
+        self, url: str, *, playwright_fallback: bool = False
+    ) -> tuple[str, str, str] | None:
         """Try fetching a URL, return (final_url, content, content_type) or None.
-        
+
         ``playwright_fallback`` defaults to False during URL discovery to avoid
         expensive Playwright launches for every fallback pattern (can exhaust
         the per-source timeout limit of 180s).
         """
         try:
-            return await fetch_httpx_text(url, fallback_content_type="text/html", playwright_fallback=playwright_fallback)
+            return await fetch_httpx_text(
+                url, fallback_content_type="text/html", playwright_fallback=playwright_fallback
+            )
         except Exception:
             return None
 
@@ -148,7 +194,7 @@ class GenericHtmlConnector:
 
     async def _resolve_base_url(self) -> str:
         """Try original URL, then parent paths, fallback patterns, then homepage.
-        
+
         Gives up after RESOLVE_URL_TIMEOUT seconds to avoid blocking the
         entire source run on a broken base URL.
         """
@@ -197,7 +243,9 @@ class GenericHtmlConnector:
 
     async def fetch(self) -> RawSourceResult:
         resolved_url = await self._resolve_base_url()
-        final_url, content, content_type = await fetch_httpx_text(resolved_url, fallback_content_type="text/html")
+        final_url, content, content_type = await fetch_httpx_text(
+            resolved_url, fallback_content_type="text/html"
+        )
         return RawSourceResult(
             source_key=self.source_key,
             url=final_url,
@@ -253,11 +301,15 @@ class GenericHtmlConnector:
                     return parsed
         return parse_date_text(text)
 
-    def _is_closed(self, title: str, summary: str, raw_text: str, close_date: datetime | None) -> bool:
+    def _is_closed(
+        self, title: str, summary: str, raw_text: str, close_date: datetime | None
+    ) -> bool:
         if close_date and close_date.date() < datetime.now(UTC).date():
             return True
         normalized = f"{title} {summary} {raw_text}".lower()
-        return any(keyword in normalized for keyword in CLOSED_KEYWORDS) or looks_like_noise_text(normalized)
+        return any(keyword in normalized for keyword in CLOSED_KEYWORDS) or looks_like_noise_text(
+            normalized
+        )
 
     def _iter_items(self, payload: object, _depth: int = 0) -> list[dict]:
         if _depth > 5:
@@ -278,7 +330,17 @@ class GenericHtmlConnector:
         if any(payload.get(field) for field in ("title", "name", "url", "link", "official_url")):
             return [payload]
         items: list[dict] = []
-        for key in ("items", "results", "data", "opportunities", "records", "content", "itemListElement", "@graph", "graph"):
+        for key in (
+            "items",
+            "results",
+            "data",
+            "opportunities",
+            "records",
+            "content",
+            "itemListElement",
+            "@graph",
+            "graph",
+        ):
             value = payload.get(key)
             parsed = self._maybe_load_json(value)
             if parsed is not None:
@@ -311,7 +373,9 @@ class GenericHtmlConnector:
                 continue
             for item in self._iter_items(payload):
                 title = str(item.get("name") or item.get("title") or "").strip()
-                link = str(item.get("url") or item.get("link") or item.get("official_url") or "").strip()
+                link = str(
+                    item.get("url") or item.get("link") or item.get("official_url") or ""
+                ).strip()
                 if title and link and title not in seen_titles:
                     seen_titles.add(title)
                     candidates.append(item)
@@ -346,8 +410,12 @@ class GenericHtmlConnector:
                 if payload is None:
                     continue
                 for item in self._iter_items(payload):
-                    title = str(item.get("name") or item.get("title") or item.get("headline") or "").strip()
-                    link = str(item.get("url") or item.get("link") or item.get("official_url") or "").strip()
+                    title = str(
+                        item.get("name") or item.get("title") or item.get("headline") or ""
+                    ).strip()
+                    link = str(
+                        item.get("url") or item.get("link") or item.get("official_url") or ""
+                    ).strip()
                     if title and link and title not in seen_titles:
                         seen_titles.add(title)
                         candidates.append(item)
@@ -363,7 +431,9 @@ class GenericHtmlConnector:
             candidates: list[OpportunityCandidate] = []
             for item in items:
                 title = str(item.get("title") or item.get("name") or "").strip()
-                link = str(item.get("url") or item.get("link") or item.get("official_url") or "").strip()
+                link = str(
+                    item.get("url") or item.get("link") or item.get("official_url") or ""
+                ).strip()
                 if not title or not link:
                     continue
                 summary = str(item.get("summary") or item.get("description") or title).strip()
@@ -377,8 +447,16 @@ class GenericHtmlConnector:
                         country=str(item.get("country") or self._default_country),
                         official_url=link,
                         summary=summary[:700] or title,
-                        categories=[str(value) for value in (item.get("categories") or [])[:4] if isinstance(value, str)],
-                        topics=[str(value) for value in (item.get("topics") or [])[:4] if isinstance(value, str)],
+                        categories=[
+                            str(value)
+                            for value in (item.get("categories") or [])[:4]
+                            if isinstance(value, str)
+                        ],
+                        topics=[
+                            str(value)
+                            for value in (item.get("topics") or [])[:4]
+                            if isinstance(value, str)
+                        ],
                         raw_text=raw_text,
                         confidence_score=0.55,
                         close_date=close_date,
@@ -398,7 +476,9 @@ class GenericHtmlConnector:
             seen: set[str] = set()
             for item in ld_json_items:
                 title = str(item.get("title") or item.get("name") or "").strip()
-                link = str(item.get("url") or item.get("link") or item.get("official_url") or "").strip()
+                link = str(
+                    item.get("url") or item.get("link") or item.get("official_url") or ""
+                ).strip()
                 if link and not link.startswith(("http://", "https://")):
                     link = urljoin(raw.url, link)
                 if not title or not link or link in seen:
@@ -415,8 +495,17 @@ class GenericHtmlConnector:
                         country=str(item.get("country") or self._default_country),
                         official_url=link,
                         summary=summary[:700] or title,
-                        categories=[str(value) for value in (item.get("categories") or [])[:4] if isinstance(value, str)] or ["opportunity"],
-                        topics=[str(value) for value in (item.get("topics") or [])[:4] if isinstance(value, str)],
+                        categories=[
+                            str(value)
+                            for value in (item.get("categories") or [])[:4]
+                            if isinstance(value, str)
+                        ]
+                        or ["opportunity"],
+                        topics=[
+                            str(value)
+                            for value in (item.get("topics") or [])[:4]
+                            if isinstance(value, str)
+                        ],
                         raw_text=raw_text,
                         confidence_score=0.72,
                         close_date=close_date,
@@ -530,8 +619,12 @@ class GenericHtmlConnector:
                     continue
                 candidates_seen.add(official_url)
                 close_date = extract_close_date(text)
+                if close_date is None:
+                    close_date = self._labelled_card_close_date(container)
                 # Emit closed/past-deadline rows; soft-pass + reconcile own status.
-                card_html = container.html if isinstance(getattr(container, "html", None), str) else None
+                card_html = (
+                    container.html if isinstance(getattr(container, "html", None), str) else None
+                )
                 candidates.append(
                     OpportunityCandidate(
                         title=title[:180],
@@ -540,6 +633,11 @@ class GenericHtmlConnector:
                         official_url=official_url,
                         summary=text[:700] or title,
                         raw_text=text[:2500],
+                        topics=(
+                            [CLOSE_DATE_UNKNOWN_TOPIC]
+                            if close_date is None and self.card_date_labels
+                            else []
+                        ),
                         confidence_score=0.55,
                         close_date=close_date,
                         snippet_html=card_html,
@@ -664,7 +762,9 @@ class GenericHtmlConnector:
             )
             for item in candidates
         ]
-        to_enrich = [c for c in candidates if c.confidence_score < 0.82 or not c.funding_amount_raw][:_detail_limit()]
+        to_enrich = [
+            c for c in candidates if c.confidence_score < 0.82 or not c.funding_amount_raw
+        ][: _detail_limit()]
         if not to_enrich:
             return candidates
 
@@ -694,6 +794,8 @@ class GenericHtmlConnector:
     async def validate(self, candidate: OpportunityCandidate) -> ValidationResult:
         if not candidate.title or not candidate.official_url:
             return ValidationResult(ok=False, reason="Missing title or URL")
-        if self._is_closed(candidate.title, candidate.summary, candidate.raw_text, candidate.close_date):
+        if self._is_closed(
+            candidate.title, candidate.summary, candidate.raw_text, candidate.close_date
+        ):
             return ValidationResult(ok=False, reason="Opportunity appears closed")
         return ValidationResult(ok=True)
