@@ -72,3 +72,29 @@ rea analyze-web-bundle https://ejemplo.org/programas
 Límites que conviene tener presentes: `rea doctor` en modo `audit-wide` sale `healthy: false` porque audita también motores de binarios nativos (Hopper, Ghidra, IDA, JADX, Kuna) que acá no se usan; el veredicto que importa es el acotado (`--client pi --skill`). Los install scripts de `frida` quedaron sin ejecutar: solo afectan instrumentación dinámica de Android. `rea setup` reescribe la configuración MCP de los agentes y deja backups; se corrió solo para `pi`.
 
 Criterio de acceso: antes de automatizar una fuente verificar `robots.txt`, términos y disponibilidad de API. Las fuentes con licencia institucional o login (Pivot-RP, GrantForward, Devex) no reciben conector.
+
+## Cobertura de fechas — cómo se mide (2026-11-18)
+
+El porcentaje acumulado (`close_date` sobre el total de oportunidades) es **engañoso** y no debe usarse para decidir: mezcla filas viejas que nunca se vuelven a enriquecer con filas nuevas. El enriquecimiento de detalle actúa sobre los **candidatos de la corrida**, así que una fila creada sin fecha queda sin fecha para siempre. Medir el acumulado y atribuirlo al enriquecimiento lleva a conclusiones falsas (pasó el 2026-11-18: 15 fechas en 150 filas "del piloto" que en realidad no se habían re-enriquecido).
+
+**Métrica correcta**: filas **creadas en la ventana**, con y sin fecha, por fuente. Responde "¿el pipeline está extrayendo la fecha que la fuente publica?" en vez de "¿qué quedó acumulado?".
+
+```sql
+-- Creadas en la ventana (ajustar el intervalo)
+select s.key,
+       count(*) creadas,
+       count(o.close_date) con_fecha,
+       round(100.0 * count(o.close_date) / nullif(count(*), 0), 0) pct
+from opportunities o
+join sources s on s.id = o.source_id
+where o.created_at > now() - interval '3 hours'
+group by 1 having count(*) >= 3
+order by creadas desc;
+```
+
+Interpretación:
+- **pct alto** → el conector extrae la fecha del listado. `grantconnect-au` y `ungm-notices` están en 100%.
+- **pct 0 con volumen** → la fuente no publica cierre en el listado; sólo el detalle podría tenerlo (`herox` es el caso testigo: su JSON sólo trae `days_left`).
+- **pct intermedio** → el conector extrae en algunos formatos y no en otros: ahí está el trabajo de parser.
+
+El acumulado sigue sirviendo como **contexto de producto** (cuántas convocatorias vigentes hay), no como indicador de salud del pipeline.
