@@ -196,6 +196,8 @@ def seed_default_sources(
             "category": ["convocatorias", "emprendimiento", "innovacion"],
             "allowed_domains": ["innpulsacolombia.com", "convocatorias.innpulsacolombia.com"],
             "scraping_frequency": "daily",
+            # Apagada por medición (2026-11-18): TLS del sitio: el handshake falla incluso con HTTP plano (ERR_SSL_VERSION_OR_CIPHER_MISMATCH).
+            "enabled": False,
         },
         {
             "key": "apc-colombia",
@@ -576,6 +578,8 @@ def seed_default_sources(
             "category": ["convocatorias", "investigacion", "academia"],
             "allowed_domains": ["unal.edu.co", "investigacion.unal.edu.co"],
             "scraping_frequency": "daily",
+            # Apagada por medición (2026-11-18): El render de Playwright falla (ERR_CONNECTION_REFUSED) y el conector cae a esa via; el sitio responde por HTTP plano. Requiere usar el camino httpx.
+            "enabled": False,
         },
         {
             "key": "universidad-antioquia",
@@ -613,6 +617,8 @@ def seed_default_sources(
                 "convocatorias.innpulsacolombia.com",
             ],
             "scraping_frequency": "daily",
+            # Apagada por medición (2026-11-18): idem innpulsa: TLS del sitio inaccesible, no es problema del cliente.
+            "enabled": False,
         },
         {
             "key": "colombia-productiva",
@@ -818,7 +824,8 @@ def seed_default_sources(
         {
             "key": "proinnovate-calendario",
             "name": "ProInnóvate Calendario",
-            "enabled": True,
+            # Apagada por medición (2026-11-18): Su URL entrega 457 bytes en lugar del PDF; no hay documento que descargar.
+            "enabled": False,
             "base_url": "https://calendario.proinnovate.gob.pe/",
             "country": "Peru",
             "region": "LatAm",
@@ -2122,7 +2129,8 @@ def seed_default_sources(
         {
             "key": "fontur-programas",
             "name": "FONTUR — Programas Turísticos",
-            "enabled": True,
+            # Apagada por medición (2026-11-18): El host no responde: timeout de fetch agotado (30s x2) en cada intento.
+            "enabled": False,
             "base_url": "https://fontur.com.co/",
             "country": "Colombia",
             "region": "LatAm",
