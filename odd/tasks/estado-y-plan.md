@@ -42,6 +42,13 @@ Es el trabajo que se pidió antes de seguir sumando fuentes.
 - **No hay arreglo por selector**: editais y ruido comparten estructura (`div.tamanho-fonte`, `p`, `span`); sólo los distingue el texto.
 - Arreglo posible: filtro por texto en el conector configurable (`title_must_match`). Es código compartido por ~120 fuentes → tarea propia, no ajuste de config. Se hará cuando el patrón se repita en otra fuente.
 
+### B-ter. Deuda de cobertura, tercera ronda (2026-11-18, verificada)
+- **Fecha inventada en texto de tarjeta — latente, no activa.** `configurable_html` aplica `extract_close_date(text)` al texto completo de la tarjeta antes de probar las etiquetas declaradas. Una card de `fondo-emprender-sena` toma `2026-08-10` de la prosa *"terremoto del 10 de agosto de 2026"*.
+  - **Impacto actual: cero.** Verificado en la base: no existe ninguna fila con esa fecha, porque es pasada y la política de vigencia la descarta antes de persistir.
+  - **Cuándo corrompe**: si la prosa de una tarjeta contiene una fecha **futura** sin etiqueta, se guarda como cierre. Eso todavía no ocurrió.
+  - **Arreglo**: exigir etiqueta en el camino de tarjeta (`extract_close_date(..., require_label=True)`) en vez de aceptar el fallback sin etiqueta. Código compartido por ~120 fuentes config → requiere el diferencial completo antes de desplegar.
+- **ANII pierde una convocatoria abierta por título cosmético.** `anii_uruguay.NOISE_TITLES` incluye `"investigación"`, así que una de sus dos llamadas abiertas se descarta y el candidato que sobrevive queda titulado con la celda de fechas. Las fechas son correctas; el título no.
+
 ### C. Salud del pipeline
 - Scheduler sano: `overrun=0` en 15 minutos de monitoreo, lag con picos de 86–94 s que se resuelven solos.
 - Techo: 90 → 180 → 300 → 180 → **240 s**. La última subida se justificó con dos picos medidos y dos fuentes cortadas por presupuesto (Canadá, Eurimages).
