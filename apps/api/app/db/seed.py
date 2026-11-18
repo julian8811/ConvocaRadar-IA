@@ -5598,6 +5598,60 @@ def seed_default_sources(
             # listado y las fichas .aspx no estan prohibidos.
             "enabled": True,
         },
+        {
+            "key": "africacdc",
+            "name": "Africa CDC — Opportunities (procurement and consultancy calls)",
+            "base_url": "https://africacdc.org/opportunity/",
+            "country": "African Union",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["grants", "procurement", "tenders", "health", "africa"],
+            "allowed_domains": ["africacdc.org", "www.africacdc.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 141,1 KB, 10
+            # `article.post` en la pagina 1 (la paginacion /opportunity/page/2/ es el
+            # archivo: mas viejo = cerrado, y NO se recorre). Medicion: 10 candidatos y
+            # 1 con close_date (APPM framework agreement, 'SUBMISSION DEADLINE: 9
+            # December 2026, 15:00 EAT'); las otras 9 fichas traen el excerpt truncado
+            # sin etiqueta de plazo y salen con close_date=None + marca
+            # close-date-unknown. Solo cuenta la etiqueta de plazo: las fechas de
+            # EMISION ('ISSUED ON: 11 November 2026', 'Date of Issue: 07 August 2026',
+            # 'Issued on: 10th July 2026') no son cierre ni apertura, y open_date queda
+            # siempre en None. La fecha autoritativa se restaura despues de
+            # thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 171 bytes, bloque Yoast): Disallow
+            # vacio, sin Crawl-delay; el listado y las fichas /opportunity/<slug>/ no
+            # estan prohibidos.
+            "enabled": True,
+        },
+        {
+            "key": "science-for-africa",
+            "name": "Science for Africa Foundation — Tenders and RFPs",
+            "base_url": "https://scienceforafrica.foundation/tenders",
+            "country": "Kenya",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["grants", "research", "health", "tenders", "africa"],
+            "allowed_domains": [
+                "scienceforafrica.foundation",
+                "www.scienceforafrica.foundation",
+            ],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 52,7 KB. La vista
+            # `tenders-block-1-2` de Drupal publica un bloque por convocatoria con el
+            # plazo en `<time datetime>` dentro de la linea 'Deadline:'. Medicion: 1
+            # candidato y 1 con close_date (RFP for consultancy services for Strategy
+            # Development Support, 2026-12-18). El `href` de la ficha trae un espacio
+            # final ('/tender/...-foundation ') y se normaliza. La pagina hermana
+            # /funding declara 'Currently we have no opportunities available', asi que
+            # la fuente de llamados fechados es /tenders. open_date queda siempre en
+            # None (la pagina no publica apertura) y la fecha autoritativa se restaura
+            # despues de thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 2.027 bytes, Drupal por defecto):
+            # prohibe /core/, /profiles/, /admin/, /search/, /user/*, /node/add/ y
+            # /filter/tips; /tenders y /tender/<slug> no estan prohibidos.
+            "enabled": True,
+        },
     ]
 
     inserted = 0

@@ -199,6 +199,12 @@ from app.connectors.grand_challenges_canada import (  # noqa: F401 — @register
 from app.connectors.international_gc import (  # noqa: F401 — @register side effect
     InternationalGcFundingConnector,
 )
+from app.connectors.africacdc import (  # noqa: F401 — @register side effect
+    AfricaCdcOpportunitiesConnector,
+)
+from app.connectors.science_for_africa import (  # noqa: F401 — @register side effect
+    ScienceForAfricaTendersConnector,
+)
 
 
 WORDPRESS_GRANT_SOURCE_KEYS = {
