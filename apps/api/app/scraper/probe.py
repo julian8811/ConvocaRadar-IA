@@ -258,7 +258,9 @@ async def run_probe(
     # still return an Exception if something truly unexpected leaks out.
     results: list[ProbeResult] = []
     for source, result in zip(sources, raw_results):
-        if isinstance(result, Exception):
+        # BaseException, no Exception: un CancelledError también tiene que
+        # convertirse en un resultado RED en vez de colarse como ProbeResult.
+        if isinstance(result, BaseException):
             results.append(
                 ProbeResult(
                     source_key=source.key,
