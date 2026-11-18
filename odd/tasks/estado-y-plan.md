@@ -23,8 +23,8 @@ Documento de orden. Existe porque el trabajo se abrió en demasiados frentes a l
 | Directorio 1 | 30 | **cerrado**: 21 habilitadas, 6 con veredicto, 3 descartadas por licencia paga |
 | B. Agencias científicas | 27 | **cerrado**: 23 integradas, 4 con veredicto |
 | F. Cooperación y fundaciones | 29 | **cerrado**: 8 integradas, 21 con veredicto |
-| A. Metabuscadores | 12 | pendiente |
-| C. Fundaciones | 10 | pendiente |
+| A. Metabuscadores | 12 | **cerrado**: 4 integradas, 4 descartadas por licencia paga, 3 apagadas con medición. No queda nada por hacer |
+| C. Fundaciones | 10 | **en curso** (Royal Society, Leverhulme, British Academy, Nuffield, Jacobs, WT Grant, Spencer, Lumina, Mastercard, Learning through Play) |
 | G. Transferencia y retos | 19 | pendiente |
 | D/E. Aceleradoras y crowdfunding | 31 | pendiente (expectativa baja: plataformas comerciales) |
 
@@ -98,6 +98,18 @@ Orden por valor esperado: A (12) → C (10) → G (19) → D/E (31). Cada grupo:
 **Fase 3 — Deuda y entrega.**
 - Re-medir timeouts con techo de 240.
 - Decidir la estrategia del branch.
+
+
+## 4-bis. Verificación de los diagnósticos corregidos (2026-11-18, re-medidos)
+
+Los cuatro diagnósticos que en su momento fueron equivocados se re-midieron con el método correcto. **Las cuatro correcciones se sostienen:**
+
+| Corrección | Re-medición |
+|---|---|
+| El batch escapaba al presupuesto | `_batch_enrich_bounded` lo envuelve en `asyncio.wait_for`; verificado en el código |
+| UNGM/TED/AfDB/CAF no usaban enriquecimiento de detalle | Los cuatro están **fuera** de `DETAIL_ENRICHMENT_PILOT_KEYS` |
+| findeter no tenía hueco de extractor | Tres llamadas seguidas: **366.768 / 15.951 / 15.951 bytes** |
+| faperj no tenía hueco de extractor | 50 candidatos, 25 con fecha, **0 futuras y 25 pasadas** → vigencia las filtra |
 
 ## 5. Regla de trabajo desde ahora
 
