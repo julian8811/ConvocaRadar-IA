@@ -1,0 +1,195 @@
+{
+  "fundingInstruments": [
+    {
+      "id": 86405,
+      "permalink": "https://www.fnr.lu/funding-instruments/afdoc/",
+      "title": "AFdoc",
+      "categories": [
+        {
+          "term_id": 696,
+          "name": "PhD Grant",
+          "slug": "phd-grant",
+          "term_group": 0,
+          "term_taxonomy_id": 696,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 2,
+          "filter": "raw"
+        }
+      ],
+      "career_stage": {
+        "value": "phdcandidate",
+        "label": "PhD Candidate (with Masters)"
+      },
+      "status": "Open",
+      "color": "#3bd4cf",
+      "deadline": "25-11-2026 14:00",
+      "deadline_2": "28-04-2027 14:00",
+      "free_text_for_homepage": "",
+      "free_text_for_homepage_2": "",
+      "start_date": "16-09-2026 02:28",
+      "closing_soon": 0
+    },
+    {
+      "id": 158,
+      "permalink": "https://www.fnr.lu/funding-instruments/core/",
+      "title": "CORE",
+      "categories": [
+        {
+          "term_id": 486,
+          "name": "International collaboration",
+          "slug": "international-collaboration",
+          "term_group": 0,
+          "term_taxonomy_id": 486,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 8,
+          "filter": "raw"
+        },
+        {
+          "term_id": 483,
+          "name": "Thematically Focussed Project Funding",
+          "slug": "thematically-focussed-project-funding",
+          "term_group": 0,
+          "term_taxonomy_id": 483,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 8,
+          "filter": "raw"
+        }
+      ],
+      "career_stage": {
+        "value": "leading",
+        "label": "Leading Researcher"
+      },
+      "status": "Closed",
+      "color": "#9f00ff",
+      "deadline": "21-04-2026 14:00",
+      "free_text_for_homepage": "",
+      "free_text_for_homepage_2": "",
+      "start_date": "17-12-2025 12:25",
+      "closing_soon": 0
+    },
+    {
+      "id": 68184,
+      "permalink": "https://www.fnr.lu/funding-instruments/joint-call-defence/",
+      "title": "Defence BRIDGES",
+      "categories": [
+        {
+          "term_id": 484,
+          "name": "Innovation &amp; company collaboration",
+          "slug": "innovation-company-collaboration",
+          "term_group": 0,
+          "term_taxonomy_id": 484,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 10,
+          "filter": "raw"
+        },
+        {
+          "term_id": 483,
+          "name": "Thematically Focussed Project Funding",
+          "slug": "thematically-focussed-project-funding",
+          "term_group": 0,
+          "term_taxonomy_id": 483,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 8,
+          "filter": "raw"
+        }
+      ],
+      "career_stage": {
+        "value": "established",
+        "label": "Established Researcher"
+      },
+      "status": "Open",
+      "color": "#005eff",
+      "deadline": "11-12-2026 11:00",
+      "free_text_for_homepage": "",
+      "free_text_for_homepage_2": "",
+      "start_date": "15-09-2026 07:04",
+      "closing_soon": 0
+    },
+    {
+      "id": 166,
+      "permalink": "https://www.fnr.lu/funding-instruments/inter/",
+      "title": "INTER",
+      "categories": [
+        {
+          "term_id": 486,
+          "name": "International collaboration",
+          "slug": "international-collaboration",
+          "term_group": 0,
+          "term_taxonomy_id": 486,
+          "taxonomy": "funding_category",
+          "description": "",
+          "parent": 0,
+          "count": 8,
+          "filter": "raw"
+        }
+      ],
+      "career_stage": {
+        "value": "leading",
+        "label": "Leading Researcher"
+      },
+      "status": "Open",
+      "color": "#f47920",
+      "free_text_for_homepage": "Ongoing",
+      "free_text_for_homepage_2": "",
+      "closing_soon": 0
+    }
+  ],
+  "categories": [
+    {
+      "term_id": 487,
+      "name": "Advanced career grants",
+      "slug": "advanced-career-grants",
+      "term_group": 0,
+      "term_taxonomy_id": 487,
+      "taxonomy": "funding_category",
+      "description": "",
+      "parent": 0,
+      "count": 2,
+      "filter": "raw"
+    },
+    {
+      "term_id": 484,
+      "name": "Innovation &amp; company collaboration",
+      "slug": "innovation-company-collaboration",
+      "term_group": 0,
+      "term_taxonomy_id": 484,
+      "taxonomy": "funding_category",
+      "description": "",
+      "parent": 0,
+      "count": 10,
+      "filter": "raw"
+    }
+  ],
+  "career_stages": [
+    {
+      "value": "postdoc",
+      "label": "Postdoc & Junior Researcher"
+    },
+    {
+      "value": "established",
+      "label": "Established Researcher"
+    },
+    {
+      "value": "leading",
+      "label": "Leading Researcher"
+    },
+    {
+      "value": "phdcandidate",
+      "label": "PhD Candidate (with Masters)"
+    },
+    {
+      "value": "teachers",
+      "label": "Science Communicators / Teachers"
+    }
+  ]
+}

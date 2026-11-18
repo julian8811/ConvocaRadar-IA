@@ -5187,6 +5187,178 @@ def seed_default_sources(
             # auto-pause la apaga.
             "enabled": True,
         },
+        {
+            "key": "fnr-luxembourg",
+            "name": "FNR — Funding instruments (Luxembourg)",
+            "base_url": "https://www.fnr.lu/wp-json/fnr/funding",
+            "country": "Luxembourg",
+            "region": "Europe",
+            "source_type": "api",
+            "category": ["grants", "research", "luxembourg"],
+            "allowed_domains": ["fnr.lu", "www.fnr.lu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): endpoint REST propio del sitio, 200,
+            # application/json, 20,7 KB, 27 instrumentos (3 Open) con 'status',
+            # 'deadline' y 'start_date' en dd-mm-aaaa HH:MM. El listado HTML
+            # /funding-instruments/ pinta las fechas con Alpine desde este mismo
+            # endpoint, por eso no sirve; las 28 fichas sí publican 'Deadline for
+            # submissions is ...' pero una peticion al endpoint las sustituye.
+            # robots.txt legible (200, 2,6 KB): User-agent * -> Allow: /, con
+            # Content-Signal search=yes/ai-train=no/use=reference y bots de IA
+            # bloqueados; una peticion diaria con UA de navegador es uso de
+            # referencia. /wp-json/ no esta excluido.
+            "enabled": True,
+        },
+        {
+            "key": "forskningsradet-norway",
+            "name": "Forskningsrådet — Call for proposals (Norway)",
+            "base_url": "https://www.forskningsradet.no/en/call-for-proposals/",
+            "country": "Norway",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "norway"],
+            "allowed_domains": ["forskningsradet.no", "www.forskningsradet.no"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200, 214,6 KB, 33 tarjetas
+            # div.proposal, 30 candidatas (se descartan las de estado 'See
+            # Result') y 14 con plazo. El plazo va en <time dateTime="20 Jan">
+            # + <time dateTime="2027">; las tarjetas 'Open-ended' salen con
+            # close_date=None y marca close-date-unknown. /en/calls/, /en/funding/
+            # y /en/rss/ -> 404. robots.txt legible (200, 96 bytes): solo /episerver/,
+            # /utils/ y */Download.
+            "enabled": True,
+        },
+        {
+            "key": "frs-fnrs-belgium",
+            "name": "F.R.S.-FNRS — Appels et financements (Belgium)",
+            "base_url": "https://www.frs-fnrs.be/fr/financements",
+            "country": "Belgium",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "belgium"],
+            "allowed_domains": ["frs-fnrs.be", "www.frs-fnrs.be"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): dos peticiones a la vista Drupal con
+            # el filtro expuesto 'Statuts' (in_progress + upcoming), 188,4 KB y 12
+            # teasers, todos con <time datetime> de Ouverture y Cloture. No se piden
+            # fichas: la tarjeta ya trae ambas fechas. robots.txt legible (200,
+            # 1,3 KB) con Crawl-delay: 10, por eso la corrida se mantiene en dos
+            # peticiones.
+            "enabled": True,
+        },
+        {
+            "key": "research-ireland",
+            "name": "Research Ireland — Funding (Ireland)",
+            "base_url": "https://www.researchireland.ie/funding/",
+            "country": "Ireland",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "ireland"],
+            "allowed_domains": ["researchireland.ie", "www.researchireland.ie"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200, 211,7 KB, 8 convocatorias en el
+            # tabpanel 'Open' del listado Next.js, 4 con dia de cierre. Los
+            # ordinales ingleses ('11th January 2027') se normalizan antes de
+            # pasarlos al extractor compartido. robots.txt legible (200, 158 bytes):
+            # Allow: / salvo /_next/, /api/ y los ficheros RSC.
+            "enabled": True,
+        },
+        {
+            "key": "nrf-kenya",
+            "name": "NRF Kenya — Grants and Calls feed",
+            "base_url": "https://www.nrf.go.ke/category/grants-and-calls/feed/",
+            "country": "Kenya",
+            "region": "Africa",
+            "source_type": "rss",
+            "category": ["grants", "research", "kenya"],
+            "allowed_domains": ["nrf.go.ke", "www.nrf.go.ke"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200, application/rss+xml, 70,1 KB, 10
+            # items, 9 con plazo reconocible ('Deadline: Friday, 6th March 2026').
+            # /calls/ -> 404 y /category/grants-and-calls/ no publica plazos, asi que
+            # el feed es la via. Se normalizan dia de semana y ordinal. robots.txt
+            # legible (200, 114 bytes): solo /wp-admin/.
+            "enabled": True,
+        },
+        {
+            "key": "sshrc-canada",
+            "name": "SSHRC — Funding opportunities (Canada)",
+            "base_url": "https://sshrc-crsh.canada.ca/documents/json/funding/opportunities/opportunities.js",
+            "country": "Canada",
+            "region": "North America",
+            "source_type": "api",
+            "category": ["grants", "research", "canada"],
+            "allowed_domains": ["sshrc-crsh.canada.ca", "sshrc-crsh.gc.ca", "www.sshrc-crsh.gc.ca"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): 200, application/javascript, 112,4 KB,
+            # 38 oportunidades y 97 concursos con 'deadline' ISO. El HTML del
+            # listado deja vacio <tbody id="search-tool"> y lo llena searchTool.js
+            # importando este modulo, asi que el modulo es el transporte. El host
+            # real es sshrc-crsh.canada.ca (www.sshrc-crsh.gc.ca redirige ahi); no
+            # hay hosts de terceros. robots.txt legible (200, 5,6 KB): /documents/
+            # no esta excluido.
+            "enabled": True,
+        },
+        {
+            "key": "aei-spain",
+            "name": "AEI — Buscador de convocatorias abiertas (Spain)",
+            "base_url": "https://www.aei.gob.es/convocatorias/buscador-convocatorias?status=1",
+            "country": "Spain",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "spain"],
+            "allowed_domains": ["aei.gob.es", "www.aei.gob.es"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): buscador filtrado por estado, 200,
+            # 100,1 KB, 4 convocatorias abiertas, y fichas 200 (~103 KB) con la fila
+            # <th>Plazos de solicitud</th> y dos <time datetime> (apertura y cierre).
+            # El texto del listado ('Cierre de convocatoria: Mar, 17 - 14:00') no
+            # lleva ano y no se usa; el calendario de /convocatorias solo trae el mes
+            # en curso. robots.txt legible (200, 1,7 KB, plantilla Drupal).
+            "enabled": True,
+        },
+        {
+            "key": "samrc-southafrica",
+            "name": "SAMRC — Funding call sheets (South Africa)",
+            "base_url": "https://www.samrc.ac.za/funding/self-initiated-research",
+            "country": "South Africa",
+            "region": "Africa",
+            "source_type": "html",
+            "category": ["grants", "research", "south-africa"],
+            "allowed_domains": ["samrc.ac.za", "www.samrc.ac.za"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): /funding/self-initiated-research (200,
+            # 303,2 KB) y /funding/conference-applications (200, 135,6 KB) publican
+            # la tabla item-information con Call Name / Opening date / Closing date.
+            # No hay indice: /funding/funding, /funding/request-for-applications, la
+            # busqueda Drupal y /sitemap.xml (redirige a la portada) no enumeran los
+            # nodos funding, por eso la lista de fichas es explicita en el conector.
+            # robots.txt legible (200, 2,0 KB, plantilla Drupal).
+            "enabled": True,
+        },
+        {
+            "key": "vr-sweden",
+            "name": "Vetenskapsrådet — Utlysningar (Sweden)",
+            "base_url": "https://www.vr.se/soka-finansiering/utlysningar-och-beslut.html",
+            "country": "Sweden",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "sweden"],
+            "allowed_domains": ["vr.se", "www.vr.se"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-17): el listado es un portlet Sitevision
+            # que pinta la lista desde JS (solo hay <script id="config">), asi que
+            # el conector descubre por sitemap: sitemapindex.xml -> sitemap1.xml.gz
+            # (200, application/x-gzip, 335 KB, 10.341 URLs, 62 fichas 2026/2027 con
+            # lastmod) y pide como maximo 12 fichas ordenadas por lastmod. Cada ficha
+            # trae <p class="vignette"> (Oppen/Kommande/Stangd) y <p
+            # class="vignetteTag"> con la ventana ('27 oktober - 21 januari 2027').
+            # Medido: 11 candidatas, 11 con fecha, 7,1 s. robots.txt legible (200, 582
+            # bytes) sin cubrir fichas ni sitemap. Caveat: la corrida hace 14
+            # peticiones (indice + sitemap + 12 fichas) y la cobertura depende del
+            # lastmod, no de un listado de abiertas.
+            "enabled": True,
+        },
     ]
 
     inserted = 0

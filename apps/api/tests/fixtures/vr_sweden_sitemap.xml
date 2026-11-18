@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fixture sanitizado: markup real de https://www.vr.se/sitemap1.xml.gz (capturado 2026-11-17), recortado a 4 <url> (3 fichas 2026 + 1 historica 2023) para el test offline. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url>
+  <loc>https://www.vr.se/soka-finansiering/utlysningar/2026-11-11-forskarskolor-for-larare-inom-halso--och-sjukvardsutbildningar.html</loc>
+  <lastmod>2026-11-13T11:39:31+01:00</lastmod>
+  <priority>0.5</priority>
+</url>
+<url>
+  <loc>https://www.vr.se/soka-finansiering/utlysningar/2026-11-11-transformativt-bidrag-inom-banbrytande-forskning.html</loc>
+  <lastmod>2026-11-12T13:15:54+01:00</lastmod>
+  <priority>0.5</priority>
+</url>
+<url>
+  <loc>https://www.vr.se/soka-finansiering/utlysningar/2026-11-11-projektbidrag-for-forskning-om-samhallelig-beredskap-och-sakerhet.html</loc>
+  <lastmod>2026-11-11T17:37:29+01:00</lastmod>
+  <priority>0.5</priority>
+</url>
+<url>
+  <loc>https://www.vr.se/soka-finansiering/utlysningar/2023-11-15-bidrag-till-forskningsmiljo-inom-humaniora-och-samhallsvetenskap.html</loc>
+  <lastmod>2024-03-17T16:44:03+01:00</lastmod>
+  <priority>0.5</priority>
+</url>
+</urlset>

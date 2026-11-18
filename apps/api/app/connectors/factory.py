@@ -144,6 +144,33 @@ from app.connectors.snf import (  # noqa: F401 — @register side effect
 from app.connectors.ncn import (  # noqa: F401 — @register side effect
     NcnPolandConnector,
 )
+from app.connectors.fnr import (  # noqa: F401 — @register side effect
+    FnrLuxembourgConnector,
+)
+from app.connectors.forskningsradet import (  # noqa: F401 — @register side effect
+    ForskningsradetNorwayConnector,
+)
+from app.connectors.frs_fnrs import (  # noqa: F401 — @register side effect
+    FrsFnrsBelgiumConnector,
+)
+from app.connectors.research_ireland import (  # noqa: F401 — @register side effect
+    ResearchIrelandConnector,
+)
+from app.connectors.nrf_kenya import (  # noqa: F401 — @register side effect
+    NrfKenyaConnector,
+)
+from app.connectors.sshrc import (  # noqa: F401 — @register side effect
+    SshrcCanadaConnector,
+)
+from app.connectors.aei_spain import (  # noqa: F401 — @register side effect
+    AeiSpainConnector,
+)
+from app.connectors.samrc import (  # noqa: F401 — @register side effect
+    SamrcConnector,
+)
+from app.connectors.vr_sweden import (  # noqa: F401 — @register side effect
+    VrSwedenConnector,
+)
 from app.connectors.world_bank import WorldBankConnector  # noqa: F401 — @register side effect
 
 
