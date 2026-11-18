@@ -2937,7 +2937,6 @@ DETAIL_ENRICHMENT_PILOT_KEYS: frozenset[str] = frozenset(
         # pero `extract_close_date` devuelve None: hueco del extractor, se
         # investiga aparte antes de volver a habilitarla.
         "eurimages-council-europe",
-        "findeter-convocatorias",
         "canada-research-calendar",
         "bogota-cultura-recreacion",
         "secihti-mexico-becas-extranjero",
