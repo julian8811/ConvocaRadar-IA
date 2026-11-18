@@ -207,6 +207,21 @@ from app.connectors.africacdc import (  # noqa: F401 — @register side effect
 from app.connectors.science_for_africa import (  # noqa: F401 — @register side effect
     ScienceForAfricaTendersConnector,
 )
+from app.connectors.royal_society import (  # noqa: F401 — @register side effect
+    RoyalSocietyConnector,
+)
+from app.connectors.british_academy import (  # noqa: F401 — @register side effect
+    BritishAcademyFundingConnector,
+)
+from app.connectors.nuffield import (  # noqa: F401 — @register side effect
+    NuffieldFoundationConnector,
+)
+from app.connectors.wt_grant import (  # noqa: F401 — @register side effect
+    WtGrantFoundationConnector,
+)
+from app.connectors.jacobs_foundation import (  # noqa: F401 — @register side effect
+    JacobsFoundationConnector,
+)
 
 
 # Listings that publish the deadline as a labelled field of the card, outside

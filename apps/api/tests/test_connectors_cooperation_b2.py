@@ -171,7 +171,7 @@ def test_preexisting_sources_still_build_after_this_batch() -> None:
 def test_catalog_count_after_this_batch() -> None:
     """El catálogo pasa de 265 a 267 claves y no hay duplicados."""
     entries = seed_entries()
-    assert len(entries) == 269, f"expected 269 keys, got {len(entries)}"
+    assert len(entries) == 274, f"expected 269 keys, got {len(entries)}"
 
     tree = ast.parse(SEED_PATH.read_text(encoding="utf-8"))
     keys: list[str] = []

@@ -113,7 +113,7 @@ def test_039_catalog_count_and_uniqueness():
     # afdb-current-solicitations (directorio mundial, 2026-11-16).
     # 267 = 265 + grand-challenges-canada e international-gc-ca (grupo F, segundo
     # lote de cooperacion, 2026-11-18).
-    assert len(defs) == 269, f"expected 269 keys, got {len(defs)}"
+    assert len(defs) == 274, f"expected 274 keys, got {len(defs)}"
     # uniqueness via keys already dict, also check no dup via Counter logic
     from collections import Counter
 

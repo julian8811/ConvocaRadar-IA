@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!--
+  Fixture derivado del payload real del endpoint que usa el propio
+  listado de subvenciones de la Royal Society:
+  POST https://royalsociety.org/api/sitecore/GrantListings/PostGrantListings
+  con cuerpo JSON {"tab": "open", "page": 1}
+  (medido en vivo el 2026-11-18: 200 text/html, 3.827 bytes, 2 `article.card--grant`
+  y el contador "You've viewed 2 of 2").
+
+  Se conservan las dos tarjetas abiertas con su etiqueta `Closing <fecha>` y el
+  contador de paginación. La página de listado sin filtro trae 12 de 30 tarjetas y
+  sólo una abierta: por eso el conector usa la pestaña `open` del mismo endpoint.
+-->
+<html lang="en"><body>
+<div class="card-list card-list--vertical u-inner js-postDisplayContent">
+                        <article class="card card--grant">
+                            <a class="card__link" href="/grants/international-collaboration-awards-ispf/">
+                                <div class="card__figure">
+                                    <img class="u-image-focal-point card__image" src="-/media/grants/international-collaboration-awards-ispf/ispf_nasa-vhsz50aafas-unsplash.jpg" alt="NASA picture of the earth">
+                                </div>
+                                <div class="card__text">
+                                    <h4 class="card__title">International Science Partnerships Fund International Collaboration Awards </h4>
+                                    <div class="card__desc"><p>This scheme provides support for newly independent researchers who are building their own research…</p></div>
+                                    <div class="card__meta">
+                                        <div>
+                                            <strong>
+                                                Closing 03 December 2026
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="card__tag category-tag" hidden="false">Open </span>
+                            </a>
+                        </article>
+                        <article class="card card--grant">
+                            <a class="card__link" href="/grants/partnership-grants/">
+                                <div class="card__figure">
+                                    <img class="u-image-focal-point card__image" src="-/media/grants/partnership-grants/partnership-grant-image_950x724.jpg" alt="microscope">
+                                </div>
+                                <div class="card__text">
+                                    <h4 class="card__title">Partnership Grants</h4>
+                                    <div class="card__desc"><p>Grants for UK schools and colleges to work in partnership with a STEM professional from academia…</p></div>
+                                    <div class="card__meta">
+                                        <div>
+                                            <strong>
+                                                Closing 01 December 2026
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="card__tag category-tag" hidden="false">Open </span>
+                            </a>
+                        </article>
+                </div>
+<p class="pagination__count-total">You've viewed <span>2</span> of <span>2</span></p>
+</body></html>

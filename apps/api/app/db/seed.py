@@ -5663,6 +5663,127 @@ def seed_default_sources(
             # /filter/tips; /tenders y /tender/<slug> no estan prohibidos.
             "enabled": True,
         },
+        {
+            "key": "royal-society",
+            "name": "Royal Society — Grants and Fellowships",
+            "base_url": "https://royalsociety.org/grants/search/grant-listings/",
+            "country": "United Kingdom",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "science", "united kingdom"],
+            "allowed_domains": ["royalsociety.org", "www.royalsociety.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): el listado pagina por JS (12 de 30
+            # tarjetas y un boton *Load more* sin href; ?page=2 devuelve las mismas 12),
+            # asi que el conector usa el endpoint que consume la propia pestana "Open":
+            # POST /api/sitecore/GrantListings/PostGrantListings {"tab":"open","page":1}
+            # -> 200 text/html 3.827 bytes, 2 `article.card--grant` y "You've viewed 2 of
+            # 2". Medicion: 2 candidatos y 2 con close_date (2026-12-03 y 2026-12-01).
+            # Las 11 tarjetas `Closed` no se emiten y `Opening 13 January 2027` no es
+            # cierre. La fecha autoritativa se restaura despues de thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 205 bytes): Allow: / con Disallow de
+            # dos rutas de busqueda; sin Crawl-delay.
+            "enabled": True,
+        },
+        {
+            "key": "british-academy",
+            "name": "British Academy — Funding Schemes",
+            "base_url": "https://www.thebritishacademy.ac.uk/funding/",
+            "country": "United Kingdom",
+            "region": "Europe",
+            "source_type": "html",
+            "category": [
+                "grants",
+                "research",
+                "humanities",
+                "social sciences",
+                "united kingdom",
+            ],
+            "allowed_domains": ["thebritishacademy.ac.uk", "www.thebritishacademy.ac.uk"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 22.675 bytes. La
+            # seccion "Open for applications" tiene 7 bloques `div.group` y 6 declaran
+            # `p` "Closing date: <fecha>" (2-12-2026 x3, 14-12-2026, 8-1-2027 x2).
+            # Medicion: 6 candidatos y 6 con close_date. El septimo bloque ("Additional
+            # Needs") es un fondo de apoyo sin plazo y no se emite; open_date queda en
+            # None y la fecha autoritativa se restaura despues de thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 2.913 bytes, bloque Cloudflare con
+            # Content-Signal search=yes): Allow: /, Disallow /admin/ y /search/, y
+            # Crawl-delay: 30 -> una sola peticion por corrida.
+            # httpx recibe 403 de Cloudflare con cualquier juego de cabeceras (mismo UA y
+            # mismas cabeceras dan 200 con curl: es el fingerprint TLS), asi que el fetch
+            # usa el render de Playwright (95.742 bytes) y sigue haciendo una peticion.
+            "enabled": True,
+        },
+        {
+            "key": "nuffield-foundation",
+            "name": "Nuffield Foundation — Funding for Research",
+            "base_url": "https://www.nuffieldfoundation.org/funding-for-research",
+            "country": "United Kingdom",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "social sciences", "united kingdom"],
+            "allowed_domains": ["nuffieldfoundation.org", "www.nuffieldfoundation.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 30.487 bytes, 7
+            # `li.fund-card` y 3 abiertas. El listado publica tres plazos y solo uno es
+            # fecha completa ("11.59pm 10 December 2026"); "April 2027" no tiene dia y
+            # "14 January" no tiene anio, asi que el conector pide como maximo 3 fichas
+            # solo para las tarjetas abiertas sin fecha completa (ahi el cronograma
+            # publica "Deadline for outline applications: 14 January 2027"). Medicion:
+            # 3 candidatos y 2 con close_date; Main Grants queda None + close-date-unknown.
+            # robots.txt legible (200, text/plain, 220 bytes): Disallow /wp-admin/, sin
+            # Crawl-delay.
+            "enabled": True,
+        },
+        {
+            "key": "wt-grant-foundation",
+            "name": "William T. Grant Foundation — Funding Opportunities",
+            "base_url": "https://wtgrantfoundation.org/funding",
+            "country": "United States",
+            "region": "North America",
+            "source_type": "html",
+            "category": ["grants", "research", "youth", "education", "united states"],
+            "allowed_domains": ["wtgrantfoundation.org", "www.wtgrantfoundation.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): 200 text/html, 37.279 bytes, 6
+            # `div.post-preview` con su tabla `lib-card--funding-table`. Medicion: 2
+            # candidatos y 2 con close_date ("Next Deadline: January 6, 2027 3:00 pm
+            # EST"); las 4 tarjetas `Status: Closed` no se emiten. La fila "Open date:
+            # November 11, 2026" es la apertura: no se toma como cierre ni como
+            # apertura, y la fecha autoritativa se restaura despues de
+            # thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 195 bytes, bloque Yoast): Disallow
+            # vacio, sitemap, y Crawl-delay: 10 -> una sola peticion por corrida (la
+            # tabla de estado ya viene en el listado). httpx recibe 403 de Cloudflare
+            # (mismo UA da 200 con curl: fingerprint TLS), asi que el fetch usa el
+            # render de Playwright (160.563 bytes) y sigue siendo una peticion.
+            "enabled": True,
+        },
+        {
+            "key": "jacobs-foundation",
+            "name": "Jacobs Foundation — Programs and Research Prize",
+            "base_url": "https://jacobsfoundation.org/program-landing/",
+            "country": "Switzerland",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["grants", "research", "education", "fellowships", "switzerland"],
+            "allowed_domains": ["jacobsfoundation.org", "www.jacobsfoundation.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18). Los listados (/program-landing/,
+            # 22 fichas de actividad; /global-projects/) no publican estado ni plazo: el
+            # plazo vive en la prosa de la ficha. El conector descubre por la API REST
+            # documentada de WordPress
+            # (/wp-json/wp/v2/activity?search=Applications close&per_page=20) -> 2 fichas
+            # y descarta la que declara `div.programme_status` "Closed". Medicion: 1
+            # candidato y 1 con close_date (Klaus J. Jacobs Research Prize, "Applications
+            # close 31 January 2027"); open_date queda en None y la fecha autoritativa se
+            # restaura despues de thin_fill_candidates.
+            # robots.txt legible (200, text/plain, 178 bytes, bloque Yoast): Disallow
+            # vacio, sitemap, sin Crawl-delay; la API REST y /activity/<slug>/ no estan
+            # prohibidos.
+            "enabled": True,
+        },
     ]
 
     inserted = 0
