@@ -444,7 +444,9 @@ def get_status_breakdown(db: Session, organization_id: str) -> list[DashboardBre
         .group_by(Opportunity.status)
     )
     items = [
-        DashboardBreakdownItem(name=_STATUS_LABELS.get(status, status), total=total)
+        DashboardBreakdownItem(
+            name=_STATUS_LABELS.get(status or "", status or "sin-estado"), total=total
+        )
         for status, total in rows
         if total > 0
     ]
