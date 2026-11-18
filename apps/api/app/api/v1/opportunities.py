@@ -2,6 +2,7 @@ import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
 
+from typing import cast
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import select
@@ -24,6 +25,7 @@ from app.schemas import (
     OpportunityList,
     OpportunityRead,
     OpportunitySemanticList,
+    OpportunitySemanticMatch,
     OpportunityUpdate,
     ScoreRead,
 )
@@ -136,7 +138,11 @@ def list_opportunities(
     )
     total = count_query(db, stmt)
     items = list(db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)))
-    return OpportunityList(items=items, total=total, page=page, page_size=page_size)
+    # FastAPI serializa igual; el cast documenta que las filas ORM se leen
+    # con `from_attributes` en el response_model.
+    return OpportunityList(
+        items=cast("list[OpportunityRead]", items), total=total, page=page, page_size=page_size
+    )
 
 
 @router.get("/opportunities/semantic-search", response_model=OpportunitySemanticList)
@@ -149,10 +155,13 @@ async def semantic_search(
     matches = await semantic_search_opportunities(db, organization.id, query, limit=limit)
     return OpportunitySemanticList(
         query=query,
-        items=[
-            {"opportunity": opportunity, "similarity": similarity}
-            for opportunity, similarity in matches
-        ],
+        items=cast(
+            "list[OpportunitySemanticMatch]",
+            [
+                {"opportunity": opportunity, "similarity": similarity}
+                for opportunity, similarity in matches
+            ],
+        ),
     )
 
 
