@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import structlog
 from xml.etree import ElementTree as etree
 
+from typing import cast
 from app.connectors.base import (
     OpportunityCandidate,
     RawSourceResult,
@@ -324,7 +325,8 @@ class DevelopmentAidConnector:
         Applies per-run cap (MAX_DETAIL_PAGES), skips already-processed
         URLs, and updates internal state.
         """
-        urls: list[dict[str, str]] = raw.metadata.get("urls", [])
+        # `metadata` es dict[str, object]; el cast documenta la forma esperada.
+        urls: list[dict[str, str]] = cast("list[dict[str, str]]", raw.metadata.get("urls", []))
         candidates: list[OpportunityCandidate] = []
 
         # Filter out already-processed URLs

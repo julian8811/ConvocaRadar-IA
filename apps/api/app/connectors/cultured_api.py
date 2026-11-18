@@ -128,7 +128,7 @@ class CulturedConvocatoriasConnector:
                     country="Colombia",
                     region="LatAm",
                     categories=[tipo] if tipo else ["convocatorias", "cultura"],
-                    summary=tipo or None,
+                    summary=tipo or "",
                     official_url=official_url,
                     open_date=open_date,
                     close_date=close_date,
