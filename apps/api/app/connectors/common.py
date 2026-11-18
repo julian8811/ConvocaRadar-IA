@@ -2930,13 +2930,15 @@ DETAIL_ENRICHMENT_PILOT_KEYS: frozenset[str] = frozenset(
         # producción). Si su ficha tampoco publica la fecha, quedará sin fecha y
         # eso es información, no un fallo. El costo está acotado: ventana de
         # pilotos, caché por URL y corte por presupuesto.
-        "unwomen-innovate",
+        # Revertidas el 2026-11-17 tras medir 7 fichas reales: unwomen-innovate y
+        # anp-brasil ni siquiera tienen filas con URL; faperj (695/857 KB) y
+        # lundbeck no publican ningún formato de fecha. El enriquecimiento ahí es
+        # costo sin retorno. `findeter-convocatorias` sí muestra ISO + etiqueta
+        # pero `extract_close_date` devuelve None: hueco del extractor, se
+        # investiga aparte antes de volver a habilitarla.
         "eurimages-council-europe",
         "findeter-convocatorias",
-        "anp-brasil",
-        "faperj-brasil",
         "canada-research-calendar",
-        "lundbeck-foundation",
         "bogota-cultura-recreacion",
         "secihti-mexico-becas-extranjero",
         "idrd-convocatorias",
