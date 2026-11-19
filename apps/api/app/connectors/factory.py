@@ -222,6 +222,24 @@ from app.connectors.wt_grant import (  # noqa: F401 — @register side effect
 from app.connectors.jacobs_foundation import (  # noqa: F401 — @register side effect
     JacobsFoundationConnector,
 )
+from app.connectors.climate_kic import (  # noqa: F401 — @register side effect
+    ClimateKicConnector,
+)
+from app.connectors.eismea import (  # noqa: F401 — @register side effect
+    EismeaCallsConnector,
+)
+from app.connectors.eit_food import (  # noqa: F401 — @register side effect
+    EitFoodOpenCallsConnector,
+)
+from app.connectors.era_learn import (  # noqa: F401 — @register side effect
+    EraLearnCallCalendarConnector,
+)
+from app.connectors.turismo_espana import (  # noqa: F401 — @register side effect
+    TurismoEspanaConnector,
+)
+from app.connectors.proinnovate_startup import (  # noqa: F401 — @register side effect
+    ProinnovateStartupConnector,
+)
 
 
 # Listings that publish the deadline as a labelled field of the card, outside

@@ -220,9 +220,18 @@ def test_seed_entry_matches_connector(source_key: str) -> None:
         ), (domain, host)
 
 
+# `royal-society` se verificó en vivo el 2026-11-18 pero se apagó después: su
+# transporte es un POST al XHR interno del sitio y desde el servidor no se
+# sostiene (rinde 0 en producción aunque funcione en una prueba aislada).
+DISABLED_AFTER_VERIFICATION = {"royal-society"}
+
+
 @pytest.mark.parametrize("source_key", sorted(CONNECTOR_CLASSES))
 def test_verified_sources_are_enabled(source_key: str) -> None:
-    """Las cinco fuentes se verificaron en vivo el 2026-11-18."""
+    """Las fuentes verificadas en vivo el 2026-11-18 quedan habilitadas."""
+    if source_key in DISABLED_AFTER_VERIFICATION:
+        assert seed_entries()[source_key]["enabled"] is False, "debe seguir apagada"
+        return
     assert seed_entries()[source_key]["enabled"] is True
 
 
@@ -264,7 +273,7 @@ def test_preexisting_sources_still_build_after_this_batch() -> None:
 def test_catalog_count_after_this_batch() -> None:
     """El catálogo pasa de 269 a 274 claves y no hay duplicados."""
     entries = seed_entries()
-    assert len(entries) == 274, f"expected 274 keys, got {len(entries)}"
+    assert len(entries) == 280, f"expected 274 keys, got {len(entries)}"
 
     tree = ast.parse(SEED_PATH.read_text(encoding="utf-8"))
     keys: list[str] = []

@@ -103,7 +103,7 @@ def test_040_catalog_count_and_uniqueness():
     # afdb-current-solicitations (directorio mundial, 2026-11-16).
     # 267 = 265 + grand-challenges-canada e international-gc-ca (grupo F, segundo
     # lote de cooperacion, 2026-11-18).
-    assert len(defs) == 274, f"expected 274 keys, got {len(defs)}"
+    assert len(defs) == 280, f"expected 280 keys, got {len(defs)}"
     from collections import Counter
 
     seed_path = Path(__file__).resolve().parents[1] / "app" / "db" / "seed.py"

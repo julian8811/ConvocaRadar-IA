@@ -5788,6 +5788,147 @@ def seed_default_sources(
             # prohibidos.
             "enabled": True,
         },
+        {
+            "key": "climate-kic",
+            "name": "Climate-KIC — Open Calls",
+            "base_url": "https://www.climate-kic.org/get-involved/open-calls/",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["innovation", "climate", "convocatorias", "european-union"],
+            "allowed_domains": ["www.climate-kic.org", "climate-kic.org"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): listado HTML plano (25.140 bytes,
+            # una peticion, sin navegador). Selectores medidos: div.bg-white.rounded-20
+            # = 118 tarjetas, a[href*="/open-call/"] = 118 enlaces, 118/118 con etiqueta
+            # "Deadline" -> 118 convocatorias, 0 nodos de navegacion dentro del selector.
+            # Fechas en formato "Deadline YYYY-MM-DD hh:mm: CET": 5 tarjetas con cierre
+            # futuro al 2026-11-18 (el resto es archivo 2021-2026 y queda fuera de la
+            # ventana de extraccion 2024-2028 -> close_date=None + close-date-unknown).
+            # robots.txt legible (200, text/plain, 167 bytes): Allow: / con Disallow de
+            # /dlm_uploads/, /twk-tests/ y /custom-rss-feeds/; /get-involved/open-calls/
+            # esta permitido.
+            "enabled": True,
+        },
+        {
+            "key": "eismea",
+            "name": "EISMEA — Calls for Proposals",
+            "base_url": "https://eismea.ec.europa.eu/funding-opportunities/calls-proposals_en",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["innovation", "convocatorias", "smes", "european-union"],
+            "allowed_domains": ["eismea.ec.europa.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): HTML plano (16.151 bytes). La raiz
+            # eismea.ec.europa.eu NO es el listado (redirige a
+            # /select-language?destination=/node/1, 2.611 bytes de selector de idioma),
+            # por eso el base_url es la pagina de calls. Selectores medidos: article = 5
+            # nodos; 4 son article.ecl-content-item con ficha y 1 es el bloque de filtros
+            # -> 4 convocatorias, 0 de navegacion (el sitio declara "Calls for proposals
+            # (4)", sin paginacion). Fechas: 3 de 4 con "Deadline date" (23/11/2026,
+            # 10/12/2026, 05/01/2027); la convocatoria permanente del EIC sale con
+            # close_date=None + close-date-unknown. open_date viene de "Opening date".
+            # robots.txt legible (200, text/plain, 1.642 bytes, Drupal por defecto):
+            # /funding-opportunities/calls-proposals_en permitido.
+            "enabled": True,
+        },
+        {
+            "key": "eit-food",
+            "name": "EIT Food — Open Calls",
+            "base_url": "https://www.eitfood.eu/open-calls-overview",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["innovation", "agrifood", "convocatorias", "european-union"],
+            "allowed_domains": ["www.eitfood.eu", "eitfood.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): HTML plano (377.935 bytes, casi todo
+            # srcset de imagenes), sin navegador ni API. Selectores medidos:
+            # div.relative.flex.w-full.min-h-full.overflow-hidden = 11 tarjetas, todas
+            # convocatorias (0 de navegacion) y 9 URLs distintas (dos tarjetas
+            # "Highlighted" repiten convocatoria y plazo). Fechas: 11/11 con etiqueta
+            # "Deadline: <Month DD, YYYY>" (30/11/2026 ... 27/01/2027); el archivo de
+            # /past-open-calls no se parsea. robots.txt legible (200, text/plain, 155
+            # bytes): Disallow de /cpresources/, /vendor/, /cache/, /.env y /private/;
+            # /open-calls-overview permitido.
+            "enabled": True,
+        },
+        {
+            "key": "era-learn",
+            "name": "ERA-LEARN — Call Calendar (Joint Calls)",
+            "base_url": "https://www.era-learn.eu/network-information/call-calendar",
+            "country": "International",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["research", "innovation", "convocatorias", "european-union"],
+            "allowed_domains": ["www.era-learn.eu", "era-learn.eu"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): tabla Plone en HTML plano (94.279
+            # bytes). Selectores medidos: table tbody tr = 23 nodos; 3 son la barra de
+            # navegacion del calendario (Previous/Today/Next), 1 la cabecera de meses y
+            # 21 filas con enlace de ficha -> 21 convocatorias, 0 de navegacion tras
+            # filtrar por el enlace (ruido y convocatoria comparten el tr, no el enlace).
+            # Fechas: 15 de 21 filas publican "Submission deadline: dd/mm/yyyy" (en las
+            # convocatorias de dos etapas se toma la ultima = cierre efectivo); 6 no
+            # publican plazo -> close_date=None + close-date-unknown. "Evaluation end
+            # date" nunca se usa como cierre. robots.txt legible (200, text/plain, 2.697
+            # bytes): User-agent * con Disallow vacio (las restricciones son para
+            # Googlebot y bots de IA).
+            "enabled": True,
+        },
+        {
+            "key": "turismo-espana",
+            "name": "Turismo de España — Convocatorias (Secretaría de Estado de Turismo)",
+            "base_url": "https://www.mintur.gob.es/PortalAyudas/Paginas/convocatorias-ayudas.aspx",
+            "country": "Spain",
+            "region": "Europe",
+            "source_type": "html",
+            "category": ["convocatorias", "turismo", "spain"],
+            "allowed_domains": ["www.mintur.gob.es", "mintur.gob.es"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18). turismo.gob.es NO publica listado de
+            # convocatorias: su home en ingles (22.505 bytes) es un portal de enlaces y su
+            # pagina de ayudas (ayudas_sector_hotelero.aspx) es prosa sobre Pareer/PIMA SOL
+            # con 0 fechas; todos sus enlaces de ayudas apuntan al Portal de Ayudas del
+            # propio ministerio (mintur.gob.es), host autoritativo de estas convocatorias
+            # (mismo ministerio, no un tercero). Selectores medidos en el listado:
+            # div.resultados-ayudas li = 49 nodos, 10 items de convocatoria y 39 de menu
+            # de ordenacion/enlaces sociales -> el filtro es h2.titulo, no el li. De los 10
+            # items solo 1 declara centro gestor "Secretaria de Estado de Turismo".
+            # Fechas: el listado solo publica "Fecha de publicacion"; el cierre vive en la
+            # ficha (aside .lista-gestion dl.datos-ayuda -> "Plazo entrega solicitudes" =
+            # "Desde 05/08/2026 hasta 30/09/2026") -> 1 de 1 con open_date y close_date
+            # (ya vencida: la politica de vigencia no la persiste hoy).
+            # robots.txt legible (200, text/plain, 3.984 bytes): User-agent * con
+            # Crawl-delay: 30 y Disallow de /Lists/, /SiteAssets/, /_Layouts/ y 4 paginas
+            # de empleo; /PortalAyudas/ permitido, pero el Crawl-delay acota las fichas por
+            # corrida (MAX_DETAIL_FETCHES=5).
+            "enabled": True,
+        },
+        {
+            "key": "proinnovate-startup",
+            "name": "ProInnóvate — StartUp Perú (Concursos)",
+            "base_url": "https://startup.proinnovate.gob.pe/concursos/",
+            "country": "Peru",
+            "region": "Latin America",
+            "source_type": "html",
+            "category": ["innovation", "entrepreneurship", "startups", "convocatorias", "peru"],
+            "allowed_domains": ["startup.proinnovate.gob.pe"],
+            "scraping_frequency": "daily",
+            # Fetch verificado en vivo (2026-11-18): WordPress/WPBakery en HTML plano
+            # (132.863 bytes), sin navegador ni API. Selectores medidos:
+            # div.vc_column-inner con a.nectar-button[href] = 13 nodos -> 11 concursos
+            # distintos (2 tarjetas repetidas por el maquetador), 0 de navegacion.
+            # Fechas: el listado NO publica plazo (0/11) y la ficha tampoco: publica estado
+            # en texto y las 11 tarjetas declaran CERRADO (las fichas dicen "Convocatoria
+            # Cerrada"). El conector descarta lo que el sitio declara cerrado y emite el
+            # resto con close_date=None + close-date-unknown. Medicion de hoy: 0
+            # candidatos porque no hay ningun concurso abierto; queda listo para la
+            # proxima convocatoria. robots.txt legible (200, text/plain, 127 bytes):
+            # Disallow solo de /wp-admin/.
+            "enabled": True,
+        },
     ]
 
     inserted = 0
