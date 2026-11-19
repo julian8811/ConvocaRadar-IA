@@ -43,6 +43,12 @@ tanda de ediciones, y cada una exige probar antes que la página publica el cier
 | T3 | Escribir `date_labels` en el seed de las fuentes verificadas + tests | S2 | inline | — |
 | T4 | `mit-solve`: el fix `45fd104e` ya está en repo y en el contenedor de prod; queda endurecer la selección de la cookie (orden del jar ≠ recencia) y verificar en vivo | S2 | worker | — |
 
+## Entrega
+
+- Slice de esta feature: `0afc8f73` (código + tests de mit-solve), `3c3dd059` (medición de premisas), `7a38e785` (`make test-local`).
+- Estado de la rama al cerrar: `prod-produccion` acumula **654 commits / ~52.437 líneas autoradas** sobre `origin/main`, muy por encima del corte de ~400 líneas. **La estrategia de entrega está pendiente de decisión del usuario** y es condición previa al próximo commit de esta rama.
+- Medición que informa esa decisión (2026-11-19): `origin/main` está **3 commits adelante**, toca **8 archivos**, solapa en **1** (`scripts/backfill_llm_extraction.py`) y **no aporta ninguna migración ausente** (26 acá vs 18 allá). Integrar `main` es barato; lo caro es publicar los 651.
+
 ## Log
 
 L1: «primero dom_hash y luego mit-solve»
