@@ -52,6 +52,7 @@ tanda de ediciones, y cada una exige probar antes que la página publica el cier
 - **Diferencial de la suite (obligatorio antes de publicar).** Suite completa: `66 failed, 3016 passed` (181 s). Para separar deuda previa de regresión del merge corrí el mismo subconjunto de 13 archivos en dos árboles: `7a38e785` (pre-merge) → **41 failed / 89 passed**; `54217722` (post-merge) → **40 failed / 90 passed**. El merge **no agregó ninguna falla**. `origin/main` ni siquiera contiene `test_prod_overlay_pr2.py` (13 de esas fallas son de tests exclusivos de esta rama). Causa dominante de la deuda: expectativas viejas frente a comportamientos revertidos a propósito en producción (gate de vigencia, `L11` de `scraper-mejoras-medicion.md`).
 - **Bloqueo de publicación (RDD).** `assess` sobre el rango comprometido: 295 archivos, **52.603 líneas**, `nativeRisk: high` (`auth.py` en hot path, `scripts/classify_sources.py` con bit ejecutable, `scripts/rea-web.sh`), `reviewDue: true` por `high_risk`. El usuario ordenó intentar el review del rango completo igual: terminó en `lens_context_budget_exceeded` (**no se creó autoridad de review**: `mutation_outcome: not_started`, `mutation_performed: false`, `lineage_id: review-22c737ad98199ec5`, `replayability: not_replayable`). Nada quemado, nada que abandonar. El guard de pre-entrega sigue bloqueando el push; reintentarlo en las condiciones que pide (sin waits de background) devuelve el mismo bloqueo.
 - **Respaldo aplicado (decisión del usuario: `git bundle`).** `backups/prod-produccion-20261119T100357Z.bundle`, 5.8 MB, `git bundle verify` → *the bundle records a complete history*, HEAD `54217722`, sha256 `88f90fd4745954e77b4fe42466256280441446804291e78cd443649e0a26ee93`. `backups/*.bundle` agregado a `.gitignore`. **El push queda pendiente**: sólo lo desbloquea trocear la rama en slices revisables bajo el presupuesto de contexto, o que el usuario apague RDD en este clon.
+- **Decisión del usuario (2026-11-19): no publicar.** `prod-produccion` queda **local** y respaldada por el bundle; el remoto no se toca. No se ejecutó push, no se apagó RDD en el clon y no se troceó la rama. Condición para retomar la entrega: trocear en slices revisables bajo el presupuesto de contexto, o desplegar algo concreto que la exija. Queda asumido y explícito el límite del respaldo: el bundle vive en `<repo>/backups/`, o sea en el **mismo disco** que el repo; no protege contra pérdida del equipo. Respaldo real exige copiarlo a un destino externo.
 
 ## Log
 
@@ -75,3 +76,8 @@ L5: Defecto real que queda: `matches[-1]` asume que el orden del jar es recencia
 `http.cookiejar` no ordena así. Con dos `XSRF-TOKEN` (`.mit.edu` y `solve.mit.edu`) puede
 devolver el equivocado, y Laravel responde `419 Page Expired` en silencio. Eso es lo que
 T4 debe arreglar, con test que fije el orden adverso.
+
+L6: Decisión (2026-11-19): «No publicar ahora: dejar rama local + bundle». El remoto queda
+intacto; `prod-produccion` sigue local con el respaldo
+`backups/prod-produccion-20261119T100357Z.bundle`. No se apaga RDD ni se trocea la rama.
+Riesgo aceptado explícitamente: el bundle está en el mismo disco que el repo.
