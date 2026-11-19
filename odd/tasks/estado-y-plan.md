@@ -33,7 +33,25 @@ Es el trabajo que se pidió antes de seguir sumando fuentes.
 
 - Auditoría de 13 fuentes con más filas sin fecha → reparto: **5 clase A** (la fecha está y el parser no la tomaba), **6 clase C** (la fuente no publica cierre), 1 clase B.
 - Arreglo de las 5 clase A: helper `extract_close_date_from_labels` + recuperación en tarjeta para `configurable_html`, `heading_list_html` y `generic_html`. Commit `bbe1de97`, desplegado.
-- **Pendiente**: verificar el +52 fechas en producción (`job-60`, con `dom_hash` limpio). Sin esa verificación, el arreglo es una promesa.
+- **Verificado en producción el 2026-11-19: el "+52" no existe, y el "+30" tampoco.** Medido sobre la base de `srv-ceitto`, corte 2026-11-18 (deploy del fix clase A), filas creadas por fuente con y sin `close_date`:
+
+  | fuente | total | con fecha | pre-fix | pre con fecha | post-fix | post con fecha |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | inct-brasil | 28 | 14 | 18 | 5 | 10 | **9** |
+  | ncn-poland | 18 | 18 | 8 | 8 | 10 | 10 |
+  | anii-uruguay | 15 | 0 | 15 | 0 | **0** | 0 |
+  | simons-funding | 15 | 0 | 15 | 0 | **0** | 0 |
+  | icetex-vigentes | 10 | 0 | 7 | 0 | 3 | **0** |
+
+  - **`ncn-poland` no es ganancia**: ya estaba en 8/8 antes del fix. Se le atribuyó +9 sin serlo.
+  - **La causa real: `connector_config.date_labels` está vacío en cuatro de las cinco.** Sólo `simons-funding` declara dos (`Deadline:`, `Closing:`). La recuperación por etiquetas del fix **no puede dispararse donde no hay etiquetas declaradas**. `anii` ve 134 items y `simons` 17 por corrida; ninguno produce una fecha.
+  - **`inct-brasil` y `ncn-poland` no son `configurable_html`**: sus fechas salen de conectores propios. Funcionan con `date_labels` vacío, y por eso su mejora **no valida** el fix de etiquetas.
+  - Ganancia atribuible al fix de etiquetas: **ninguna medida todavía**. `inct-brasil` mejoró (5/18 → 9/10) pero por su conector dedicado, no por `extract_close_date_from_labels`.
+- **Segunda medición (2026-11-19): el `dom_hash` era una pista falsa.** Las cinco corrieron con éxito después del fix (`last_success_at` entre el 18-nov 19:33 y el 19-nov 01:26), todas con `consecutive_empty_runs=0`, `selector_failures=0` y `dom_hash` poblado (64 chars). Limpiar `dom_hash` no habría cambiado el resultado: nada saltea el parseo. **El `UPDATE` autorizado no se ejecutó porque la medición volvió falsa su premisa.**
+- **`mit-solve` no está parkeada: está rota.** Es `source_type: api` y falla con `Multiple cookies exist with name=XSRF-TOKEN`, intercalando corridas `skipped`. Última corrida con datos: 18-nov 19:28 (3 encontrados, 2 creados). Sus 4 filas tienen las 4 la fecha.
+- **Defecto de métrica**: las corridas `skipped` actualizan `last_success_at` (`mit-solve`, 18-nov 23:42). Una fuente que sólo saltea se reporta sana, y eso esconde el fallo.
+- **Pendiente**: para cerrar la cobertura de fechas el trabajo es **declarar `date_labels` por fuente** donde la página publica cierre, no tocar `dom_hash`. Requiere verificar la página de cada una antes de escribir la config.
+- **`job-60` no resuelve**: no es `source_runs.id` ni `tasks.id` (ambos UUID) y no existe tabla `jobs`. Es un identificador de un sistema externo al stack.
 - **Pendiente**: auditar las ~17 fuentes restantes de la lista de "más filas sin fecha".
 
 ### B-bis. Deuda abierta de cobertura
@@ -55,10 +73,26 @@ Es el trabajo que se pidió antes de seguir sumando fuentes.
 - **Pendiente**: re-medir cuántas fuentes siguen con `TimeoutError: ejecución interrumpida` (eran 13 con techo de 180).
 - Triaje de las fuentes sin filas: 83 ticks sanos (`dom_skip`), 10 sin correr (nuevas), 7 descartan por política, 3 bloqueos externos. **Cero bugs de parser.**
 
+### C-bis. Corte por presupuesto: qué se pierde y qué no (2026-11-18, medido en código)
+
+El techo se subió cuatro veces (90 → 180 → 300 → 180 → 240 s) sin tocar la causa. Una corrida cortada ni se pierde entera ni se guarda entera: hay **tres vectores distintos**, y sólo uno es silencioso.
+
+- **Barrido por API: el `rollback` descarta lo ya escrito de esa fuente.** `budget_seconds = 2 * per_connector_timeout_seconds` (`sources.py:76`); al vencer, `worker_db.rollback()` (`sources.py:88`) revierte el trabajo flusheado de la fuente antes de `_fail_hung_source_runs` (`sources.py:33`). Es la única pérdida sin rastro: la corrida queda como fallo y no hay registro de lo que alcanzó a entrar.
+  - **Arreglo**: commitear la fuente antes del `rollback`, o pasar el presupuesto vencido a la cola de pendientes en vez de descartarlo.
+- **Cancelación en el worker: no hay flush.** `runner.py:1129-1142` marca `run.error_message` y re-lanza `CancelledError` sin flush; el cierre de sesión revierte. Sin handler de SIGTERM (`worker.py:127-129`) ni `stop_grace_period` en los compose, un reinicio de Docker da 10 s de gracia y después SIGKILL.
+  - **Arreglo**: `stop_grace_period` + handler que cierre la fuente en curso. `mark_stale_runs_failed` (`recovery.py:20`) repara el estado de la corrida, no los datos.
+- **Timeout de scrape: los datos entran, la contabilidad no.** `_handle_run_error` (`runner.py:967`) escribe `items_failed = 1` y **no** llama a `_finalize_run`, así que la corrida parece fallida aunque sus filas hayan commiteado en `main.py:284`. Queda habilitada la re-corrida sobre lo que ya entró.
+  - **Arreglo**: finalizar la corrida con lo contado antes de marcar el error.
+
+Lo que **sí** está resuelto: el excedente del cap de persistencia no se pierde, se encola en la cola durable (`run_source_inline` drena FIFO antes del fetch; T5 desplegado en prod, `0024`).
+
+**Decisión (2026-11-18): arreglo de fronteras, no del núcleo.** `runner.py` nunca commitea, sólo hace `flush()`; los commits viven en `main.py:284` y `sources.py:101`. Eso acota el diferencial a tres puntos de frontera más el compose, **fuera** del bucle de persistencia, y es lo que lo hace viable en sesión propia en vez de riesgoso. Subir el techo otra vez no es la alternativa: reduce la frecuencia de los tres vectores y no corrige ninguno.
+
 ### D. Deuda técnica
 - Tipado de 7 archivos (`common.py`, `ai.py`, `development_aid`, `cultured_api`, `probe.py`, `dashboard.py`, `opportunities.py`): todos verificados con pyright en **0 diagnósticos**.
 - `_batch_enrich` acotado al presupuesto (`_batch_enrich_bounded`) con 3 tests.
 - Tests de conteo de catálogo actualizados a 269.
+- **Comando de tests correcto**: `cd apps/api && .venv-sys/bin/python -m pytest` (3.080 tests colectados). `pytest` a secas desde la raíz falla con `ModuleNotFoundError: No module named 'app'`, y `make test` sólo funciona con el stack levantado porque ejecuta dentro del contenedor.
 - **Pendiente**: la cola de deuda de tipado sigue existiendo; se cierra de a un archivo cuando el checker la señala.
 
 ### E. Decisiones del usuario
@@ -70,7 +104,7 @@ Es el trabajo que se pidió antes de seguir sumando fuentes.
 | GrantBite / `curl_cffi` | no se instala |
 | ADB | apagada |
 | CA de mitmproxy | no se ejecuta (solo para sesiones autenticadas) |
-| Estrategia del branch | **abierta**: `prod-produccion` está ~640 commits sobre `origin/main` |
+| Estrategia del branch | **medida (2026-11-19), decisión abierta**: `prod-produccion` está **651 adelante y 3 atrás**. `origin/main` tocó 8 archivos (4 tests, 1 Dockerfile, 2 docs, 1 script), solapa en **uno solo** (`scripts/backfill_llm_extraction.py`) y **no aporta ninguna migración** ausente acá (26 acá vs 18 en main, superconjunto). El riesgo no es integrar `main`: es publicar los 651. |
 
 ## 3. Errores cometidos hoy (para no repetirlos)
 
