@@ -47,6 +47,7 @@ import html as html_module
 import json
 import re
 from datetime import datetime
+from http.cookiejar import Cookie
 from urllib.parse import unquote, urlparse
 
 import structlog
@@ -102,6 +103,39 @@ _COMPONENT_RE = re.compile(
     r"(?:&#0?39;|')(?P<payload>[^&']*)(?:&#0?39;|')\)\"",
     re.DOTALL,
 )
+
+
+# Cookie HTTP de `http.cookiejar`: el módulo no tiene tipo público estable.
+NO_DOMAIN_MATCH = 1 << 20
+
+
+def _domain_match_rank(domain: str, host: str) -> int:
+    """Cuán específico es ``domain`` para ``host``. Menor es mejor.
+
+    ``solve.mit.edu`` (rank 0) le gana a ``.mit.edu``. Un dominio que no cubre
+    ``host`` recibe :data:`NO_DOMAIN_MATCH`, así nunca desplaza a uno que sí.
+    """
+    normalized = (domain or "").strip().lower().lstrip(".")
+    if not normalized or not host:
+        return NO_DOMAIN_MATCH
+    if normalized == host:
+        return 0
+    if host.endswith("." + normalized):
+        # Cuanto más largo el sufijo, más específico (menor el rank).
+        return len(host) - len(normalized)
+    return NO_DOMAIN_MATCH
+
+
+def _xsrf_cookie_rank(cookie: Cookie, host: str) -> tuple[int, int, str, str, str]:
+    """Clave de orden total: nunca decide el orden de iteración del jar."""
+    return (
+        _domain_match_rank(cookie.domain, host),
+        # `/` primero: es el path con el que Laravel emite `XSRF-TOKEN`.
+        0 if (cookie.path or "/") == "/" else 1,
+        (cookie.domain or "").lower(),
+        cookie.path or "/",
+        cookie.value or "",
+    )
 
 
 def is_detail_url(url: str) -> bool:
@@ -312,13 +346,21 @@ class MitSolveConnector:
             logger.warning("mit_solve_client_unavailable", error=str(exc))
             return ""
         # El sitio setea `XSRF-TOKEN` en más de un dominio/path, y
-        # `cookies.get` lanza CookieConflict cuando hay duplicados. Se toma la
-        # última aparición del jar, que es la que corresponde a la request más
-        # reciente (el GET del listado).
+        # `cookies.get` lanza CookieConflict cuando hay duplicados. Se elige por
+        # relevancia para el host de la request: el orden del jar de
+        # `http.cookiejar` es el de inserción por dominio/path, **no** recencia,
+        # así que elegir por posición manda el token de otro dominio y Laravel
+        # contesta `419 Page Expired` en silencio.
         matches = [c for c in client.cookies.jar if c.name == "XSRF-TOKEN"]
         if not matches:
             return ""
-        return unquote(matches[-1].value or "")
+        host = (urlparse(UPDATE_URL).hostname or "").lower()
+        best = min(matches, key=lambda c: _xsrf_cookie_rank(c, host))
+        if _domain_match_rank(best.domain, host) == NO_DOMAIN_MATCH:
+            # Ningún token cubre este host: mejor fallar ruidoso (el caller
+            # loguea `mit_solve_no_csrf_token`) que mandar uno ajeno.
+            return ""
+        return unquote(best.value or "")
 
     def parse_html(self, html: str, page_url: str = BASE_URL) -> list[OpportunityCandidate]:
         """Parse sincrónico y testeable del fragmento renderizado (sin red)."""
