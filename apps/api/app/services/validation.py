@@ -235,6 +235,9 @@ URL_CHECK_UNTRUSTED_SOURCE_KEYS = {
     # conector usa render; el probe HTTP plano anula URLs válidas (medido: 3
     # filas y 0 con URL).
     "british-academy",
+    # era-learn.eu: medido 2026-11-18, 3 filas y 0 con URL; el probe HTTP plano
+    # no alcanza sus fichas.
+    "era-learn",
     # arc-australia: inalcanzable (timeouts HTTPS/HTTP, robots ilegible).
     # nwo-netherlands y ncn-poland: WAF intermitente (403/302 en ráfaga).
     "arc-australia",
