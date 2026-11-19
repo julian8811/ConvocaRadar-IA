@@ -1,7 +1,7 @@
 ﻿SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down restart logs ps build test lint migrate health backup probe-sources
+.PHONY: up down restart logs ps build test test-local lint migrate health backup probe-sources
 
 up:
 	$(COMPOSE) up -d --build
@@ -24,6 +24,9 @@ ps:
 test:
 	$(COMPOSE) exec -T api pytest
 	$(COMPOSE) exec -T web npm run test -- --run
+
+test-local:
+	cd apps/api && .venv-sys/bin/python -m pytest
 
 lint:
 	$(COMPOSE) exec -T api ruff check app
