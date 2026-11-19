@@ -5683,7 +5683,11 @@ def seed_default_sources(
             # cierre. La fecha autoritativa se restaura despues de thin_fill_candidates.
             # robots.txt legible (200, text/plain, 205 bytes): Allow: / con Disallow de
             # dos rutas de busqueda; sin Crawl-delay.
-            "enabled": True,
+            # Apagada por medición (2026-11-18): su transporte es un POST al XHR
+            # interno del sitio y desde el servidor no se sostiene (el cliente
+            # compartido no mantiene la sesión que el sitio espera). Rinde 0 en
+            # producción aunque funcione en una prueba aislada.
+            "enabled": False,
         },
         {
             "key": "british-academy",
