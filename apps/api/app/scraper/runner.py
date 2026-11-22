@@ -687,6 +687,7 @@ async def _persist_opportunities(
     created = 0
     updated = 0
     failed_items = 0
+    deferred_timeouts = 0
     # Filas ya vistas en ESTA corrida. Un candidato que colapsa sobre una fila
     # creada hace un instante es un duplicado intra-run, no un alta nueva: sin
     # este set, `items_created` sobrecuenta (5,9x medido en prod, 2026-11).
@@ -775,6 +776,21 @@ async def _persist_opportunities(
                         detail="official_url unreachable, stored as null",
                     )
                 )
+        except TimeoutError:
+            # Transient budget clip (per-item wait_for or the enrichment
+            # timeout): the candidate is valid, so keep it in the T5 queue for
+            # the source's next run instead of counting it as a persistence
+            # failure. Production evidence (2026-11-22): 486 items/7d lost this
+            # way with an empty error string, concentrated in 51 sources.
+            deferred_timeouts += 1
+            overflow.append(opportunity_data)
+            run.logs.append(
+                {
+                    "level": "info",
+                    "message": "Candidate deferred after persist timeout",
+                    "title": getattr(opportunity_data, "title", ""),
+                }
+            )
         except Exception as exc:
             failed_items += 1
             message = str(exc)
@@ -818,6 +834,7 @@ async def _persist_opportunities(
             },
         ]
     queued = 0
+    deferred_reason = skip_reason or ("item_timeout" if deferred_timeouts else "count_cap")
     if overflow:
         source_id = next((o.source_id for o in opportunities if o.source_id), None)
         try:
@@ -826,7 +843,7 @@ async def _persist_opportunities(
                 source_id=source_id,
                 organization_id=organization_id,
                 candidates=overflow,
-                reason=skip_reason or "count_cap",
+                reason=deferred_reason,
             )
         except Exception as exc:  # pragma: no cover - la cola nunca rompe la corrida
             _struct_logger.warning("pending_enqueue_failed", error=str(exc))
@@ -837,10 +854,11 @@ async def _persist_opportunities(
             {
                 "level": "info",
                 "message": "persist capped",
-                "reason": skip_reason or "time_budget",
+                "reason": deferred_reason,
                 "items_persisted": created + updated,
                 "items_skipped": skipped,
                 "items_queued": queued,
+                "deferred_timeouts": deferred_timeouts,
             },
         ]
     return created, updated, failed_items

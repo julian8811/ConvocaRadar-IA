@@ -175,3 +175,32 @@ def test_ascun_wordpress_max_pages_capped():
     )
     assert connector.__class__.__name__ == "WordPressGrantsConnector"
     assert connector.max_pages == 3, f"ascun fetch sin acotar: max_pages={connector.max_pages}"
+
+
+async def test_persist_timeout_is_queued_not_failed(monkeypatch):
+    """A per-item timeout is transient: keep the candidate in the T5 queue."""
+    from app.scraper import runner
+
+    async def _timeout_create(db, data, organization_id=None):  # noqa: ANN001, ANN202
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(runner, "create_opportunity", _timeout_create)
+    monkeypatch.setattr(runner, "_warm_url_cache", AsyncMock())
+    enqueue = MagicMock(return_value=1)
+    monkeypatch.setattr(runner, "enqueue_pending", enqueue)
+
+    run = _ns_run()
+    created, updated, failed = await runner._persist_opportunities(
+        MagicMock(), run, _items(2), None, deadline=None
+    )
+
+    assert (created, updated, failed) == (0, 0, 0)
+    assert enqueue.call_count == 1
+    kwargs = enqueue.call_args.kwargs
+    assert kwargs["reason"] == "item_timeout"
+    assert len(kwargs["candidates"]) == 2
+    cap = _skip_log(run)
+    assert cap is not None
+    assert cap["reason"] == "item_timeout"
+    assert cap["deferred_timeouts"] == 2
+    assert cap["items_queued"] == 1
