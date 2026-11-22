@@ -133,19 +133,20 @@ class FindeterConnector:
         # Accept and ignore extra kwargs (entity_name, default_country, etc.)
         self.base_url = base_url or FINDETER_SITEMAP_URL
         self._skip_enrichment = kwargs.get("_skip_enrichment", False)
-        # Dedup state: track processed URL hashes across runs
+        # Dedup only *within* one run: the sitemap repeats URLs and the same
+        # convocatoria can appear under several paths.
+        #
+        # This set is deliberately NOT persisted. The pipeline already dedups
+        # opportunities by external_id against the database, so a surviving hash
+        # set only suppresses re-parsing: the sitemap carries ~2869 URLs at 100
+        # per run, so after ~29 daily runs every URL looks "processed", parse()
+        # returns [] forever, and the runner reads that as a failing source
+        # (degraded mark, health alert, consecutive_empty_runs, auto-pause after
+        # 5). Measured 2026-11-22 — the persistent set was the bug, not the fix.
         self._processed_hashes: set[str] = set()
-        # Restore state from connector_config if provided
-        config = kwargs.get("connector_config")
-        if isinstance(config, dict):
-            hashes = config.get("processed_hashes")
-            if isinstance(hashes, list):
-                self._processed_hashes = set(hashes)
-                logger.info("findeter_state_restored", count=len(self._processed_hashes))
 
-    def get_updated_config(self) -> dict:
-        """Return state dict for the runner to persist."""
-        return {"processed_hashes": list(self._processed_hashes)[-5000:]}  # keep last 5k
+    # No ``get_updated_config``: nothing to persist between runs. The runner
+    # keeps the source's declarative config untouched.
 
     async def fetch(self) -> RawSourceResult:
         # Short timeout + no playwright: sitemap is static XML, not SPA.
@@ -177,7 +178,9 @@ class FindeterConnector:
             )
         except Exception as exc:
             # Network/cloudflare errors should not become RED probe failures.
-            logger.warning("findeter_fetch_failed_fallback", url=self.base_url, error=str(exc)[:300])
+            logger.warning(
+                "findeter_fetch_failed_fallback", url=self.base_url, error=str(exc)[:300]
+            )
             return RawSourceResult(
                 source_key=self.source_key,
                 url=self.base_url,
@@ -280,18 +283,28 @@ class FindeterConnector:
                 if loc:
                     locs.append(loc)
             if not locs:
-                for elem in root.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}sitemap/{http://www.sitemaps.org/schemas/sitemap/0.9}loc"):
+                for elem in root.findall(
+                    ".//{http://www.sitemaps.org/schemas/sitemap/0.9}sitemap/{http://www.sitemaps.org/schemas/sitemap/0.9}loc"
+                ):
                     loc = (elem.text or "").strip()
                     if loc:
                         locs.append(loc)
             # Filter to convocatorias-relevant sub-sitemaps first, limit to 3
-            prioritized = [u for u in locs if "convocatoria" in u.lower()] + [u for u in locs if "convocatoria" not in u.lower()]
+            prioritized = [u for u in locs if "convocatoria" in u.lower()] + [
+                u for u in locs if "convocatoria" not in u.lower()
+            ]
             # Fetch at most 3 sub-sitemaps with tight timeout to stay under probe budget
             candidates: list[OpportunityCandidate] = []
             for sub_url in prioritized[:3]:
                 try:
                     _, sub_content, _ = await asyncio.wait_for(
-                        fetch_httpx_text(sub_url, fallback_content_type="application/xml", playwright_fallback=False, timeout_seconds=15, retries=1),
+                        fetch_httpx_text(
+                            sub_url,
+                            fallback_content_type="application/xml",
+                            playwright_fallback=False,
+                            timeout_seconds=15,
+                            retries=1,
+                        ),
                         timeout=18,
                     )
                     sub_cands = await self._parse_sitemap_content(sub_content, sub_url)
@@ -301,7 +314,7 @@ class FindeterConnector:
                 except Exception:
                     continue
             if candidates:
-                return thin_fill_candidates(candidates[: _MAX_CANDIDATES])
+                return thin_fill_candidates(candidates[:_MAX_CANDIDATES])
             return []
 
         candidates: list[OpportunityCandidate] = []
@@ -426,7 +439,13 @@ class FindeterConnector:
             tree = HTMLParser(raw.content)
             candidates: list[OpportunityCandidate] = []
             seen: set[str] = set()
-            for selector in ("a[href*='convocatoria']", "a[href*='CONVOCATORIA']", "a[href*='/convocatorias/']", "article a[href]", "main a[href]"):
+            for selector in (
+                "a[href*='convocatoria']",
+                "a[href*='CONVOCATORIA']",
+                "a[href*='/convocatorias/']",
+                "article a[href]",
+                "main a[href]",
+            ):
                 for link in tree.css(selector):
                     href = link.attributes.get("href") or ""
                     title = clean_text(link.text())

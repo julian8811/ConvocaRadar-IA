@@ -251,9 +251,7 @@ FINDETER_HTML_LISTING_WITHOUT_LINKS = """<!DOCTYPE html>
 
 class TestSitemapFallbackWhenHtmlYieldsNothing:
     @pytest.mark.asyncio
-    async def test_html_listing_without_links_falls_back_to_sitemap(
-        self, mock_fetch
-    ):
+    async def test_html_listing_without_links_falls_back_to_sitemap(self, mock_fetch):
         """RED: HTML listing (seed base_url) with 0 SSR links -> sitemap cands."""
         mock_fetch.return_value = (
             "https://www.findeter.gov.co/sitemap.xml",
@@ -417,3 +415,66 @@ class TestRegistration:
 
         connector = connector_for("findeter-convocatorias", "http://example.com")
         assert isinstance(connector, FindeterConnector)
+
+
+# ── Dedup semantics: per run only, never persisted ────────────────────────
+
+
+class TestDedupIsPerRunOnly:
+    """A persisted hash set would silence the source instead of deduping it.
+
+    The sitemap carries ~2869 URLs and the connector processes 100 per run, so a
+    surviving hash set makes ``parse`` return ``[]`` forever once everything is
+    seen; the runner reads that as a failing source (degraded mark, health
+    alert, ``consecutive_empty_runs``, auto-pause after 5). Dedup across runs is
+    already the pipeline's job (``external_id`` against the database).
+    """
+
+    def test_connector_exposes_no_persisted_state(self):
+        connector = get_connector("findeter-convocatorias", "https://x")
+        assert not hasattr(connector, "get_updated_config")
+
+    @pytest.mark.asyncio
+    async def test_passed_processed_hashes_do_not_suppress_urls(self):
+        """A stale ``processed_hashes`` key must not hide live convocatorias."""
+        import hashlib
+
+        seen_url = "https://www.findeter.gov.co/convocatorias/ICBFGS/Convocatoria/001-2025"
+        seen_hash = hashlib.sha256(seen_url.encode()).hexdigest()[:16]
+        connector = get_connector(
+            "findeter-convocatorias",
+            "https://www.findeter.gov.co/convocatorias",
+            connector_config={"processed_hashes": [seen_hash]},
+        )
+        raw = RawSourceResult(
+            source_key="findeter-convocatorias",
+            url="https://www.findeter.gov.co/",
+            content=FINDETER_SITEMAP_XML,
+            content_type="application/xml",
+        )
+
+        candidates = await connector.parse(raw)
+
+        assert seen_url in {c.official_url for c in candidates}
+
+    @pytest.mark.asyncio
+    async def test_duplicate_url_inside_one_run_is_deduped(self):
+        """Within a single run the sitemap can repeat a URL: emit it once."""
+        loc = "https://www.findeter.gov.co/convocatorias/ICBFGS/Convocatoria/001-2025"
+        sitemap = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f"<url><loc>{loc}</loc></url><url><loc>{loc}</loc></url>"
+            "</urlset>"
+        )
+        connector = get_connector("findeter-convocatorias", "https://x")
+        raw = RawSourceResult(
+            source_key="findeter-convocatorias",
+            url="https://www.findeter.gov.co/",
+            content=sitemap,
+            content_type="application/xml",
+        )
+
+        candidates = await connector.parse(raw)
+
+        assert [c.official_url for c in candidates].count(loc) == 1
