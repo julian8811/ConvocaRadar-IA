@@ -196,8 +196,14 @@ def seed_default_sources(
             "category": ["convocatorias", "emprendimiento", "innovacion"],
             "allowed_domains": ["innpulsacolombia.com", "convocatorias.innpulsacolombia.com"],
             "scraping_frequency": "daily",
-            # Apagada por medición (2026-11-18): TLS del sitio: el handshake falla incluso con HTTP plano (ERR_SSL_VERSION_OR_CIPHER_MISMATCH).
-            "enabled": False,
+            # Apagada por medición (2026-11-18): TLS del sitio: el handshake
+            # fallaba incluso con HTTP plano (ERR_SSL_VERSION_OR_CIPHER_MISMATCH).
+            # Reactivada 2026-11-22: medido desde producción, el API responde
+            # 200 JSON (88.582 B) y la pipeline real devuelve 78 candidatos con
+            # cierre y URL, de los cuales 5 tienen cierre futuro. El fallo de TLS
+            # era del sitio y ya no ocurre; el conector ya usa el API como
+            # primera vía.
+            "enabled": True,
         },
         {
             "key": "apc-colombia",
