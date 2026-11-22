@@ -5,16 +5,14 @@ HTML con una fila por ronda: nombre del esquema + código (``Future Fellowships
 (FT26)``) y la ventana de presentación (``24 September to 5 November 2025``),
 más las columnas Request Not To Assess / Rejoinder / SAC / Announcement.
 
-**Estado: fuente no verificable en vivo desde esta red (2026-11-17).**
-``www.arc.gov.au`` resuelve (Akamai) pero no devuelve un byte: ``curl --http1.1``
-agota 40 s, Chromium falla con ``net::ERR_HTTP2_PROTOCOL_ERROR`` (y con
-``--disable-http2`` agota 40 s en HTTPS y en HTTP), httpx da ``ReadTimeout``.
-``robots.txt`` tampoco se puede leer (mismo timeout), así que la política de
-rastreo no es verificable por máquina. Por eso la entrada de seed queda con
-``enabled: False`` y el fixture se armó con el markup **archivado** por Internet
-Archive (snapshot 20260116171712, ver la cabecera del fixture), no con una
-respuesta servida hoy: el parseo está verificado contra ese markup real, pero el
-fetch en vivo queda pendiente.
+**Estado: verificable con curl_cffi (remedido 2026-11-22).**
+``www.arc.gov.au`` resuelve (Akamai) y sigue sin responder al HTTP plano de
+httpx (``ReadTimeout``). ``curl_cffi`` con fingerprint de Chrome recibe 200,
+122.583 bytes y el parser del conector devuelve **10 rondas, las 10 con
+``close_date``**. El ``ReadTimeout`` viejo no era del sitio sino del transporte.
+``robots.txt`` tampoco responde al HTTP plano, así que la política de rastreo no
+es verificable por máquina; sigue aplicando la petición diaria al calendario
+público.
 
 Nota de catálogo: las convocatorias abiertas del ARC se publican en GrantConnect
 (``www.grants.gov.au``), que ya está cubierto por ``grantconnect-au``. Este
@@ -37,10 +35,12 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
+    FETCH_ENGINE_CURL_CFFI,
     clean_text,
     extract_close_date,
     extract_open_date,
     fetch_httpx_text,
+    resolve_fetch_engine,
     thin_fill_candidates,
 )
 from app.connectors.registry import register
@@ -131,11 +131,15 @@ def mark_close_unknown(candidate: OpportunityCandidate) -> OpportunityCandidate:
 class ArcAustraliaConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
+    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are
-        # accepted and ignored so connector_for() can build us from seed rows.
+        # accepted and used only for the per-source fetch-engine override.
         self.base_url = base_url or BASE_URL
+        self._fetch_engine, self._curl_impersonate = resolve_fetch_engine(
+            kwargs.get("connector_config"), default_engine=self.FETCH_ENGINE
+        )
 
     async def fetch(self) -> RawSourceResult:
         final_url, content, content_type = await fetch_httpx_text(
@@ -143,6 +147,8 @@ class ArcAustraliaConnector:
             fallback_content_type="text/html",
             timeout_seconds=30,
             retries=2,
+            engine=self._fetch_engine,
+            impersonate=self._curl_impersonate,
         )
         return RawSourceResult(
             source_key=self.source_key,

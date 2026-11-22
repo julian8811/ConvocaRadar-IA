@@ -5,22 +5,13 @@ Fuente: ``https://ncn.gov.pl/`` — bloque "Otwarte konkursy" de la portada: una
 ``/ogloszenia/konkursy/<slug>`` y, en ``<time datetime="2026-11-24T12:00:00Z">``,
 la fecha de cierre legible por máquina.
 
-Transporte (verificado en vivo, 2026-11-17): HTTP plano, 200 y 66 KB, 8
-convocatorias abiertas con ``<time>``. Se probaron antes ``/rss.xml`` (200, pero
-es el feed de *noticias*: 10 ítems de ``/aktualnosci/``, sin plazos),
-``/ogloszenia-o-konkursach`` (302 → ``/strona-nieznaleziona``),
-``/konkursy-krajowe`` (archivo histórico de 2011 en adelante) y
-``/finansowanie-nauki/konkursy/harmonogram`` (ventanas mes-a-mes). Ninguno sirve
-como listado de convocatorias abiertas con plazo.
-
-**Una sola petición por corrida, a propósito.** ``ncn.gov.pl`` está detrás de
-Imperva/Incapsula: la primera respuesta trae las cookies ``visid_incap_*`` /
-``incap_ses_*`` y cualquier petición posterior que las lleve dentro del mismo
-cliente httpx recibe **403** (medido: home 200 → ficha 403, con y sin espera de
-2 s, con y sin ``Connection: close``; limpiando la cookie o con un cliente nuevo
-vuelve a 200). El cliente compartido del repo conserva cookies, así que pedir
-las fichas de detalle en la misma corrida fallaría; por eso el conector se queda
-con la portada, que ya trae la fecha de cierre.
+Transporte (remedido 2026-11-22): ``curl_cffi`` con fingerprint de Chrome
+recibe 200 y 67.824 bytes, y ``parse_html`` devuelve 9 convocatorias abiertas,
+las 9 con ``<time>``. El HTTP plano de httpx recibe **403** de Imperva
+(``Request unsuccessful``): el bloqueo es de fingerprint TLS, no de headers.
+Sigue siendo **una sola petición por corrida, a propósito**: ``ncn.gov.pl`` trae
+las cookies ``visid_incap_*`` / ``incap_ses_*``, y pedir las fichas de detalle
+multiplica el riesgo de challenge; la portada ya trae la fecha de cierre.
 
 ``robots.txt`` legible (200, 2 KB, plantilla Drupal): prohíbe ``/core/``,
 ``/profiles/``, ``/admin/``, ``/search/``, ``/user/*`` y ``/*/media/oembed``;
@@ -41,9 +32,11 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
+    FETCH_ENGINE_CURL_CFFI,
     clean_text,
     extract_close_date,
     fetch_httpx_text,
+    resolve_fetch_engine,
     thin_fill_candidates,
 )
 from app.connectors.registry import register
@@ -107,11 +100,15 @@ def slug_of(url: str) -> str:
 class NcnPolandConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
+    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are
-        # accepted and ignored so connector_for() can build us from seed rows.
+        # accepted and used only for the per-source fetch-engine override.
         self.base_url = base_url or BASE_URL
+        self._fetch_engine, self._curl_impersonate = resolve_fetch_engine(
+            kwargs.get("connector_config"), default_engine=self.FETCH_ENGINE
+        )
 
     async def fetch(self) -> RawSourceResult:
         # Single request by design: the Incapsula session cookie makes any
@@ -122,6 +119,8 @@ class NcnPolandConnector:
             timeout_seconds=30,
             retries=1,
             playwright_fallback=False,
+            engine=self._fetch_engine,
+            impersonate=self._curl_impersonate,
         )
         return RawSourceResult(
             source_key=self.source_key,

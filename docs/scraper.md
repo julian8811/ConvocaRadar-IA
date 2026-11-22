@@ -45,6 +45,17 @@ Evidencia medida el **2026-11-21** desde el host de producción, dos pasadas por
 
 Ojo con los perfiles: la aceptación es por host y **deriva** en el tiempo. Medido: ADB acepta `chrome` y `safari17_0` pero rechaza `chrome110`–`chrome131`; british-academy rechaza `chrome110` y es intermitente en `chrome120`/`chrome124`. Por eso el perfil se fija por fuente (default `chrome`, ajustable por `connector_config.curl_impersonate`) en vez de heredar el default de la librería.
 
+### Segunda medición (2026-11-22)
+
+Medida desde el workstation, **no** desde el host de producción: es señal, no la medición definitiva. Cada resultado se validó con el `parse_html` real del conector, sin red.
+
+- **canada-research-calendar**: httpx `ReadTimeout` → curl_cffi `chrome` 200, 41.969 bytes, **59 candidatos (37 con cierre)**. El calendario es SSR, así que el fetch pasa a estático-first y Playwright queda de respaldo: el slot único ya no se gasta en esta fuente.
+- **arc-australia**: httpx `ReadTimeout` → curl_cffi 200, 122.583 bytes, **10 rondas, las 10 con cierre**. Sigue `enabled: False` porque encenderla implica aceptar el bypass del WAF y robots.txt no es legible por máquina.
+- **ncn-poland**: httpx 403 (Imperva) → curl_cffi 200, 67.824 bytes, **9 convocatorias, las 9 con fecha**.
+- **era-learn** y **nwo**: 200 idéntico en ambos motores; no se tocan.
+- **ted-search**: el API responde 200 JSON en ambos motores; no se toca.
+- **fundsforngos**: 403 con challenge de Cloudflare en ambos motores y en `chrome`/`safari17_0`; necesita navegador stealth, no curl_cffi.
+
 La dependencia `curl_cffi` (`>=0.17.0,<0.18`) está declarada en `pyproject.toml`/`requirements.txt` para que las imágenes la incluyan (el wheel manylinux trae libcurl: verificado en `python:3.12-slim`, sin cambios de Dockerfile). En runtime es **opcional**: sin el paquete el funnel degrada a httpx y deja `fetch_engine_unavailable_falling_back` en el log. Contrato pinneado en `apps/api/tests/test_fetch_engine_curl_cffi.py`.
 
 ## Migrations 0012-0014

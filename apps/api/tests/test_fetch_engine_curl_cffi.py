@@ -30,6 +30,16 @@ def _status_error(
     return httpx.HTTPStatusError(f"{status} for {url}", request=request, response=response)
 
 
+def _canada_table_html() -> str:
+    """Minimal SSR calendar: the row id Canada's connector looks for."""
+    return (
+        '<html><body><table id="dataset-filter"><tbody>'
+        '<tr><td>Agencies</td><td><a href="/x/y/prog?prog=1">Program</a></td>'
+        "<td></td><td>2026-11-24</td></tr>"
+        "</tbody></table></body></html>"
+    )
+
+
 class TestEngineSelectionIsOptIn:
     """S1: the funnel keeps httpx unless a source asks otherwise."""
 
@@ -216,6 +226,74 @@ class TestConnectorWiring:
         assert AfdbCurrentSolicitationsConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
         assert BritishAcademyFundingConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
 
+    def test_canada_arc_ncn_declare_curl_cffi(self) -> None:
+        """Measured 2026-11-22: cffi 200 where httpx 403/timeout on all three."""
+        from app.connectors.arc import ArcAustraliaConnector
+        from app.connectors.canada import CanadaResearchCalendarConnector
+        from app.connectors.ncn import NcnPolandConnector
+
+        assert CanadaResearchCalendarConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
+        assert ArcAustraliaConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
+        assert NcnPolandConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
+
+    async def test_canada_static_first_skips_the_browser(self, connector_factory) -> None:
+        """The calendar table is SSR: the single Playwright slot stays free."""
+        from app.connectors.canada import CanadaResearchCalendarConnector
+
+        connector, mocks = connector_factory("canada-research-calendar")
+        mocks["fetch_httpx_text"].return_value = (
+            "https://canada.test/calendar",
+            _canada_table_html(),
+            "text/html",
+        )
+
+        result = await connector.fetch()
+
+        assert CanadaResearchCalendarConnector._has_calendar_rows(result.content) is True
+        assert 'id="dataset-filter"' in result.content
+        assert mocks["fetch_httpx_text"].await_args is not None
+        assert mocks["fetch_httpx_text"].await_args.kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
+        mocks["render_page_html"].assert_not_awaited()
+
+    async def test_canada_falls_back_to_render_without_rows(self, connector_factory) -> None:
+        connector, mocks = connector_factory("canada-research-calendar")
+        mocks["fetch_httpx_text"].return_value = (
+            "https://canada.test/shell",
+            "<html><body>challenge</body></html>",
+            "text/html",
+        )
+        mocks["render_page_html"].return_value = (
+            "https://canada.test/rendered",
+            _canada_table_html(),
+            "text/html",
+        )
+
+        result = await connector.fetch()
+
+        assert result.content == _canada_table_html()
+        mocks["fetch_httpx_text"].assert_awaited_once()
+        mocks["render_page_html"].assert_awaited_once()
+
+    async def test_arc_passes_the_engine_to_the_funnel(self, connector_factory) -> None:
+        connector, mocks = connector_factory("arc-australia")
+        mocks["fetch_httpx_text"].return_value = ("https://arc.test", "<html/>", "text/html")
+
+        await connector.fetch()
+
+        assert mocks["fetch_httpx_text"].await_args is not None
+        assert mocks["fetch_httpx_text"].await_args.kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
+
+    async def test_ncn_passes_the_engine_and_keeps_one_request(self, connector_factory) -> None:
+        connector, mocks = connector_factory("ncn-poland")
+        mocks["fetch_httpx_text"].return_value = ("https://ncn.test", "<html/>", "text/html")
+
+        await connector.fetch()
+
+        assert mocks["fetch_httpx_text"].await_count == 1
+        kwargs = mocks["fetch_httpx_text"].await_args.kwargs
+        assert kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
+        assert kwargs["playwright_fallback"] is False
+
     def test_adb_keeps_the_render_path(self) -> None:
         """ADB's listing is a SearchStax widget: the static body has no rows."""
         from app.connectors.adb import AdbBusinessOpportunitiesConnector
@@ -320,7 +398,13 @@ class TestParityGaps:
         """The documented per-source override must survive connector_for()."""
         from app.connectors.factory import connector_for
 
-        for key in ("afdb-current-solicitations", "british-academy"):
+        for key in (
+            "afdb-current-solicitations",
+            "british-academy",
+            "canada-research-calendar",
+            "arc-australia",
+            "ncn-poland",
+        ):
             connector = connector_for(
                 key,
                 "https://example.com",

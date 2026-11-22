@@ -15,13 +15,15 @@ Cada fila trae el enlace a la ficha del programa, en cuatro hosts distintos
 no traen enlace: esas se descartan (sin ``official_url`` no hay ficha que
 validar) en vez de inventar una URL.
 
-Transporte (medido 2026-11-17): el HTTP plano **no recibe respuesta** de
-Akamai desde esta red — el handshake TLS termina bien (0,04s) y el servidor
-nunca devuelve un byte (``curl`` 000 / ``httpx`` ReadTimeout, también en
-``/robots.txt``). Un navegador real (Chromium/Playwright) recibe 200 con la
-página completa (129.348 bytes renderizados). Por eso el fetch es
-**render-first con fallback httpx**: en CI sin Chromium el conector degrada
-(sin excepción) y no inventa candidatos.
+Transporte (remedido 2026-11-22): el HTTP plano de httpx **no recibe
+respuesta** de Akamai — el handshake TLS termina bien y el servidor nunca
+devuelve un byte (``ReadTimeout``, también en ``/robots.txt``). ``curl_cffi``
+con fingerprint de Chrome sí recibe 200 y la tabla SSR completa (41.969 bytes,
+112 enlaces): ``parse_html`` devuelve 59 candidatos, 37 con cierre. Por eso el
+fetch es **estático con curl_cffi y render como respaldo**: la tabla viaja en el
+HTML, así que el slot único de Playwright ya no se gasta en esta fuente. Si el
+estático no trae filas (o la dependencia falta), se intenta el navegador; en CI
+sin Chromium el conector degrada sin excepción y no inventa candidatos.
 
 Cierre: la columna *Application deadline* manda, la de *Letter of intent* es
 el respaldo. El sitio publica cuatro formas de fecha —``2026-11-24``,
@@ -47,11 +49,13 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
     BROWSER_UA,
+    FETCH_ENGINE_CURL_CFFI,
     clean_text,
     extract_close_date,
     fetch_httpx_text,
     parse_date_text,
     render_page_html,
+    resolve_fetch_engine,
     thin_fill_candidates,
 )
 from app.connectors.registry import register
@@ -134,18 +138,37 @@ def mark_close_unknown(candidate: OpportunityCandidate) -> OpportunityCandidate:
 class CanadaResearchCalendarConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
+    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are
-        # accepted and ignored so connector_for() can build us from seed rows.
+        # accepted and used only for the per-source fetch-engine override.
         self.base_url = base_url or BASE_URL
+        self._fetch_engine, self._curl_impersonate = resolve_fetch_engine(
+            kwargs.get("connector_config"), default_engine=self.FETCH_ENGINE
+        )
 
     async def fetch(self) -> RawSourceResult:
+        static = await self._fetch_static()
+        if static is not None and self._has_calendar_rows(static.content):
+            return static
         rendered = await self._fetch_rendered()
         if rendered is not None:
             return rendered
-        # Fallback: sin navegador (CI). Medido: Akamai no responde al HTTP
-        # plano, así que esto degrada a contenido vacío y ``parse`` devuelve [].
+        return static or RawSourceResult(
+            source_key=self.source_key,
+            url=self.base_url,
+            content="",
+            content_type="text/html",
+        )
+
+    @staticmethod
+    def _has_calendar_rows(content: str) -> bool:
+        """True when the static body already carries the calendar table."""
+        return bool(HTMLParser(content or "").css(ROW_SELECTOR))
+
+    async def _fetch_static(self) -> RawSourceResult | None:
+        """Static path (curl_cffi by default). ``None`` means "use the browser"."""
         try:
             final_url, content, content_type = await fetch_httpx_text(
                 self.base_url,
@@ -153,12 +176,14 @@ class CanadaResearchCalendarConnector:
                 timeout_seconds=45,
                 retries=1,
                 playwright_fallback=False,
+                engine=self._fetch_engine,
+                impersonate=self._curl_impersonate,
             )
         except Exception as exc:
             logger.warning(
-                "canada_calendar_http_fallback_failed", url=self.base_url, error=str(exc)
+                "canada_calendar_static_failed", url=self.base_url, error=str(exc)[:300]
             )
-            final_url, content, content_type = self.base_url, "", "text/html"
+            return None
         return RawSourceResult(
             source_key=self.source_key,
             url=final_url,

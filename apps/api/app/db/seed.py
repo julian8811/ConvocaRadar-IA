@@ -4498,6 +4498,10 @@ def seed_default_sources(
             # tampoco en robots.txt, así que la política no es verificable por
             # máquina. En CI sin Chromium el conector degrada a [] (nunca a
             # candidatos inventados).
+            # Remedido 2026-11-22: curl_cffi (fingerprint chrome) recibe 200
+            # estático con la tabla SSR (41.969 bytes) y parse_html devuelve 59
+            # candidatos, 37 con cierre. El fetch es estático-first: el slot
+            # único de Playwright queda para el respaldo.
             "enabled": True,
         },
         {
@@ -5010,19 +5014,15 @@ def seed_default_sources(
             "category": ["grants", "research", "australia"],
             "allowed_domains": ["arc.gov.au", "www.arc.gov.au"],
             "scraping_frequency": "daily",
-            # DISABLED — no verificable desde esta red (2026-11-17):
-            # www.arc.gov.au resuelve (Akamai) y no devuelve un byte. curl
-            # --http1.1 agota 40 s; Chromium falla con
-            # net::ERR_HTTP2_PROTOCOL_ERROR y con --disable-http2 agota 40 s en
-            # HTTPS y en HTTP; httpx da ReadTimeout. robots.txt tampoco se lee
-            # (mismo timeout), así que la política no es verificable por máquina
-            # y la fuente va apagada. El conector y su fixture están: el fixture
-            # es el markup archivado por Internet Archive (snapshot
-            # 20260116171712), no una respuesta servida hoy, así que el parseo
-            # queda verificado y el fetch en vivo pendiente. Las convocatorias
-            # abiertas del ARC se publican en GrantConnect (grants.gov.au), ya
-            # cubierto por grantconnect-au: este conector aporta el calendario de
-            # rondas, que GrantConnect no tiene.
+            # DISABLED — decisión de política, no de transporte (remedido
+            # 2026-11-22). curl_cffi con fingerprint de Chrome recibe 200,
+            # 122.583 bytes, y el parser devuelve 10 rondas, las 10 con
+            # close_date; el ReadTimeout viejo era del httpx plano. La fuente
+            # sigue apagada porque robots.txt no se puede leer por máquina y
+            # encenderla implica aceptar el bypass del WAF de Akamai, que es la
+            # decisión de política pendiente. Las convocatorias abiertas del ARC
+            # se publican en GrantConnect (grants.gov.au), ya cubierto por
+            # grantconnect-au: este conector aporta el calendario de rondas.
             "enabled": False,
         },
         {
@@ -5196,6 +5196,10 @@ def seed_default_sources(
             # 66 KB, 8 <time> con fecha) es anterior a ese bloqueo temporario del
             # WAF. Si en producción la fuente rinde 0 de forma sostenida, el
             # auto-pause la apaga.
+            # Remedido 2026-11-22: httpx plano recibe 403 de Imperva; curl_cffi
+            # (fingerprint chrome) recibe 200, 67.824 bytes, y el parser devuelve
+            # 9 convocatorias, las 9 con fecha. El WAF bloquea el fingerprint,
+            # no los headers.
             "enabled": True,
         },
         {
