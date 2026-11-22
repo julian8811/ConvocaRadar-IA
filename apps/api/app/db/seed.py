@@ -5015,18 +5015,18 @@ def seed_default_sources(
             "category": ["grants", "research", "australia"],
             "allowed_domains": ["arc.gov.au", "www.arc.gov.au"],
             "scraping_frequency": "daily",
-            # DISABLED — decisión de política, no de transporte (remedido
-            # 2026-11-22). curl_cffi con fingerprint de Chrome recibe 200,
-            # 122.583 bytes, y el parser devuelve 10 rondas, las 10 con
-            # close_date; el ReadTimeout viejo era del httpx plano. Confirmado
-            # desde el host de producción (mismos bytes, 14 filas de tabla). La
-            # fuente sigue apagada porque robots.txt no se puede leer por
-            # máquina y encenderla implica aceptar el bypass del WAF de Akamai,
-            # que es la decisión de política pendiente. Las convocatorias
-            # abiertas del ARC se publican en GrantConnect (grants.gov.au), ya
-            # cubierto por grantconnect-au: este conector aporta el calendario
-            # de rondas.
-            "enabled": False,
+            # ENABLED — decisión del usuario (2026-11-22), no del transporte.
+            # curl_cffi con fingerprint de Chrome recibe 200, 122.583 bytes, y
+            # el parser devuelve 10 rondas, las 10 con close_date; el
+            # ReadTimeout viejo era del httpx plano. Confirmado desde el host de
+            # producción (mismos bytes, 14 filas de tabla). Se acepta el bypass
+            # del WAF de Akamai aunque robots.txt no sea legible por máquina.
+            # arc-australia ya figura en URL_CHECK_UNTRUSTED_SOURCE_KEYS, así
+            # que el probe de reachability no anula sus official_url. Las
+            # convocatorias abiertas del ARC se publican en GrantConnect
+            # (grants.gov.au), ya cubierto por grantconnect-au: este conector
+            # aporta el calendario de rondas.
+            "enabled": True,
         },
         {
             "key": "cihr-canada",
