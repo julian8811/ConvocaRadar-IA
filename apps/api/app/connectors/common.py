@@ -164,6 +164,43 @@ async def _curl_cffi_request(
     return final_url, body_text, response_headers.get("content-type", "")
 
 
+async def curl_cffi_is_reachable(
+    url: str,
+    *,
+    timeout: float = 8.0,
+    impersonate: str = DEFAULT_CURL_IMPERSONATE,
+) -> bool:
+    """Best-effort reachability probe with a browser TLS fingerprint.
+
+    Some hosts answer 403 to the plain httpx probe used by
+    ``async_url_is_reachable`` while serving the same URL to a browser
+    fingerprint. This helper retries with curl_cffi (HEAD, then a ranged GET)
+    and reports only whether a <400 response arrived; it never raises.
+
+    Optional at runtime: without the ``curl_cffi`` package the import inside
+    ``_curl_cffi_request`` fails and the probe returns False (historical
+    behaviour for callers that only have httpx).
+    """
+    for method, extra_headers in (
+        ("HEAD", {}),
+        ("GET", {"Range": "bytes=0-0"}),
+    ):
+        try:
+            await _curl_cffi_request(
+                url,
+                method=method,
+                payload=None,
+                headers={"User-Agent": BROWSER_UA, **extra_headers},
+                timeout=timeout,
+                proxy=None,
+                impersonate=impersonate,
+            )
+            return True
+        except Exception:
+            continue
+    return False
+
+
 # ── SPA shell detection (023 S3) ──────────────────────────────────────────
 SPA_SHELL_THRESHOLD: int = 8000  # bytes/chars below which text/html with no h1 is considered shell
 SPA_ALLOWLIST: set[str] = {

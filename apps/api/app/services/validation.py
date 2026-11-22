@@ -284,12 +284,20 @@ def _clear_url_cache() -> None:
 
 
 async def async_url_is_reachable(url: str) -> bool:
-    """Async non-blocking variant — uses shared AsyncClient pool with 24h TTL cache."""
+    """Async non-blocking variant — uses shared AsyncClient pool with 24h TTL cache.
+
+    When plain httpx cannot confirm the link (403/anti-bot fingerprint, TLS
+    rejection, timeout), retry once with curl_cffi's browser fingerprint. A
+    WAF that blocks the probe but serves the page must not null a valid
+    ``official_url``; the extra request only happens on failure and the verdict
+    is cached for 24h.
+    """
     if not is_public_http_url(url):
         return False
     cached = _get_cached_url(url)
     if cached is not None:
         return cached
+    result = False
     try:
         from app.core.http_client import http_client
 
@@ -311,11 +319,17 @@ async def async_url_is_reachable(url: str) -> bool:
                     url, follow_redirects=True, timeout=5.0, headers=headers
                 )
             result = 200 <= response.status_code < 400
-        _set_cached_url(url, result)
-        return result
     except httpx.HTTPError:
-        _set_cached_url(url, False)
-        return False
+        result = False
+    if not result:
+        try:
+            from app.connectors.common import curl_cffi_is_reachable
+
+            result = await curl_cffi_is_reachable(url)
+        except Exception:
+            result = False
+    _set_cached_url(url, result)
+    return result
 
 
 def url_is_reachable(url: str) -> bool:
