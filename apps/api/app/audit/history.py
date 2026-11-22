@@ -112,27 +112,75 @@ def check_conectividad(source: dict, runs: list[dict]) -> AuditCheckResult:
 
 
 # ── 2. Extraccion ────────────────────────────────────────────────────
+def _extracted_candidates(run: dict) -> bool:
+    """Evidence that the parser ran and produced candidates, even if the
+    policy layer then discarded or merged all of them.
+
+    ``items_found`` counts *normalized* opportunities: a run whose candidates
+    were all rejected (expired/no-date/noise) or merged as duplicates looks
+    "empty" although the parser worked. Quarantine entries, quarantine totals
+    and persisted updates are the evidence that separates a broken selector
+    from a source with no new calls.
+    """
+    if (run.get("items_updated") or 0) > 0:
+        return True
+    for entry in run.get("logs") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("level") == "quarantine":
+            return True
+        if entry.get("message") == "quarantine totals" and entry.get("counts"):
+            return True
+        if entry.get("candidates_parsed"):
+            return True
+    return False
+
+
 def check_extraccion(source: dict, runs: list[dict]) -> AuditCheckResult:
     if not runs:
         return _mk("extraccion", CheckStatus.UNKNOWN, "sin ejecuciones",
                    data_state="not_checked")
-    empties = sum(1 for r in runs
-                  if (r.get("items_found") or 0) == 0 and r.get("status") != "failed")
+    # A DOM-unchanged tick is a healthy skip, not an empty parse: the page was
+    # identical, the runner reset the empty counter and skipped parsing. Mixing
+    # those into `empties` flagged most of the fleet as broken.
+    evaluated = [r for r in runs if r.get("status") != "skipped"]
+    if not evaluated:
+        return _mk("extraccion", CheckStatus.UNKNOWN,
+                   f"sin corridas parseadas: {len(runs)} skips por DOM sin cambios",
+                   counters={"runs": len(runs), "dom_skips": len(runs)},
+                   data_state="blocked_by_source")
+    empties = 0
+    policy_only = 0
+    for run in evaluated:
+        if (run.get("items_found") or 0) > 0 or run.get("status") == "failed":
+            continue
+        if _extracted_candidates(run):
+            policy_only += 1
+        else:
+            empties += 1
     consec = int(source.get("consecutive_empty_runs") or 0)
-    errors = [str(r.get("error_message") or "") for r in runs if r.get("error_message")]
-    counters = {"runs": len(runs), "empty_runs": empties,
+    errors = [str(r.get("error_message") or "") for r in evaluated if r.get("error_message")]
+    counters = {"runs": len(evaluated), "dom_skips": len(runs) - len(evaluated),
+                "empty_runs": empties, "policy_only_runs": policy_only,
                 "consecutive_empty_runs": consec}
-    if consec >= EMPTY_RUNS_FAIL or empties >= EMPTY_RUNS_FAIL:
+    if empties >= EMPTY_RUNS_FAIL or (
+        consec >= EMPTY_RUNS_FAIL and empties > 0
+    ):
         return _mk("extraccion", CheckStatus.FAIL,
-                   f"vacios recurrentes: {empties}/{len(runs)} (consec={consec})",
+                   f"vacios recurrentes: {empties}/{len(evaluated)} (consec={consec})",
                    counters=counters, errors=errors[:5])
-    if empties == len(runs) and len(runs) == 1:
+    if empties == len(evaluated) and len(evaluated) == 1:
         return _mk("extraccion", CheckStatus.UNKNOWN,
                    "unico run vacio: cero legitimo posible, sin tendencia",
                    counters=counters, data_state="blocked_by_source")
-    found = sum(int(r.get("items_found") or 0) for r in runs)
+    if policy_only and not empties:
+        return _mk("extraccion", CheckStatus.PASS,
+                   f"sin nuevas: {policy_only}/{len(evaluated)} runs con candidatos "
+                   "descartados o actualizados",
+                   counters=counters)
+    found = sum(int(r.get("items_found") or 0) for r in evaluated)
     return _mk("extraccion", CheckStatus.PASS,
-               f"cobertura ok: {found} items en {len(runs)} runs",
+               f"cobertura ok: {found} items en {len(evaluated)} runs",
                counters={**counters, "items_found_total": found})
 
 
@@ -257,6 +305,8 @@ def check_persistencia(runs: list[dict]) -> AuditCheckResult:
         return _mk("persistencia", CheckStatus.UNKNOWN, "sin ejecuciones",
                    data_state="not_checked")
     skipped = 0
+    queued = 0
+    legacy_caps = 0
     cap_reason: str | None = None
     per_run: list[int] = []
     failed_items = 0
@@ -268,6 +318,10 @@ def check_persistencia(runs: list[dict]) -> AuditCheckResult:
                 continue
             if log.get("message") == "persist capped":
                 skipped += int(log.get("items_skipped") or 0)
+                if "items_queued" in log:
+                    queued += int(log.get("items_queued") or 0)
+                else:
+                    legacy_caps += 1
                 cap_reason = str(log.get("reason") or cap_reason or "unknown")
             if log.get("level") == "quarantine":
                 n_q += 1
@@ -277,33 +331,60 @@ def check_persistencia(runs: list[dict]) -> AuditCheckResult:
     max_per_run = max(per_run) if per_run else 0
     censored = max_per_run >= QUARANTINE_CAP
     counters = {"runs": len(runs), "items_skipped": skipped,
+                "items_queued": queued, "legacy_caps": legacy_caps,
                 "cap_reason": cap_reason, "quarantine_entries": sum(per_run),
                 "quarantine_per_run": per_run,
                 "quarantine_max_per_run": max_per_run,
                 "quarantine_censored": censored,
                 "quarantine_cap": QUARANTINE_CAP,
                 "items_failed": failed_items}
+    created = sum(int(r.get("items_created") or 0) for r in runs)
+    updated = sum(int(r.get("items_updated") or 0) for r in runs)
+    persisted = created + updated
+    total_items = persisted + failed_items
+    failure_ratio = (failed_items / total_items) if total_items else 0.0
+    # One or two isolated failures in 20 runs are a warning, not a broken
+    # source: 3+ absolute failures is the actionable pattern. A ratio on tiny
+    # volumes (1 of 5) flagged sources that are otherwise healthy.
+    if failed_items >= 3:
+        return _mk("persistencia", CheckStatus.FAIL,
+                   f"{failed_items} items fallidos en persistencia "
+                   f"({failure_ratio:.0%} de {total_items})",
+                   counters={**counters, "failure_ratio": round(failure_ratio, 3)})
+    isolated_note = (
+        f" ({failed_items} fallo(s) aislado(s) de {total_items})" if failed_items else ""
+    )
+    # T5: capped items are queued and drained on the source's next run. A cap
+    # with the full overflow queued is deferred work, not data loss.
     if skipped > 0:
+        if queued >= skipped:
+            return _mk("persistencia", CheckStatus.PASS,
+                       f"cap con cola: {queued} encolados ({cap_reason}); "
+                       "se drenan en la proxima corrida",
+                       counters=counters)
+        if queued > 0:
+            return _mk("persistencia", CheckStatus.FAIL,
+                       f"cap incompleto: {skipped - queued} omitidos sin cola "
+                       f"({cap_reason})",
+                       counters=counters)
+        if legacy_caps:
+            return _mk("persistencia", CheckStatus.UNKNOWN,
+                       f"cap historico sin registro de cola: {skipped} omitidos "
+                       f"({cap_reason}); no demostrable",
+                       counters=counters, data_state="not_checked")
         return _mk("persistencia", CheckStatus.FAIL,
-                   f"persistencia truncada: {skipped} omitidos ({cap_reason}); "
-                   f"cuarentena {'censurada (un run alcanzo el tope 100: total real desconocido)' if censored else f'max {max_per_run}/run'}",
-                   counters=counters,
-                   examples=["cuarentena truncada a 100: el total real es desconocido"]
-                   if censored else [])
-    if censored:
-        return _mk("persistencia", CheckStatus.FAIL,
-                   "cuarentena en tope 100: total real desconocido (censurado)",
-                   counters=counters,
-                   examples=["cuarentena truncada a 100: el total real es desconocido"])
-    if failed_items > 0:
-        return _mk("persistencia", CheckStatus.FAIL,
-                   f"{failed_items} items fallidos en persistencia",
+                   f"persistencia truncada: {skipped} omitidos sin cola ({cap_reason})",
                    counters=counters)
-    created = sum(int(r.get("items_created") or 0) + int(r.get("items_updated") or 0)
-                  for r in runs)
+    if censored:
+        # Quarantine is observability, not persistence: a censored list bounds
+        # what we can see, it does not mean an item was lost.
+        return _mk("persistencia", CheckStatus.UNKNOWN,
+                   "cuarentena en tope 100: total real desconocido (observabilidad limitada)",
+                   counters=counters, data_state="not_checked",
+                   examples=["cuarentena truncada a 100: el total real es desconocido"])
     return _mk("persistencia", CheckStatus.PASS,
-               f"persistencia completa: {created} items, 0 omitidos",
-               counters=counters)
+               f"persistencia completa: {persisted} items, 0 omitidos{isolated_note}",
+               counters={**counters, "failure_ratio": round(failure_ratio, 3)})
 
 
 # ── 8. Estabilidad ───────────────────────────────────────────────────

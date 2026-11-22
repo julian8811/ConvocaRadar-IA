@@ -124,3 +124,36 @@ Interpretación:
 - **pct intermedio** → el conector extrae en algunos formatos y no en otros: ahí está el trabajo de parser.
 
 El acumulado sigue sirviendo como **contexto de producto** (cuántas convocatorias vigentes hay), no como indicador de salud del pipeline.
+
+## Reset de `dom_hash` después de un deploy
+
+`_scrape_candidates` calcula `compute_listing_hash(page)` y salta el parse cuando
+coincide con `source.dom_hash` (status `skipped`, sin costo). La contracara: un
+cambio de conector o de selector **no se ejecuta** hasta que el listado cambie.
+Medido en vivo (2026-11-22): el fix de ANII se saltó en la primera corrida hasta
+limpiar el hash.
+
+Después de desplegar un cambio de parser:
+
+```bash
+curl -X POST "$API/api/v1/admin/sources/reset-dom-hash?source_key=anii-uruguay" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+# o todas: ?all=true
+```
+
+Resetea `dom_hash` y `selector_failures`; no despausa una fuente. El endpoint
+devuelve `matched`/`reset`/`keys` y queda en el audit log.
+
+## Lectura del auditor de fuentes
+
+El CLI `python -m app.audit.cli --mode history` (ver
+`docs/source-audit-runbook.md`) usa las últimas 20 corridas y ahora:
+
+- **no cuenta los `skipped` por DOM** como parse vacío (son saludables);
+- distingue **"sin nuevas"** (parseó y descartó/actualizó) de **parser vacío**;
+- no falla por un cap encolado en la cola T5 ni por la cuarentena censurada a 100;
+- falla persistencia sólo con **3+ items fallidos** (1-2 son advertencia).
+
+Un veredicto `pendiente` con muchos `skipped` significa que la fuente no cambió
+en 20 corridas: no hay evidencia para juzgar extracción. Un parse forzado
+periódico (ignorar `dom_hash` cada N días) es el siguiente paso operativo.

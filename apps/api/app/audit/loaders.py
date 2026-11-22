@@ -62,9 +62,11 @@ def load_readonly_db(session, *, limit: int | None = None,
     opps_by: dict[str, list[dict]] = {}
     for s in sources:
         sid = str(s["id"])
+        # 20 runs (not 10): DOM-unchanged skips can dominate a daily source's
+        # last 10 ticks, leaving extraction with no parsed run to evaluate.
         runs = session.scalars(
             select(SourceRun).where(SourceRun.source_id == sid)
-            .order_by(SourceRun.finished_at.desc()).limit(10)).all()
+            .order_by(SourceRun.finished_at.desc()).limit(20)).all()
         runs_by[sid] = [dict(_row_to_dict(r)) for r in runs]
         opps = session.scalars(
             select(Opportunity).where(Opportunity.source_id == sid).limit(500)).all()

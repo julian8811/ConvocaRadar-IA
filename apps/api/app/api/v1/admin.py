@@ -714,10 +714,65 @@ def clear_source_errors(
     return {"total": len(sources), "cleared": cleared, "error_pattern": error_pattern or "all"}
 
 
+@router.post("/admin/sources/reset-dom-hash")
+def reset_source_dom_hash(
+    source_key: list[str] | None = Query(
+        default=None,
+        description="Source key(s) to reset (repeatable: ?source_key=a&source_key=b)",
+    ),
+    all_sources: bool = Query(
+        default=False,
+        alias="all",
+        description="Reset every source. Required when source_key is omitted.",
+    ),
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Clear the listing fingerprint so the parser runs on the next scrape.
+
+    ``_scrape_candidates`` skips parsing when ``compute_listing_hash`` equals
+    the stored ``dom_hash``. That saves work, but it also means a deployed
+    connector/selector fix stays invisible until the listing changes. Call
+    this endpoint after deploying such a fix (docs/scraper.md § reset).
+
+    Resets ``dom_hash`` and ``selector_failures`` (the counter that auto-pauses
+    a source after 5 consecutive live-but-empty parses). It does not unpause:
+    a source paused for another reason keeps its state.
+    """
+    if not source_key and not all_sources:
+        raise HTTPException(
+            status_code=400,
+            detail="Pass ?source_key=<key> (repeatable) or ?all=true",
+        )
+    scope = select(Source)
+    if source_key:
+        scope = scope.where(Source.key.in_(source_key))
+    sources = list(db.scalars(scope))
+    reset: list[str] = []
+    for source in sources:
+        if source.dom_hash is not None or (source.selector_failures or 0) > 0:
+            source.dom_hash = None
+            source.selector_failures = 0
+            reset.append(source.key)
+    db.commit()
+    audit(
+        db,
+        "reset_dom_hash",
+        "source",
+        user,
+        metadata={"requested": source_key or "all", "matched": len(sources), "reset": reset},
+    )
+    return {
+        "requested": source_key or "all",
+        "matched": len(sources),
+        "reset": len(reset),
+        "keys": sorted(reset),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Phase 4: Probe endpoint
 # ---------------------------------------------------------------------------
-
 
 @router.post("/admin/sources/probe-all")
 async def probe_all_sources(

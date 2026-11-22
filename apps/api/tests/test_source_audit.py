@@ -63,9 +63,10 @@ def _opp(**kw):
     return base
 
 
-def test_count_cap_marks_persistencia_fail_with_skipped():
+def test_count_cap_without_queue_is_persistencia_fail():
     run = _run(logs=[{"level": "info", "message": "persist capped",
-                       "reason": "count_cap", "items_skipped": 138}])
+                       "reason": "count_cap", "items_skipped": 138,
+                       "items_queued": 0}])
     res = audit_source(_src(), [run], [_opp()])
     check = res.checks["persistencia"]
     assert check.status == CheckStatus.FAIL
@@ -74,12 +75,47 @@ def test_count_cap_marks_persistencia_fail_with_skipped():
     assert res.verdict in (Verdict.DEGRADADA, Verdict.FALLIDA)
 
 
-def test_quarantine_100_is_censored_not_total():
+def test_count_cap_with_full_queue_is_deferred_not_failed():
+    """T5: the overflow is queued, so a cap is deferred work, not data loss."""
+    run = _run(logs=[{"level": "info", "message": "persist capped",
+                       "reason": "count_cap", "items_skipped": 138,
+                       "items_queued": 138}])
+    res = audit_source(_src(), [run], [_opp()])
+    check = res.checks["persistencia"]
+    assert check.status == CheckStatus.PASS
+    assert "cap con cola" in check.detail
+    assert check.evidence.counters.get("items_queued") == 138
+
+
+def test_legacy_cap_without_queue_field_is_unknown():
+    run = _run(logs=[{"level": "info", "message": "persist capped",
+                       "reason": "count_cap", "items_skipped": 60}])
+    res = audit_source(_src(), [run], [_opp()])
+    check = res.checks["persistencia"]
+    assert check.status == CheckStatus.UNKNOWN
+    assert check.evidence.counters.get("legacy_caps") == 1
+
+
+def test_isolated_persist_failure_is_not_a_critical_fail():
+    run = _run(items_found=100, items_created=99, items_failed=1)
+    res = audit_source(_src(), [run], [_opp()])
+    check = res.checks["persistencia"]
+    assert check.status == CheckStatus.PASS
+    assert "aislado" in check.detail
+
+
+def test_recurrent_persist_failures_fail():
+    run = _run(items_found=100, items_created=96, items_failed=4)
+    res = audit_source(_src(), [run], [_opp()])
+    assert res.checks["persistencia"].status == CheckStatus.FAIL
+
+
+def test_quarantine_100_is_censored_observability_not_failure():
     logs = [{"level": "quarantine", "reason": "ruido", "title": f"n{i}"} for i in range(100)]
     run = _run(logs=logs)
     res = audit_source(_src(), [run], [_opp()])
     check = res.checks["persistencia"]
-    assert check.status == CheckStatus.FAIL
+    assert check.status != CheckStatus.FAIL
     assert check.evidence.counters.get("quarantine_entries") == 100
     assert check.evidence.counters.get("quarantine_censored") is True
     assert any("100" in e for e in check.evidence.examples)
@@ -121,11 +157,54 @@ def test_single_empty_run_is_legitimate_zero_not_failed():
     assert res.verdict != Verdict.FALLIDA
 
 
+def test_dom_skips_do_not_count_as_empty_runs():
+    """A fingerprint skip is healthy: the page was identical, not unparseable."""
+    runs = [
+        _run(status="skipped", age_h=h, items_found=0, items_created=0)
+        for h in range(1, 9)
+    ]
+    res = audit_source(_src(consecutive_empty_runs=0), runs, [])
+    check = res.checks["extraccion"]
+    assert check.status != CheckStatus.FAIL
+    assert check.evidence.counters.get("dom_skips") == 8
+    assert res.verdict != Verdict.FALLIDA
+
+
 def test_recurrent_empty_runs_fail_extraccion():
     runs = [_run(status="success", age_h=h, items_found=0, items_created=0)
             for h in range(1, 7)]
     res = audit_source(_src(consecutive_empty_runs=6), runs, [])
     assert res.checks["extraccion"].status == CheckStatus.FAIL
+
+
+def test_policy_rejections_are_not_parser_empties():
+    """A run that parsed candidates and rejected them is not a broken parser."""
+    runs = [
+        _run(
+            status="success",
+            age_h=h,
+            items_found=0,
+            items_created=0,
+            logs=[{"level": "quarantine", "reason": "vencida", "title": "x"}],
+        )
+        for h in range(1, 4)
+    ]
+    res = audit_source(_src(consecutive_empty_runs=0), runs, [])
+    check = res.checks["extraccion"]
+    assert check.status == CheckStatus.PASS
+    assert "sin nuevas" in check.detail
+    assert check.evidence.counters.get("policy_only_runs") == 3
+
+
+def test_updates_without_new_calls_are_not_parser_empties():
+    runs = [
+        _run(status="success", age_h=h, items_found=0, items_created=0, items_updated=4)
+        for h in range(1, 4)
+    ]
+    res = audit_source(_src(consecutive_empty_runs=0), runs, [])
+    check = res.checks["extraccion"]
+    assert check.status == CheckStatus.PASS
+    assert check.evidence.counters.get("policy_only_runs") == 3
 
 
 def test_disabled_source_in_inventario_as_pendiente():
