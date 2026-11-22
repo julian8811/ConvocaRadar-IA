@@ -52,11 +52,14 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
     BROWSER_UA,
+    FETCH_ENGINE_CURL_CFFI,
+    FETCH_ENGINE_HTTPX,
     clean_text,
     extract_close_date,
     extract_open_date,
     fetch_httpx_text,
     render_page_html,
+    resolve_fetch_engine,
     thin_fill_candidates,
 )
 from app.connectors.registry import register
@@ -231,18 +234,52 @@ def _field_date(container, selector: str, fallback_text: str) -> datetime | None
 class AfdbCurrentSolicitationsConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
+    # curl_cffi: Cloudflare responde 403 al httpx plano; medido 2026-11-21, 18
+    # candidatos con fechas vía curl_cffi, sin necesitar slot de Playwright.
+    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are
-        # accepted and ignored so connector_for() can build us from seed rows.
+        # accepted and ignored so connector_for() can build us from seed rows;
+        # connector_config is the one exception: it can override the engine.
         self.base_url = base_url or BASE_URL
+        self.connector_config = kwargs.get("connector_config") or {}
+        self._fetch_engine, self._curl_impersonate = resolve_fetch_engine(
+            self.connector_config, default_engine=self.FETCH_ENGINE
+        )
 
     async def fetch(self) -> RawSourceResult:
+        cffi_attempted = self._fetch_engine == FETCH_ENGINE_CURL_CFFI
+        if cffi_attempted:
+            # curl_cffi primero: Cloudflare acepta el fingerprint de navegador y
+            # no hace falta el slot (único) de Playwright.
+            static = await self._fetch_static()
+            if static is not None:
+                return static
         rendered = await self._fetch_rendered()
         if rendered is not None:
             return rendered
-        # Fallback sin navegador (CI). Cloudflare responde 403 al HTTP plano:
-        # se degrada a contenido vacío (``parse`` → []) con log.
+        if not cffi_attempted:
+            # Fallback sin navegador (CI). Cloudflare responde 403 al HTTP plano:
+            # se degrada a contenido vacío (``parse`` → []) con log.
+            static = await self._fetch_static()
+            if static is not None:
+                return static
+        logger.warning(
+            "afdb_current_solicitations_degraded",
+            url=self.base_url,
+            engine=self._fetch_engine,
+        )
+        return RawSourceResult(
+            source_key=self.source_key,
+            url=self.base_url,
+            content="",
+            content_type="text/html",
+            metadata={"degraded": "httpx"},
+        )
+
+    async def _fetch_static(self) -> RawSourceResult | None:
+        """Static path (no browser). ``None`` means "transport failed": degrade."""
         try:
             final_url, content, content_type = await fetch_httpx_text(
                 self.base_url,
@@ -251,22 +288,23 @@ class AfdbCurrentSolicitationsConnector:
                 timeout_seconds=30,
                 retries=1,
                 playwright_fallback=False,
+                engine=self._fetch_engine,
+                impersonate=self._curl_impersonate,
             )
         except Exception as exc:
             logger.warning("afdb_current_solicitations_http_unavailable", error=str(exc))
-            return RawSourceResult(
-                source_key=self.source_key,
-                url=self.base_url,
-                content="",
-                content_type="text/html",
-                metadata={"degraded": "httpx"},
-            )
+            return None
         return RawSourceResult(
             source_key=self.source_key,
             url=final_url,
             content=content,
             content_type=content_type,
-            metadata={"degraded": "httpx"},
+            # Con motor httpx este camino sigue siendo el fallback degradado de
+            # siempre (Cloudflare 403 → shell raro); con curl_cffi es la vía
+            # principal y sólo se anota el motor usado.
+            metadata={"degraded": "httpx"}
+            if self._fetch_engine == FETCH_ENGINE_HTTPX
+            else {"fetch_engine": self._fetch_engine},
         )
 
     async def _fetch_rendered(self) -> RawSourceResult | None:

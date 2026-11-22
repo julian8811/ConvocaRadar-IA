@@ -46,9 +46,11 @@ from selectolax.lexbor import LexborNode
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
     BROWSER_UA,
+    FETCH_ENGINE_CURL_CFFI,
     clean_text,
     extract_close_date_from_labels,
     fetch_httpx_text,
+    resolve_fetch_engine,
     thin_fill_candidates,
 )
 from app.connectors.registry import register
@@ -130,11 +132,19 @@ def _block_link(block: LexborNode, page_url: str) -> str:
 class BritishAcademyFundingConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
+    # curl_cffi: Cloudflare responde 403 al httpx plano; medido 2026-11-21,
+    # 200 y 6 candidatos vía curl_cffi, sin necesitar slot de Playwright.
+    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are
-        # accepted and ignored so connector_for() can build us from seed rows.
+        # accepted and ignored so connector_for() can build us from seed rows;
+        # connector_config is the one exception: it can override the engine.
         self.base_url = base_url or BASE_URL
+        self.connector_config = kwargs.get("connector_config") or {}
+        self._fetch_engine, self._curl_impersonate = resolve_fetch_engine(
+            self.connector_config, default_engine=self.FETCH_ENGINE
+        )
 
     async def fetch(self) -> RawSourceResult:
         # robots.txt pide Crawl-delay: 30 → una sola petición por corrida.
@@ -145,9 +155,12 @@ class BritishAcademyFundingConnector:
                 fallback_content_type="text/html",
                 timeout_seconds=90,
                 retries=1,
-                # httpx recibe 403 de Cloudflare (fingerprint TLS); el render
-                # de Playwright sí sirve la página. Una sola petición igual.
+                # httpx recibe 403 de Cloudflare (fingerprint TLS); curl_cffi
+                # presenta el de un navegador y, si el perfil igual se rechaza,
+                # el render de Playwright sigue disponible. Una petición.
                 playwright_fallback=True,
+                engine=self._fetch_engine,
+                impersonate=self._curl_impersonate,
             )
         except Exception as exc:
             logger.warning("british_academy_fetch_failed", url=self.base_url, error=str(exc))

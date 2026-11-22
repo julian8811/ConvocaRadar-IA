@@ -46,6 +46,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
     BROWSER_UA,
+    FETCH_ENGINE_HTTPX,
     clean_text,
     extract_close_date,
     extract_open_date,
@@ -229,6 +230,10 @@ class AdbBusinessOpportunitiesConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
     LISTING_URL = LISTING_URL
+    # httpx/render, no curl_cffi: medido 2026-11-21, curl_cffi sí recibe la
+    # página pero las filas las pinta un widget de SearchStax, así que
+    # is_challenge_page()==True y result_blocks()==0. ADB sigue en render.
+    FETCH_ENGINE = FETCH_ENGINE_HTTPX
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are

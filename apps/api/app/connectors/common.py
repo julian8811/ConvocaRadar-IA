@@ -12,11 +12,157 @@ import ipaddress
 from typing import Any, Protocol, cast
 from urllib.parse import urljoin, urlparse  # noqa: F401 — kept at module level by test_scraper_fixes guard
 
+import structlog
 import httpx
 
 from app.connectors.base import OpportunityCandidate
 from app.core.config import get_settings
 from app.core.http_client import http_client
+
+logger = structlog.get_logger(__name__)
+
+# ── Fetch engines ─────────────────────────────────────────────────────────
+# Some sources answer 403 to *every* plain httpx request and only accept the
+# same request when the client presents a browser TLS fingerprint. That is not
+# a header problem: Cloudflare/Imperva fingerprint the handshake. ``curl_cffi``
+# reproduces a real browser fingerprint, so those sources stop needing the
+# single global Playwright slot.
+#
+# Measured 2026-11-21 from the production host, per source:
+#   afdb             httpx 403 -> curl_cffi 200, 18 candidates, all with dates
+#   british-academy  httpx 403 -> curl_cffi 200, 6 candidates
+#   adb              curl_cffi 200 is a SearchStax widget shell -> 0 rows, so
+#                    it stays on the render path (see connectors/adb.py)
+#   caf              certificate chain, not fingerprint: unaffected
+#
+# Profile acceptance is per host and drifts, so a source declares its
+# impersonation explicitly instead of trusting a library default.
+FETCH_ENGINE_HTTPX = "httpx"
+FETCH_ENGINE_CURL_CFFI = "curl_cffi"
+FETCH_ENGINES = (FETCH_ENGINE_HTTPX, FETCH_ENGINE_CURL_CFFI)
+DEFAULT_CURL_IMPERSONATE = "chrome"
+
+
+def resolve_fetch_engine(
+    connector_config: dict | None = None,
+    *,
+    default_engine: str = FETCH_ENGINE_HTTPX,
+    default_impersonate: str = DEFAULT_CURL_IMPERSONATE,
+) -> tuple[str, str]:
+    """Resolve ``(engine, impersonate)`` for one source.
+
+    ``connector_config`` keys: ``fetch_engine`` and ``curl_impersonate``. An
+    unknown engine value falls back to *default_engine* instead of raising: a
+    typo in one seed row must not take a source offline.
+    """
+    config = connector_config or {}
+    fallback = default_engine if default_engine in FETCH_ENGINES else FETCH_ENGINE_HTTPX
+    requested = str(config.get("fetch_engine") or "").strip().lower()
+    if requested and requested not in FETCH_ENGINES:
+        logger.warning(
+            "fetch_engine_unknown_value",
+            requested=requested,
+            fallback=fallback,
+            valid=list(FETCH_ENGINES),
+        )
+    engine = requested or fallback
+    if engine not in FETCH_ENGINES:
+        engine = fallback
+    impersonate = str(config.get("curl_impersonate") or default_impersonate).strip()
+    return engine, impersonate or DEFAULT_CURL_IMPERSONATE
+
+
+def _engine_available(engine: str) -> bool:
+    """True when *engine*'s optional dependency is importable."""
+    if engine != FETCH_ENGINE_CURL_CFFI:
+        return True
+    try:
+        import curl_cffi  # noqa: F401 — availability probe only
+    except Exception:
+        return False
+    return True
+
+
+def _normalize_body(
+    final_url: str,
+    body_text: str,
+    raw_content_type: str | None,
+    fallback_content_type: str,
+) -> tuple[str, str, str]:
+    """Apply the funnel's content-type contract, including JSON sniffing."""
+    content_type = (raw_content_type or fallback_content_type).lower()
+    if not any(p in content_type for p in _JSON_CONTENT_PATTERNS) and _looks_like_json(body_text):
+        content_type = "application/json"
+    return final_url, body_text, content_type
+
+
+async def _curl_cffi_request(
+    url: str,
+    *,
+    method: str,
+    payload: dict[str, object] | None,
+    headers: dict[str, str],
+    timeout: float,
+    proxy: str | None,
+    impersonate: str,
+) -> tuple[str, str, str]:
+    """Fetch *url* with a browser TLS fingerprint (blocking lib in a thread).
+
+    Returns ``(final_url, text, content_type)``. A >=400 status is re-raised as
+    ``httpx.HTTPStatusError`` so the caller's retry / 429 / fallback handling and
+    every connector's ``except httpx.*`` handler keep working unchanged.
+    """
+
+    def _run() -> tuple[int, str, str, dict[str, str]]:
+        from curl_cffi import requests as cffi_requests
+
+        proxies = {"http": proxy, "https": proxy} if proxy else None
+        response = cffi_requests.request(
+            cast("Any", method),
+            url,
+            json=payload,
+            headers=headers,
+            timeout=timeout,
+            impersonate=impersonate,
+            allow_redirects=True,
+            proxies=cast("Any", proxies),
+        )
+        # Lower-case keys: curl_cffi's header casing varies, and the funnel
+        # below reads ``content-type`` from a plain dict.
+        response_headers = {
+            str(key).lower(): str(value)
+            for key, value in dict(response.headers).items()
+            if value is not None
+        }
+        return (
+            response.status_code,
+            str(response.url),
+            response.text,
+            response_headers,
+        )
+
+    try:
+        status_code, final_url, body_text, response_headers = await asyncio.to_thread(_run)
+    except Exception as exc:
+        # curl_cffi raises its own Timeout; re-raise in the httpx vocabulary so
+        # the funnel's timeout branch and connector ``except httpx.*`` handlers
+        # see exactly what an httpx transport would have raised.
+        from curl_cffi.requests.exceptions import Timeout as _CffiTimeout
+
+        if isinstance(exc, _CffiTimeout):
+            raise httpx.TimeoutException(
+                f"Timeout fetching {url} after {timeout}s (curl_cffi/{impersonate})"
+            ) from exc
+        raise
+    if status_code >= 400:
+        request = httpx.Request(method, url)
+        raise httpx.HTTPStatusError(
+            f"{status_code} for {url} (curl_cffi/{impersonate})",
+            request=request,
+            response=httpx.Response(status_code, headers=response_headers, request=request),
+        )
+    return final_url, body_text, response_headers.get("content-type", "")
+
 
 # ── SPA shell detection (023 S3) ──────────────────────────────────────────
 SPA_SHELL_THRESHOLD: int = 8000  # bytes/chars below which text/html with no h1 is considered shell
@@ -2456,6 +2602,8 @@ async def fetch_httpx_text(
     fallback_content_type: str = "text/html",
     playwright_fallback: bool = True,
     timeout_seconds: int | None = None,
+    engine: str = FETCH_ENGINE_HTTPX,
+    impersonate: str | None = None,
 ) -> tuple[str, str, str]:
     from urllib.parse import urlparse
 
@@ -2467,6 +2615,17 @@ async def fetch_httpx_text(
     if parsed_url.scheme not in {"http", "https"} or _is_private_host(parsed_url.hostname or ""):
         raise ValueError(f"Blocked unsafe URL: {url}")
     request_timeout = min(timeout_seconds or settings.scraping_timeout_seconds, FETCH_TIMEOUT_CAP)
+    if engine not in FETCH_ENGINES:
+        engine = FETCH_ENGINE_HTTPX
+    request_impersonate = impersonate or DEFAULT_CURL_IMPERSONATE
+    if not _engine_available(engine):
+        logger.warning(
+            "fetch_engine_unavailable_falling_back",
+            url=url,
+            engine=engine,
+            fallback=FETCH_ENGINE_HTTPX,
+        )
+        engine = FETCH_ENGINE_HTTPX
 
     # Per-domain budget check + burst accounting (023 S3)
     _budget = _get_budget()
@@ -2490,6 +2649,19 @@ async def fetch_httpx_text(
         for attempt in range(max(retries, 1)):
             try:
                 proxy = _resolve_proxy()
+                if engine == FETCH_ENGINE_CURL_CFFI:
+                    final_url, body_text, raw_ct = await _curl_cffi_request(
+                        url,
+                        method=method,
+                        payload=payload,
+                        headers=request_headers,
+                        timeout=request_timeout,
+                        proxy=proxy,
+                        impersonate=request_impersonate,
+                    )
+                    if _is_private_host(urlparse(final_url).hostname or ""):
+                        raise ValueError(f"Blocked redirect to unsafe URL: {final_url}")
+                    return _normalize_body(final_url, body_text, raw_ct, fallback_content_type)
                 if proxy:
                     import httpx as _httpx
 
@@ -2508,14 +2680,12 @@ async def fetch_httpx_text(
                     raise ValueError(f"Blocked redirect to unsafe URL: {response.url}")
                 last_status = response.status_code
                 response.raise_for_status()
-                # Content-Type detection: use header but detect JSON body
-                raw_ct = (response.headers.get("content-type") or fallback_content_type).lower()
-                body_text = response.text
-                if not any(p in raw_ct for p in _JSON_CONTENT_PATTERNS) and _looks_like_json(
-                    body_text
-                ):
-                    raw_ct = "application/json"
-                return str(response.url), body_text, raw_ct
+                return _normalize_body(
+                    str(response.url),
+                    response.text,
+                    response.headers.get("content-type"),
+                    fallback_content_type,
+                )
             except httpx.TimeoutException as exc:
                 last_error = exc
                 if attempt + 1 >= retries:

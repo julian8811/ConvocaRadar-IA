@@ -32,6 +32,21 @@ Auto-pause after 5 consecutive empty/timeout (`scoring.should_auto_pause`, `runn
 ### Indices (0014)
 `ix_sources_enabled_tier_last_run`, `ix_sources_enabled_last_run`, `ix_source_runs_source_id_created_at`, `ix_opportunities_source_id` — sweep/scoring p95 <100ms.
 
+## Motores de fetch por fuente (curl_cffi)
+
+Cada conector declara su motor con el atributo de clase `FETCH_ENGINE` (`app/connectors/common.py`: `FETCH_ENGINE_HTTPX` o `FETCH_ENGINE_CURL_CFFI`). El valor sólo es el **default**: `connector_config` lo puede sobrescribir por fuente con `fetch_engine` (`httpx`/`curl_cffi`) y `curl_impersonate` (perfil TLS, default `chrome`). Un valor desconocido cae al default con un `warning`, nunca tumba la fuente. En `__init__` el conector resuelve una sola vez `resolve_fetch_engine(...)` y pasa `engine=`/`impersonate=` a `fetch_httpx_text`; el resto del funnel (proxy, 429 + `Retry-After`, guard de host privado, fallback a Playwright) queda igual, porque `_curl_cffi_request` re-lanza los `>=400` como `httpx.HTTPStatusError`.
+
+Evidencia medida el **2026-11-21** desde el host de producción, dos pasadas por perfil con GETs reales:
+
+- **afdb** (`/en/about-us/corporate-procurement/procurement-notices/current-solicitations`): httpx → 403 "just a moment" (0 enlaces); curl_cffi `impersonate=chrome` → 200, 123.576 bytes y el parser del propio conector (`afdb.parse_html`) devuelve **18 candidatos, los 18 con `close_date`**. Sin slot de Playwright. Todos los perfiles funcionan.
+- **british-academy** (`/funding/`): httpx → 403 Cloudflare; curl_cffi `chrome` → 200, 94.135 bytes, **6 candidatos** vía `british_academy.parse_html` (0 con `close_date`, igual que se espera del listado).
+- **adb**: queda en **Playwright**. curl_cffi sí recibe 200 del listado real (con los params de SearchStax), pero las filas las pinta un widget JS de SearchStax: `is_challenge_page()==True` y `result_blocks()==0`. Cablearlo a curl_cffi sólo cambiaría un 403 por un HTML sin filas.
+- **caf**: es un caso de **cadena de certificados**, no de fingerprint TLS. Se resuelve con `render_page_html(ignore_https_errors=True)` y no tiene nada que ver con el motor de fetch.
+
+Ojo con los perfiles: la aceptación es por host y **deriva** en el tiempo. Medido: ADB acepta `chrome` y `safari17_0` pero rechaza `chrome110`–`chrome131`; british-academy rechaza `chrome110` y es intermitente en `chrome120`/`chrome124`. Por eso el perfil se fija por fuente (default `chrome`, ajustable por `connector_config.curl_impersonate`) en vez de heredar el default de la librería.
+
+La dependencia `curl_cffi` (`>=0.17.0,<0.18`) está declarada en `pyproject.toml`/`requirements.txt` para que las imágenes la incluyan (el wheel manylinux trae libcurl: verificado en `python:3.12-slim`, sin cambios de Dockerfile). En runtime es **opcional**: sin el paquete el funnel degrada a httpx y deja `fetch_engine_unavailable_falling_back` en el log. Contrato pinneado en `apps/api/tests/test_fetch_engine_curl_cffi.py`.
+
 ## Migrations 0012-0014
 Linear chain: `0012_fix_sena_allowed_domains` → `0013_reclassify_experimental_frequency` → `0014_scraper_pipeline_indices`. Reversible, indices drop on downgrade. Tested via `tests/test_migrations_chain.py`.
 

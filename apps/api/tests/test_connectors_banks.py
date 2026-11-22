@@ -620,7 +620,10 @@ async def test_afdb_fetch_falls_back_to_httpx_and_degrades(monkeypatch) -> None:
     monkeypatch.setattr("app.connectors.afdb.render_page_html", unavailable_render)
     monkeypatch.setattr("app.connectors.afdb.fetch_httpx_text", fake_httpx)
 
-    connector = AfdbCurrentSolicitationsConnector()
+    # Motor httpx explícito: con el default (curl_cffi) el orden es static→render,
+    # cubierto en tests/test_fetch_engine_curl_cffi.py. Este caso pinnea el camino
+    # clásico sin navegador: render → httpx → degradado.
+    connector = AfdbCurrentSolicitationsConnector(connector_config={"fetch_engine": "httpx"})
     raw = await connector.fetch()
     assert raw.metadata.get("degraded") == "httpx"
     assert await connector.parse(raw) == []

@@ -9,6 +9,7 @@ python-jose[cryptography]
 python-multipart
 structlog
 httpx
+curl_cffi>=0.17.0,<0.18
 python-dateutil
 dateparser==1.2.0
 email-validator
