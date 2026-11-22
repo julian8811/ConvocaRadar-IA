@@ -34,7 +34,8 @@ NEW_KEYS = (
     "fogarty-funding-opps",
     "embo-fellowships",
     "open-society-grants",
-    "who-tdr-grants",
+    # who-tdr-grants: disabled 2026-11-22 — the calls live in the eTDR portal
+    # (Salesforce SPA), not on tdr.who.int/grants. See the seed comment.
 )
 
 NEW_URLS = {
@@ -118,13 +119,12 @@ def test_new_keys_present_enabled_with_config():
 
 
 def test_former_orphans_now_enabled():
-    """029 reactivated innovamos/finep/dane — they must not stay disabled."""
+    """029 reactivated innovamos/finep — dane stays disabled (triaje 2026-11-22)."""
     defs = _seed_definitions_by_key()
     for key in (
         "innovamos-fid",
         "innovamos-global-innovation-fund",
         "finep-brasil",
-        "dane-convocatorias",
     ):
         assert key in defs
         assert defs[key].get("enabled", True) is True

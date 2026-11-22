@@ -16,7 +16,8 @@ BATCH_KEYS = (
     "eafit-becas-financiacion",
     "hubbog-aceleracion",
     "urosario-fondos-concursables",
-    "hhmi-programs",
+    # hhmi-programs: disabled 2026-11-22 — /programs is an institutional index,
+    # not a calls listing (3 junk candidates). See the seed comment.
 )
 
 BATCH_URLS = {

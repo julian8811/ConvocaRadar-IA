@@ -16,7 +16,7 @@ REACTIVATED_FORMER_ORPHANS = (
     "innovamos-fid",
     "innovamos-global-innovation-fund",
     "finep-brasil",
-    "dane-convocatorias",
+    # dane-convocatorias: disabled 2026-11-22 (labor calls from 2015-2016).
 )
 
 REACTIVATED_URLS = {

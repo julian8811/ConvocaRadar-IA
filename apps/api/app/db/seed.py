@@ -1085,7 +1085,11 @@ def seed_default_sources(
             "key": "minagricultura-convocatorias",
             "name": "MinAgricultura Colombia",
             "enabled": True,
-            "base_url": "https://www.minagricultura.gov.co/",
+            # Re-pointed 2026-11-22: la home no tiene contenedor de ítems que el
+            # conector pueda leer; el listado real está en /convocatorias y cada
+            # convocatoria vive en `div.frame-type-ce_card` (header > h2 + link).
+            # Medido: 3 candidatos con official_url y sin fecha en el listado.
+            "base_url": "https://www.minagricultura.gov.co/convocatorias",
             "country": "Colombia",
             "region": "LatAm",
             "source_type": "html",
@@ -1093,14 +1097,14 @@ def seed_default_sources(
             "allowed_domains": ["minagricultura.gov.co", "www.minagricultura.gov.co"],
             "scraping_frequency": "daily",
             "connector_config": {
-                "list_selectors": [".ce-card", ".cnt_card_top", "article"],
-                "title_selectors": ["h3", "h2", "a", ".ce-headline"],
+                "list_selectors": [".frame-type-ce_card", ".ce-card", "article"],
+                "title_selectors": ["h2", "h3", "a", ".ce-headline"],
                 "link_selectors": [
-                    "a[href*='convocat']",
                     "a[href*='/fileadmin/convocatorias']",
+                    "a[href*='convocat']",
                     "a",
                 ],
-                "content_selectors": [".ce-card", "article", "main"],
+                "content_selectors": [".frame-type-ce_card", ".ce-card", "article", "main"],
                 "date_labels": ["Cierre:", "Deadline:", "Hasta:"],
                 "detail_enrichment": False,
             },
@@ -1501,6 +1505,11 @@ def seed_default_sources(
         {
             "key": "eureka-network-biotech",
             "name": "Eureka Network — Biotech Call September 2026",
+            # Apagada 2026-11-22 (triaje): la URL sembrada es una campaña
+            # puntual (septiembre 2026) y el listado de eurekanetwork.org está
+            # detrás de Cloudflare managed challenge (403 también con curl_cffi
+            # y en el navegador). No es recuperable con selectores.
+            "enabled": False,
             "base_url": "https://www.eurekanetwork.org/programmes-and-calls/network-projects/biotech-call-september-2026/",
             "country": "Multinational",
             "region": "Europe",
@@ -1728,7 +1737,11 @@ def seed_default_sources(
         {
             "key": "who-tdr-grants",
             "name": "WHO TDR Grants",
-            "enabled": True,
+            # Apagada 2026-11-22 (triaje): tdr.who.int/grants es una landing;
+            # las convocatorias abiertas viven en el portal eTDR (Salesforce
+            # Experience Cloud, SPA). No se recupera con selectores: requiere
+            # descubrir el endpoint/Aura del portal y un conector propio.
+            "enabled": False,
             "base_url": "https://tdr.who.int/grants",
             "country": "International",
             "region": "Global",
@@ -1975,7 +1988,10 @@ def seed_default_sources(
         {
             "key": "hhmi-programs",
             "name": "HHMI Programs",
-            "enabled": True,
+            # Apagada 2026-11-22 (triaje): /programs es un índice institucional
+            # ("Science We Support", "Eligible Institutions"), no un listado de
+            # convocatorias con plazo; sólo producía 3 candidatos basura.
+            "enabled": False,
             "base_url": "https://www.hhmi.org/programs",
             "country": "United States",
             "region": "North America",
@@ -3652,7 +3668,10 @@ def seed_default_sources(
         {
             "key": "dane-convocatorias",
             "name": "DANE — Convocatorias y contratación",
-            "enabled": True,
+            # Apagada 2026-11-22 (triaje con pipeline real): la página ya no es
+            # un listado de convocatorias, sólo conserva convocatorias laborales
+            # de 2015-2016 y requisitos de contratación. No produce oportunidades.
+            "enabled": False,
             "base_url": "https://www.dane.gov.co/index.php/component/content/category/275-servicios-al-ciudadano/276-convocatorias-y-contratacion?Itemid=109",
             "country": "Colombia",
             "region": "LatAm",
