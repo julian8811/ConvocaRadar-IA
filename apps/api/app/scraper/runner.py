@@ -175,6 +175,21 @@ def apply_vigencia_policy(candidate) -> str | None:
     return None
 
 
+def _merge_connector_config(current: dict | None, updated: dict | None) -> dict | None:
+    """Fold a connector's persisted state into its declarative config.
+
+    ``get_updated_config()`` returns *state* (processed hashes, sitemap cursors).
+    Assigning it directly replaced the seed's declarative keys (selectors, date
+    labels) with that state, so the next construction lost its configuration.
+    State wins on key collisions; everything else survives.
+    """
+    if updated is None:
+        return current
+    if not isinstance(current, dict) or not isinstance(updated, dict):
+        return updated
+    return {**current, **updated}
+
+
 async def _scrape_candidates(
     source: Source, stats: dict[str, object] | None = None
 ) -> list[OpportunityCreate]:
@@ -236,7 +251,7 @@ async def _scrape_candidates(
     # for connectors that track incremental progress across runs.
     updated_config = getattr(connector, "get_updated_config", lambda: None)()
     if updated_config is not None:
-        source.connector_config = updated_config
+        source.connector_config = _merge_connector_config(source.connector_config, updated_config)
     if (
         not candidates
         and not (stats is not None and stats.get("dom_unchanged_skipped"))

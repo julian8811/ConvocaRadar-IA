@@ -452,6 +452,14 @@ def connector_for(
     # handled here.  Unregistered keys raise ``KeyError`` and fall through
     # to the traditional if-elif chain below.
     try:
+        if connector_config:
+            # El connector_config del seed tiene que llegar al conector: ahí
+            # viven el motor de fetch por fuente (``fetch_engine``,
+            # ``curl_impersonate``) y cualquier otra clave declarativa que el
+            # conector lea. Antes se descartaba en silencio en esta rama.
+            # ``get_connector`` filtra las claves que el constructor no acepta,
+            # así que los conectores sin ``**kwargs`` no se rompen.
+            return get_connector(source_key, base_url, connector_config=connector_config)
         return get_connector(source_key, base_url)
     except KeyError:
         pass

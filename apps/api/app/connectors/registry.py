@@ -14,6 +14,8 @@ Usage
 
 from __future__ import annotations
 
+import inspect
+
 _connectors: dict[str, type] = {}
 
 
@@ -58,6 +60,14 @@ def get_connector(key: str, base_url: str | None = None, **kwargs):
     cls = _connectors.get(key)
     if cls is None:
         raise KeyError(f"No connector registered for key: {key}")
+    if kwargs:
+        # Not every registered connector takes ``**kwargs`` (some declare
+        # ``__init__(self, base_url=None)``), so forward an optional keyword
+        # only when the constructor can accept it.
+        parameters = inspect.signature(cls.__init__).parameters
+        accepts_any = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
+        if not accepts_any:
+            kwargs = {name: value for name, value in kwargs.items() if name in parameters}
     return cls(base_url, **kwargs)
 
 
