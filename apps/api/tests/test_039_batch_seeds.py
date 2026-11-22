@@ -27,7 +27,7 @@ BATCH_URLS = {
     "eu-culture-moves-europe": (
         "https://culture.ec.europa.eu/creative-europe/creative-europe-culture-strand/culture-moves-europe"
     ),
-    "sicon-bogota-estimulos": "https://sicon.scrd.gov.co/",
+    "sicon-bogota-estimulos": "https://fomento.cultured.gov.co/api/convocatorias_publicadas",
     "ibermedia-convocatorias": "https://www.programaibermedia.com/convocatorias/",
     "ibermusicas-convocatorias": "https://ibermusicas.org/",
     "eurimages-council-europe": "https://www.coe.int/en/web/eurimages",
@@ -82,16 +82,21 @@ def test_039_keys_enabled_and_configurable():
         # (860ead1b, auditoría); su habilitación ya no es el contrato de acá.
         if key not in LATER_DISABLED:
             assert definition.get("enabled", True) is True, f"{key} not enabled"
+        # Monitoreo diario total 2026-10-15: todas las habilitadas a daily.
+        assert definition["scraping_frequency"] == "daily"
+        assert definition["base_url"] == BATCH_URLS[key]
+        assert definition["country"] == BATCH_COUNTRIES[key]
+        if key == "sicon-bogota-estimulos":
+            # 2026-11-22: SICON redirige a CultuRed; la fuente pasó a la API
+            # pública de CultuRed (source_type api, sin connector_config HTML).
+            assert definition["source_type"] == "api"
+            continue
         assert (
             definition["connector_type"] == "configurable_html"
             if "connector_type" in definition
             else definition["source_type"] == "html"
         )
         assert definition["source_type"] == "html"
-        # Monitoreo diario total 2026-10-15: todas las habilitadas a daily.
-        assert definition["scraping_frequency"] == "daily"
-        assert definition["base_url"] == BATCH_URLS[key]
-        assert definition["country"] == BATCH_COUNTRIES[key]
         # connector_config must have required selectors
         cfg = definition.get("connector_config")
         assert cfg is not None, f"{key} missing connector_config"
@@ -136,11 +141,18 @@ def test_039_catalog_count_and_uniqueness():
 
 
 def test_039_sicon_allowed_domain():
+    """SICON's successor is CultuRed: the key keeps the legacy name only."""
     defs = _seed_definitions_by_key()
     sicon = defs["sicon-bogota-estimulos"]
-    assert "sicon.scrd.gov.co" in sicon["allowed_domains"]
-    # Also check factory
+    assert "fomento.cultured.gov.co" in sicon["allowed_domains"]
+    assert "cultured.gov.co" in sicon["allowed_domains"]
+    connector = connector_for(
+        "sicon-bogota-estimulos", sicon["base_url"], "api"
+    )
+    assert connector.__class__.__name__ == "CulturedBogotaConnector"
     for key in HTML_BATCH_KEYS:
+        if key == "sicon-bogota-estimulos":
+            continue
         connector = connector_for(
             key,
             BATCH_URLS[key],

@@ -201,6 +201,14 @@ class HtmlConnectorConfig:
     (e.g. gov portals) set it; default off so no source changes
     behaviour unless it asked for it."""
 
+    embedded_json: bool = True
+    """If False, skip embedded JSON/JSON-LD extraction for this source.
+
+    Some listings (e.g. secihti.mx) publish a BreadcrumbList/WebSite JSON-LD
+    whose ``name``+``url`` pairs are not opportunities; extracting them adds
+    the page title and the site root as junk candidates. Default True keeps
+    the historical behaviour for every other source."""
+
     user_agent: str | None = None
     """Optional User-Agent override for this source.
     
@@ -284,6 +292,7 @@ class HtmlConnectorConfig:
             pagination=pagination,
             detail_enrichment=bool(raw.get("detail_enrichment", False)),
             reject_news=bool(raw.get("reject_news", False)),
+            embedded_json=bool(raw.get("embedded_json", True)),
             user_agent=raw.get("user_agent"),
             browser_fallback=bool(raw.get("browser_fallback", False)),
             force_render=bool(raw.get("force_render", False)),
@@ -449,7 +458,9 @@ class ConfigurableHtmlConnector:
         candidates: list[OpportunityCandidate] = []
         seen_urls: set[str] = set()
 
-        embedded = self._collect_embedded_json(tree, raw.url)
+        embedded = (
+            self._collect_embedded_json(tree, raw.url) if self.config.embedded_json else []
+        )
         for item in embedded:
             title = str(item.get("name") or item.get("title") or item.get("headline") or "").strip()
             link = str(

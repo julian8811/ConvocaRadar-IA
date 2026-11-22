@@ -80,6 +80,8 @@ def extract_window(cronograma: object) -> tuple[datetime | None, datetime | None
 @register("idartes-pde-portafolio-2026")
 class CulturedConvocatoriasConnector:
     source_key = "idartes-pde-portafolio-2026"
+    EXTERNAL_ID_PREFIX = "idartes"
+    DEFAULT_ENTITY = "Idartes"
 
     def __init__(self, base_url: str | None = None) -> None:
         self.base_url = base_url or IDARTES_API_URL
@@ -124,7 +126,8 @@ class CulturedConvocatoriasConnector:
             candidates.append(
                 OpportunityCandidate(
                     title=title,
-                    entity=clean_text(str(item.get("entidad") or "Idartes")) or "Idartes",
+                    entity=clean_text(str(item.get("entidad") or self.DEFAULT_ENTITY))
+                    or self.DEFAULT_ENTITY,
                     country="Colombia",
                     region="LatAm",
                     categories=[tipo] if tipo else ["convocatorias", "cultura"],
@@ -132,7 +135,9 @@ class CulturedConvocatoriasConnector:
                     official_url=official_url,
                     open_date=open_date,
                     close_date=close_date,
-                    external_id=f"idartes-{external_id}-{item.get('anio') or ''}".strip("-"),
+                    external_id=(
+                        f"{self.EXTERNAL_ID_PREFIX}-{external_id}-{item.get('anio') or ''}"
+                    ).strip("-"),
                     confidence_score=0.9,
                 )
             )
@@ -146,3 +151,19 @@ class CulturedConvocatoriasConnector:
         if candidate.close_date is None:
             return ValidationResult(ok=False, reason="sin fecha de cierre")
         return ValidationResult(ok=True)
+
+
+@register("sicon-bogota-estimulos")
+class CulturedBogotaConnector(CulturedConvocatoriasConnector):
+    """SICON's successor: the same CultuRed API, under the legacy source key.
+
+    SICON (``sicon.scrd.gov.co``) is now a notice pointing at CultuRed, and
+    CultuRed's SPA reads ``fomento.cultured.gov.co/api/convocatorias_publicadas``
+    — the API this connector already consumes for Idartes. The legacy key is
+    kept so history and ``external_id`` dedup stay stable; only the prefix and
+    default entity change.
+    """
+
+    source_key = "sicon-bogota-estimulos"
+    EXTERNAL_ID_PREFIX = "cultured"
+    DEFAULT_ENTITY = "Secretaría Distrital de Cultura, Recreación y Deporte"

@@ -62,6 +62,10 @@ def test_035_keys_enabled_global():
     for key in BATCH_KEYS:
         assert key in defs, f"missing {key}"
         definition = defs[key]
+        if key == "educationusa-scholarships":
+            # Apagada 2026-11-22: el sitio está roto (bucle JS + 403 S3).
+            assert definition.get("enabled", True) is False
+            continue
         assert definition.get("enabled", True) is True
         assert definition["country"] == BATCH_COUNTRIES[key]
         assert definition["base_url"] == BATCH_URLS[key]

@@ -696,14 +696,30 @@ def seed_default_sources(
         # ================================================================
         {
             "key": "conacyt-mexico",
-            "name": "CONAHCYT México — Convocatorias",
-            "base_url": "https://conahcyt.mx/convocatorias/",
+            "name": "SECIHTI México (ex CONAHCYT) — Convocatorias",
+            # CONAHCYT pasó a SECIHTI. conahcyt.mx responde un challenge de
+            # Incapsula (212 B con httpx) y redirige; secihti.mx sirve el
+            # listado con HTTP plano (180.959 B, 200). El listado mezcla un
+            # JSON-LD de breadcrumb/website cuyos name+url no son convocatorias:
+            # `embedded_json: false` lo apaga. Medido 2026-11-22: 10
+            # convocatorias reales, 10 con URL y 10 con fecha de cierre.
+            "enabled": True,
+            "base_url": "https://secihti.mx/convocatorias/",
             "country": "Mexico",
             "region": "LatAm",
             "source_type": "html",
             "category": ["convocatorias", "ciencia", "investigacion"],
-            "allowed_domains": ["conahcyt.mx", "www.conahcyt.mx"],
+            "allowed_domains": ["secihti.mx", "www.secihti.mx", "conahcyt.mx"],
             "scraping_frequency": "daily",
+            "connector_config": {
+                "list_selectors": ["article.type-convocatoria"],
+                "title_selectors": ["a"],
+                "link_selectors": ["a[href*='/convocatoria/']"],
+                "content_selectors": ["article.type-convocatoria", "main"],
+                "date_labels": ["Cierre:"],
+                "detail_enrichment": False,
+                "embedded_json": False,
+            },
         },
         {
             "key": "fondecyt-chile",
@@ -2626,7 +2642,11 @@ def seed_default_sources(
         {
             "key": "educationusa-scholarships",
             "name": "EducationUSA — Find Financial Aid",
-            "enabled": True,
+            # Apagada 2026-11-22 (triaje): el sitio está roto. La raíz y
+            # /index.html son un bucle de auto-redirect JS y
+            # /find-financial-aid responde 403 AccessDenied desde AmazonS3.
+            # No hay listado recuperable.
+            "enabled": False,
             "base_url": "https://educationusa.state.gov/find-financial-aid",
             "country": "United States",
             "region": "Global",
@@ -3773,31 +3793,26 @@ def seed_default_sources(
         },
         {
             "key": "sicon-bogota-estimulos",
-            "name": "SICON — SCRD Bogotá Estímulos (PDE)",
+            "name": "CultuRed Bogotá — Convocatorias y estímulos (ex SICON)",
             "enabled": True,
-            "base_url": "https://sicon.scrd.gov.co/",
+            # SICON dejó de ser el canal oficial: su portada es un aviso que
+            # redirige a CultuRed. La API pública de CultuRed se descubrió en el
+            # bundle de la SPA y se midió desde producción el 2026-11-22
+            # (3 registros, todos cerrados; 0 abiertos hoy). El conector
+            # `cultured.CulturedBogotaConnector` filtra estados cerrados y
+            # emite las convocatorias cuando se publiquen. Se conserva la clave
+            # para no romper historial ni dedup.
+            "base_url": "https://fomento.cultured.gov.co/api/convocatorias_publicadas",
             "country": "Colombia",
             "region": "LatAm",
-            "source_type": "html",
-            "category": ["convocatorias", "cultura", "estimulos", "bogota", "sicon"],
-            "allowed_domains": ["sicon.scrd.gov.co", "www.sicon.scrd.gov.co", "scrd.gov.co"],
+            "source_type": "api",
+            "category": ["convocatorias", "cultura", "estimulos", "bogota", "cultured"],
+            "allowed_domains": [
+                "cultured.gov.co",
+                "www.cultured.gov.co",
+                "fomento.cultured.gov.co",
+            ],
             "scraping_frequency": "daily",
-            "connector_config": {
-                "list_selectors": [
-                    "article",
-                    "div.card a[href*='convocatoria']",
-                    "div.card a[href*='estimulo']",
-                    "main a[href*='convocatoria']",
-                    "a[href*='estimulo']",
-                    "a[href*='convocatoria']",
-                ],
-                "title_selectors": ["h2", "h3", "a"],
-                "link_selectors": ["a[href*='convocatoria']", "a[href*='estimulo']", "a"],
-                "content_selectors": ["article", "main", ".convocatoria", "div.card"],
-                "date_labels": ["Fecha de cierre:", "Cierre:", "Deadline:", "Hasta:"],
-                "detail_enrichment": False,
-                "pagination": {"type": "next_link", "selector": "a.next, a[rel='next']"},
-            },
         },
         {
             "key": "ibermedia-convocatorias",
