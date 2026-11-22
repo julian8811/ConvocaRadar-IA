@@ -137,6 +137,10 @@ class Settings(BaseSettings):
     # habilitadas. Solo tiene efecto donde corre el scheduler (worker).
     nightly_sweep_enabled: bool = True
     nightly_sweep_hour: int = 1
+    # Parse-refresh rotativo: cada noche se limpia el dom_hash de 1/N fuentes
+    # habilitadas para que cada una se parsee al menos una vez por ciclo
+    # (fixes de parser invisibles + evidencia para el auditor). 0 lo apaga.
+    parse_refresh_days: int = 14
     # Sweeper diario de vencidas (vigencia S4,
     # odd/tasks/vigencia-gate-sweeper.md): purga close_date pasada con
     # backup rotativo en el loop del scheduler. Ver app/services/expiry.py.

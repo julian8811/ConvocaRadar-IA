@@ -157,3 +157,10 @@ El CLI `python -m app.audit.cli --mode history` (ver
 Un veredicto `pendiente` con muchos `skipped` significa que la fuente no cambió
 en 20 corridas: no hay evidencia para juzgar extracción. Un parse forzado
 periódico (ignorar `dom_hash` cada N días) es el siguiente paso operativo.
+
+La corrida nocturna, además, limpia el `dom_hash` de **1/N fuentes habilitadas**
+antes del sweep forzado (`settings.parse_refresh_days`, default 14; `0` lo apaga).
+Cada fuente se parsea al menos una vez por ciclo, repartido por día (hash estable
+del `source.id`), así un fix de parser no queda dormido y el auditor siempre
+encuentra un tick parseado. El endpoint manual sirve para adelantar una fuente
+puntual sin esperar su turno.

@@ -179,6 +179,26 @@ async def _run_periodic_source_sweep(interval_seconds: int | None = None) -> Non
                         enabled=scheduler_settings.nightly_sweep_enabled,
                         last_forced_date=last_nightly_date,
                     ):
+                        # Rotating parse refresh: clear today's 1/N slice of
+                        # dom_hash before forcing the sweep, so every source is
+                        # parsed at least once per cycle (auditor evidence + a
+                        # deployed selector fix cannot stay dormant).
+                        from app.scraper.dom_refresh import refresh_dom_hash_slice
+
+                        try:
+                            _refreshed = refresh_dom_hash_slice(
+                                db, cycle_days=scheduler_settings.parse_refresh_days
+                            )
+                            if _refreshed:
+                                struct_logger.info(
+                                    "dom_hash_refresh_slice",
+                                    count=len(_refreshed),
+                                    cycle_days=scheduler_settings.parse_refresh_days,
+                                )
+                        except Exception as exc:  # noqa: BLE001 - never kill the sweep
+                            struct_logger.warning(
+                                "dom_hash_refresh_failed", error=str(exc)
+                            )
                         raw_due = list(sources)
                         last_nightly_date = _cot_now.date()
                         struct_logger.info(
