@@ -38,6 +38,7 @@ y el día de captura.
 from __future__ import annotations
 
 import ast
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -252,6 +253,40 @@ async def test_anii_closed_call_keeps_its_declared_past_date():
     # and the vigencia policy (not the connector) decides to drop it.
     closed = _by_url(candidates, "/655/sprintuy-2026")
     assert closed.close_date == datetime(2026, 7, 21)
+
+
+async def test_anii_card_title_excludes_the_schedule_range():
+    """The card anchor wraps title + dates; the title must not swallow them."""
+    candidates = await _parse(
+        _connector("anii-uruguay"), ANII_URL, "anii_uruguay_listing_round2.html"
+    )
+
+    assert _by_url(candidates, "/701/fondo-vaz-ferreira").title == "FONDO VAZ FERREIRA"
+    assert (
+        _by_url(candidates, "/258/sistema-nacional-de-investigadores-2026").title
+        == "SISTEMA NACIONAL DE INVESTIGADORES 2026"
+    )
+
+
+async def test_anii_table_row_uses_the_title_cell_not_the_date_cell():
+    """The row anchors both cells; only the title cell is a call."""
+    candidates = await _parse(
+        _connector("anii-uruguay"), ANII_URL, "anii_uruguay_listing_round2.html"
+    )
+
+    row = _by_url(candidates, "/702/lineas-de-investigacion-en-inteligencia-artificial")
+    assert "LÍNEAS DE INVESTIGACIÓN" in row.title
+    assert not re.match(r"^\d{1,2}\.\d{1,2}\.\d{4}", row.title)
+
+
+async def test_anii_no_candidate_title_is_a_bare_window():
+    candidates = await _parse(
+        _connector("anii-uruguay"), ANII_URL, "anii_uruguay_listing_round2.html"
+    )
+
+    window = re.compile(r"^\s*\d{1,2}\.\d{1,2}\.\d{4}\s*[-–]\s*\d{1,2}\.\d{1,2}\.\d{4}\s*$")
+    assert candidates
+    assert all(not window.match(c.title) for c in candidates)
 
 
 # ── helper compartido: lo que ya leía, se sigue leyendo igual ───────────────

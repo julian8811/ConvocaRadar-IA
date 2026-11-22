@@ -30,6 +30,14 @@ ANII_CONVOCATORIA_PATTERN = re.compile(r"/apoyos/[^/]+/\d+/[^/?#]+")
 ANII_CARD_DATE_PATTERN = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 # A table row's date cell holds just the window; anything longer is prose.
 ANII_DATE_FIELD_MAX_CHARS = 40
+# The card anchor wraps title + schedule; a title that is only a window (the
+# table row's date-cell anchor) is not a call and must never become one.
+ANII_DATE_RANGE_ONLY = re.compile(
+    r"^\s*\d{1,2}\.\d{1,2}\.\d{4}\s*[-–]\s*\d{1,2}\.\d{1,2}\.\d{4}\s*$"
+)
+ANII_DATE_RANGE_SUFFIX = re.compile(
+    r"\s*\d{1,2}\.\d{1,2}\.\d{4}\s*[-–]\s*\d{1,2}\.\d{1,2}\.\d{4}\s*$"
+)
 CLOSED_KEYWORDS = (
     "informe de cierre",
     "informe-cierre",
@@ -162,14 +170,24 @@ class AniiUruguayConnector:
             tree = HTMLParser(html)
             for anchor in tree.css("a[href]"):
                 href = anchor.attributes.get("href") or ""
-                title = clean_text(anchor.text())
+                title_node = anchor.css_first("span.title-custom")
+                if title_node is not None:
+                    title = clean_text(title_node.text())
+                else:
+                    strong = anchor.css_first("strong")
+                    title = clean_text(strong.text() if strong is not None else anchor.text())
+                title = ANII_DATE_RANGE_SUFFIX.sub("", title).strip()
                 if not href or not title or len(title) < 10:
+                    continue
+                if ANII_DATE_RANGE_ONLY.match(title):
+                    # Table layouts anchor the date cell too: that anchor's text
+                    # is the window, not a call.
                     continue
                 path = urlparse(urljoin(page_url, href)).path
                 if not ANII_CONVOCATORIA_PATTERN.search(path):
                     continue
                 lowered_title = title.lower()
-                if any(keyword in lowered_title for keyword in NOISE_TITLES):
+                if lowered_title in NOISE_TITLES:
                     continue
                 if any(
                     keyword in lowered_title

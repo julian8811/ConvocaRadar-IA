@@ -1790,7 +1790,13 @@ def seed_default_sources(
         {
             "key": "adaptation-fund-apply",
             "name": "Adaptation Fund — Apply for Funding",
-            "enabled": True,
+            # Apagada 2026-11-22 (auditoría de captura): el sitio no publica
+            # convocatorias con plazo; es un hub de financiamiento continuo para
+            # entidades acreditadas (Project/Readiness/Innovation Funding), sin
+            # "deadline" en ninguna de sus páginas. El config caía a `main a` y
+            # capturaba navegación (AF at COP21, Accreditation Panel...): 44
+            # oportunidades sin fecha, todas ruido. Sus filas se archivaron.
+            "enabled": False,
             "base_url": "https://www.adaptation-fund.org/apply-funding/",
             "country": "International",
             "region": "Global",
