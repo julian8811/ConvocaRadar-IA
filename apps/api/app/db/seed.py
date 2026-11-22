@@ -4501,7 +4501,8 @@ def seed_default_sources(
             # Remedido 2026-11-22: curl_cffi (fingerprint chrome) recibe 200
             # estático con la tabla SSR (41.969 bytes) y parse_html devuelve 59
             # candidatos, 37 con cierre. El fetch es estático-first: el slot
-            # único de Playwright queda para el respaldo.
+            # único de Playwright queda para el respaldo. Confirmado desde el
+            # host de producción: mismos 41.969 bytes y 66 filas.
             "enabled": True,
         },
         {
@@ -5017,12 +5018,14 @@ def seed_default_sources(
             # DISABLED — decisión de política, no de transporte (remedido
             # 2026-11-22). curl_cffi con fingerprint de Chrome recibe 200,
             # 122.583 bytes, y el parser devuelve 10 rondas, las 10 con
-            # close_date; el ReadTimeout viejo era del httpx plano. La fuente
-            # sigue apagada porque robots.txt no se puede leer por máquina y
-            # encenderla implica aceptar el bypass del WAF de Akamai, que es la
-            # decisión de política pendiente. Las convocatorias abiertas del ARC
-            # se publican en GrantConnect (grants.gov.au), ya cubierto por
-            # grantconnect-au: este conector aporta el calendario de rondas.
+            # close_date; el ReadTimeout viejo era del httpx plano. Confirmado
+            # desde el host de producción (mismos bytes, 14 filas de tabla). La
+            # fuente sigue apagada porque robots.txt no se puede leer por
+            # máquina y encenderla implica aceptar el bypass del WAF de Akamai,
+            # que es la decisión de política pendiente. Las convocatorias
+            # abiertas del ARC se publican en GrantConnect (grants.gov.au), ya
+            # cubierto por grantconnect-au: este conector aporta el calendario
+            # de rondas.
             "enabled": False,
         },
         {
@@ -5196,10 +5199,11 @@ def seed_default_sources(
             # 66 KB, 8 <time> con fecha) es anterior a ese bloqueo temporario del
             # WAF. Si en producción la fuente rinde 0 de forma sostenida, el
             # auto-pause la apaga.
-            # Remedido 2026-11-22: httpx plano recibe 403 de Imperva; curl_cffi
-            # (fingerprint chrome) recibe 200, 67.824 bytes, y el parser devuelve
-            # 9 convocatorias, las 9 con fecha. El WAF bloquea el fingerprint,
-            # no los headers.
+            # Remedido 2026-11-22: desde el host de producción httpx recibe 200
+            # (67.825 bytes, 9 convocatorias con fecha) y curl_cffi lo mismo;
+            # desde otra IP httpx recibe 403 de Imperva y curl_cffi 200. El WAF
+            # bloquea por reputación/fingerprint de IP, así que el default queda
+            # en httpx y `connector_config.fetch_engine = curl_cffi` es el escape.
             "enabled": True,
         },
         {

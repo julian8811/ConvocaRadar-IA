@@ -226,15 +226,15 @@ class TestConnectorWiring:
         assert AfdbCurrentSolicitationsConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
         assert BritishAcademyFundingConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
 
-    def test_canada_arc_ncn_declare_curl_cffi(self) -> None:
-        """Measured 2026-11-22: cffi 200 where httpx 403/timeout on all three."""
+    def test_canada_arc_ncn_engine_defaults(self) -> None:
+        """Measured from prod 2026-11-22: cffi wins on canada/arc, not on ncn."""
         from app.connectors.arc import ArcAustraliaConnector
         from app.connectors.canada import CanadaResearchCalendarConnector
         from app.connectors.ncn import NcnPolandConnector
 
         assert CanadaResearchCalendarConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
         assert ArcAustraliaConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
-        assert NcnPolandConnector.FETCH_ENGINE == FETCH_ENGINE_CURL_CFFI
+        assert NcnPolandConnector.FETCH_ENGINE == FETCH_ENGINE_HTTPX
 
     async def test_canada_static_first_skips_the_browser(self, connector_factory) -> None:
         """The calendar table is SSR: the single Playwright slot stays free."""
@@ -283,7 +283,8 @@ class TestConnectorWiring:
         assert mocks["fetch_httpx_text"].await_args is not None
         assert mocks["fetch_httpx_text"].await_args.kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
 
-    async def test_ncn_passes_the_engine_and_keeps_one_request(self, connector_factory) -> None:
+    async def test_ncn_keeps_httpx_by_default_and_one_request(self, connector_factory) -> None:
+        """Prod measured httpx 200: the WAF does not block the production IP."""
         connector, mocks = connector_factory("ncn-poland")
         mocks["fetch_httpx_text"].return_value = ("https://ncn.test", "<html/>", "text/html")
 
@@ -291,8 +292,18 @@ class TestConnectorWiring:
 
         assert mocks["fetch_httpx_text"].await_count == 1
         kwargs = mocks["fetch_httpx_text"].await_args.kwargs
-        assert kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
+        assert kwargs["engine"] == FETCH_ENGINE_HTTPX
         assert kwargs["playwright_fallback"] is False
+
+    async def test_ncn_config_can_switch_to_curl_cffi(self, connector_factory) -> None:
+        """Escape hatch if the WAF starts blocking the production IP."""
+        connector, mocks = connector_factory("ncn-poland")
+        connector._fetch_engine = FETCH_ENGINE_CURL_CFFI
+        mocks["fetch_httpx_text"].return_value = ("https://ncn.test", "<html/>", "text/html")
+
+        await connector.fetch()
+
+        assert mocks["fetch_httpx_text"].await_args.kwargs["engine"] == FETCH_ENGINE_CURL_CFFI
 
     def test_adb_keeps_the_render_path(self) -> None:
         """ADB's listing is a SearchStax widget: the static body has no rows."""

@@ -5,10 +5,14 @@ Fuente: ``https://ncn.gov.pl/`` — bloque "Otwarte konkursy" de la portada: una
 ``/ogloszenia/konkursy/<slug>`` y, en ``<time datetime="2026-11-24T12:00:00Z">``,
 la fecha de cierre legible por máquina.
 
-Transporte (remedido 2026-11-22): ``curl_cffi`` con fingerprint de Chrome
-recibe 200 y 67.824 bytes, y ``parse_html`` devuelve 9 convocatorias abiertas,
-las 9 con ``<time>``. El HTTP plano de httpx recibe **403** de Imperva
-(``Request unsuccessful``): el bloqueo es de fingerprint TLS, no de headers.
+Transporte (remedido 2026-11-22): desde el host de producción, httpx plano
+recibe **200** con 67.825 bytes y las 9 convocatorias abiertas con ``<time>``;
+curl_cffi recibe lo mismo (67.824 bytes). Desde otra IP (workstation) httpx
+recibe **403** de Imperva y curl_cffi 200: el bloqueo es de reputación/fingerprint
+por IP, no del sitio. El default queda en httpx (lo medido en producción) y
+``connector_config.fetch_engine = curl_cffi`` queda como escape si el WAF empieza
+a bloquear la IP de producción.
+
 Sigue siendo **una sola petición por corrida, a propósito**: ``ncn.gov.pl`` trae
 las cookies ``visid_incap_*`` / ``incap_ses_*``, y pedir las fichas de detalle
 multiplica el riesgo de challenge; la portada ya trae la fecha de cierre.
@@ -32,7 +36,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
 from app.connectors.common import (
-    FETCH_ENGINE_CURL_CFFI,
+    FETCH_ENGINE_HTTPX,
     clean_text,
     extract_close_date,
     fetch_httpx_text,
@@ -100,7 +104,9 @@ def slug_of(url: str) -> str:
 class NcnPolandConnector:
     source_key = SOURCE_KEY
     BASE_URL = BASE_URL
-    FETCH_ENGINE = FETCH_ENGINE_CURL_CFFI
+    # Production measured httpx 200 on 2026-11-22; curl_cffi only wins from
+    # other IPs, so it stays an opt-in through connector_config.
+    FETCH_ENGINE = FETCH_ENGINE_HTTPX
 
     def __init__(self, base_url: str | None = None, **kwargs) -> None:
         # Extra kwargs (entity_name, default_country, connector_config, …) are

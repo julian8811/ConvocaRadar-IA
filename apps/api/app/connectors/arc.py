@@ -10,6 +10,8 @@ más las columnas Request Not To Assess / Rejoinder / SAC / Announcement.
 httpx (``ReadTimeout``). ``curl_cffi`` con fingerprint de Chrome recibe 200,
 122.583 bytes y el parser del conector devuelve **10 rondas, las 10 con
 ``close_date``**. El ``ReadTimeout`` viejo no era del sitio sino del transporte.
+Confirmado desde el host de producción el 2026-11-22 (mismos bytes, 14 filas de
+tabla).
 ``robots.txt`` tampoco responde al HTTP plano, así que la política de rastreo no
 es verificable por máquina; sigue aplicando la petición diaria al calendario
 público.

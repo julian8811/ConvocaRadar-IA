@@ -47,11 +47,11 @@ Ojo con los perfiles: la aceptación es por host y **deriva** en el tiempo. Medi
 
 ### Segunda medición (2026-11-22)
 
-Medida desde el workstation, **no** desde el host de producción: es señal, no la medición definitiva. Cada resultado se validó con el `parse_html` real del conector, sin red.
+Primero desde el workstation y después **confirmada desde el host de producción**: los bytes servidos son idénticos, así que el `parse_html` medido en el workstation se transfiere exacto.
 
-- **canada-research-calendar**: httpx `ReadTimeout` → curl_cffi `chrome` 200, 41.969 bytes, **59 candidatos (37 con cierre)**. El calendario es SSR, así que el fetch pasa a estático-first y Playwright queda de respaldo: el slot único ya no se gasta en esta fuente.
+- **canada-research-calendar**: httpx `ReadTimeout` → curl_cffi `chrome` 200, 41.969 bytes, 66 filas y **59 candidatos (37 con cierre)**. Pasa a estático-first: el slot único de Playwright queda para el respaldo.
 - **arc-australia**: httpx `ReadTimeout` → curl_cffi 200, 122.583 bytes, **10 rondas, las 10 con cierre**. Sigue `enabled: False` porque encenderla implica aceptar el bypass del WAF y robots.txt no es legible por máquina.
-- **ncn-poland**: httpx 403 (Imperva) → curl_cffi 200, 67.824 bytes, **9 convocatorias, las 9 con fecha**.
+- **ncn-poland**: desde producción **httpx 200** (67.825 bytes) y curl_cffi 200; desde el workstation httpx 403 (Imperva) y curl_cffi 200. El WAF bloquea por reputación/fingerprint de IP, no por host: el default queda en httpx y `connector_config.fetch_engine = curl_cffi` es el escape.
 - **era-learn** y **nwo**: 200 idéntico en ambos motores; no se tocan.
 - **ted-search**: el API responde 200 JSON en ambos motores; no se toca.
 - **fundsforngos**: 403 con challenge de Cloudflare en ambos motores y en `chrome`/`safari17_0`; necesita navegador stealth, no curl_cffi.

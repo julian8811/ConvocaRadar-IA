@@ -24,6 +24,8 @@ fetch es **estático con curl_cffi y render como respaldo**: la tabla viaja en e
 HTML, así que el slot único de Playwright ya no se gasta en esta fuente. Si el
 estático no trae filas (o la dependencia falta), se intenta el navegador; en CI
 sin Chromium el conector degrada sin excepción y no inventa candidatos.
+Confirmado desde el host de producción (2026-11-22): mismos 41.969 bytes y 66
+filas.
 
 Cierre: la columna *Application deadline* manda, la de *Letter of intent* es
 el respaldo. El sitio publica cuatro formas de fecha —``2026-11-24``,
