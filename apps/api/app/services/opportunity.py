@@ -822,8 +822,32 @@ async def create_opportunity(
     db: Session,
     data: OpportunityCreate,
     organization_id: str | None = None,
+    *,
+    enrich: bool = True,
 ) -> Opportunity:
-    data = await enrich_opportunity_payload(data)
+    """Create/merge an opportunity.
+
+    ``enrich=False`` skips the LLM enrichment path. The T5 backlog drain uses
+    it: an LLM call (or its 429 retries) per queued item turned a 60-second
+    drain into 1-2 items; the queue grew faster than it drained. The cheap
+    local date extraction still runs so a drained call keeps its window.
+    """
+    if enrich:
+        data = await enrich_opportunity_payload(data)
+    elif data.close_date is None or data.open_date is None:
+        try:
+            from app.connectors.common import extract_dates
+
+            open_date, close_date = extract_dates(data.raw_text or data.summary or "")
+            updates: dict[str, object] = {}
+            if data.open_date is None and open_date is not None:
+                updates["open_date"] = open_date
+            if data.close_date is None and close_date is not None:
+                updates["close_date"] = close_date
+            if updates:
+                data = data.model_copy(update=updates)
+        except Exception:
+            pass
     normalized_title = data.title.strip()
     if is_noise_payload(normalized_title, data.summary, data.raw_text):
         raise ValueError("Opportunity title looks like scraping noise")

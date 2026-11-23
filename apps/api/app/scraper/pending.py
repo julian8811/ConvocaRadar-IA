@@ -115,7 +115,10 @@ async def drain_pending(
         try:
             data = OpportunityCreate(**row.payload)
             result = create_opportunity(
-                db, data, organization_id=row.organization_id or organization_id
+                db,
+                data,
+                organization_id=row.organization_id or organization_id,
+                enrich=False,
             )
             if inspect.isawaitable(result):
                 result = await result

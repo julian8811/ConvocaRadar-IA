@@ -137,7 +137,7 @@ async def test_drain_persists_fifo_and_marks_done(monkeypatch):
     db = MagicMock()
     db.scalars.return_value.all.return_value = rows
 
-    async def _create(db_, data, organization_id=None):  # noqa: ANN001, ANN202
+    async def _create(db_, data, organization_id=None, **kwargs):  # noqa: ANN001, ANN202
         return _result(data, new=True)
 
     monkeypatch.setattr(opportunity_service, "create_opportunity", _create)
@@ -164,7 +164,7 @@ async def test_drain_parks_failed_after_max_attempts(monkeypatch):
     db = MagicMock()
     db.scalars.return_value.all.return_value = [row]
 
-    async def _boom(db_, data, organization_id=None):  # noqa: ANN001, ANN202
+    async def _boom(db_, data, organization_id=None, **kwargs):  # noqa: ANN001, ANN202
         raise ValueError("url muerta")
 
     monkeypatch.setattr(opportunity_service, "create_opportunity", _boom)
@@ -177,3 +177,29 @@ async def test_drain_parks_failed_after_max_attempts(monkeypatch):
     assert row.status == "failed"
     assert row.attempts == pending.PENDING_MAX_ATTEMPTS
     assert "url muerta" in row.last_error
+
+
+@pytest.mark.asyncio
+async def test_drain_skips_llm_enrichment(monkeypatch):
+    """El drenaje prioriza throughput: no paga una llamada LLM por ítem."""
+    from app.services import opportunity as opportunity_service
+    from app.scraper.pending import drain_pending
+
+    payload = _items(1)[0].model_dump(mode="json")
+    row = SimpleNamespace(
+        id="p-1", source_id="src-1", organization_id=None, payload=payload,
+        status="pending", attempts=0, last_error=None,
+    )
+    db = MagicMock()
+    db.scalars.return_value.all.return_value = [row]
+    captured: dict = {}
+
+    async def _create(db_, data, organization_id=None, **kwargs):  # noqa: ANN001, ANN202
+        captured.update(kwargs)
+        return _result(data, new=True)
+
+    monkeypatch.setattr(opportunity_service, "create_opportunity", _create)
+
+    await drain_pending(db, source=SimpleNamespace(id="src-1", key="src"), organization_id=None)
+
+    assert captured.get("enrich") is False
