@@ -144,6 +144,28 @@ curl -X POST "$API/api/v1/admin/sources/reset-dom-hash?source_key=anii-uruguay" 
 Resetea `dom_hash` y `selector_failures`; no despausa una fuente. El endpoint
 devuelve `matched`/`reset`/`keys` y queda en el audit log.
 
+## El `connector_config` del seed no se propaga solo
+
+`seed_default_sources` sólo actualiza una fuente existente cuando no tiene dueño
+(`organization_id IS NULL`) o cuando se pasa `force=True`. En producción las
+fuentes están reclamadas por la organización, así que **un deploy no cambia la
+configuración** de una fuente ya sembrada: el código nuevo corre con el
+`connector_config` viejo de la fila.
+
+Medido el 2026-11-23 con SDDE: el parser nuevo quedó desplegado y la corrida
+siguió usando los selectores viejos (`found=48`, `dated=0`) hasta sincronizar la
+fila; después dio `found=7`, `dated 0→3`.
+
+Después de cambiar `connector_config` en el seed:
+
+```bash
+curl -X POST "$API/api/v1/admin/sources/reseed-defaults?force=true" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+o un sync puntual de `sources.connector_config` para la fuente afectada. Un
+cambio de **código** de un conector dedicado no necesita esto.
+
 ## Lectura del auditor de fuentes
 
 El CLI `python -m app.audit.cli --mode history` (ver
