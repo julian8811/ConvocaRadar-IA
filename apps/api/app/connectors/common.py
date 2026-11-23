@@ -3246,7 +3246,7 @@ async def enrich_candidates_batch(
 # below re-selects the same way every run, so skipped fichas are retried
 # on later runs). Applies ONLY to the SSR detail fetch — the listing,
 # gap-fill merge, and the <=5-candidate path are byte-identical to before.
-DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN: int = 5
+DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN: int = 10
 
 DETAIL_ENRICHMENT_PILOT_KEYS: frozenset[str] = frozenset(
     {

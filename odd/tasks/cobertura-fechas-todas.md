@@ -54,10 +54,10 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 
 | ID | Fuente/grupo | Estado | Evidencia |
 |---|---|---|---|
-| T0 | Rotación del pilot de detalle (5/run con seed diaria) para que todas las candidatas tengan turno | **hecho** | `_rotating_slice` + tests |
+| T0 | Rotación del pilot de detalle (10/run con seed diaria) para que todas las candidatas tengan turno | **hecho** | `_rotating_slice` + tests; cap 10 |
 | T1 | herox: derivar `days_left` → fecha + topic `close-date-derived` | **hecho** | 12/54 con fecha derivada; 42 sin plazo publicado (ficha sin deadline). Drain: 48 updated, dated 0→12 |
-| T2 | novo-nordisk: enriquecimiento de ficha acotado (sin ACF en REST; ficha con "Deadlines") | pendiente | `acf=[]`; ficha 76 KB con fechas |
-| T3 | secihti-mexico-ciencias: fecha desde la ficha o re-point a `/convocatorias/` | pendiente | 0 URLs solapadas con conacyt-mexico |
+| T2 | novo-nordisk: ya cubierto por el extractor E19 (`extract_novo_detail_fields`) + rotación; verificar cobertura en corridas | en curso | 145 → 10/run (~15 días) |
+| T3 | secihti-mexico-ciencias: ya en el pilot E14; la rotación ahora recorre las 53 | en curso | 10/run |
 | T4 | anii: separar llamados con plazo de instrumentos permanentes; marcar los sin plazo | pendiente | 8 con fecha / 74 activas |
 | T5 | inspeccionar y arreglar: sdde-bogota, fondo-emprender-sena, findeter, idrd, icetex | pendiente | — |
 | T6 | inspeccionar y arreglar: faperj, anp, lundbeck, dfg, usa-gov-challenges, unitar | pendiente | — |
@@ -72,3 +72,4 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 - L3: T1 implementado y testeado (herox).
 - L4: T0 rotación del pilot implementada: antes se enriquecían siempre las mismas 5; ahora cada corrida avanza 5 sobre las faltantes. Beneficia a secihti-mexico-ciencias (53 sin fecha) y a cualquier piloto futuro (novo).
 - L5: T1 verificado en prod (imagen 1cae07e1bfc5). HeroX: 54 activas, 12 con fecha derivada de days_left. Las 42 restantes no publican plazo ni en el listado ni en la ficha (verificado en GEMS: 110 KB sin fecha); quedan con close-date-unknown. No es un hueco del parser.
+- L6: el pilot ya tenía extractores por host para novo (E19) y secihti (E14); el problema era la ventana fija de 5. La rotación (ahora 10/run) los hace avanzar sobre todas las faltantes. No se duplicó extractor.
