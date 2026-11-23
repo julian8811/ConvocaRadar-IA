@@ -59,7 +59,7 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 | T2 | novo-nordisk: ya cubierto por el extractor E19 (`extract_novo_detail_fields`) + rotación; verificar cobertura en corridas | en curso | 145 → 10/run (~15 días) |
 | T3 | secihti-mexico-ciencias: ya en el pilot E14; la rotación ahora recorre las 53 | en curso | 10/run |
 | T4 | anii: separar llamados con plazo de instrumentos permanentes; marcar los sin plazo | pendiente | 8 con fecha / 74 activas |
-| T5 | inspeccionar y arreglar: sdde-bogota, fondo-emprender-sena, findeter, idrd, icetex | pendiente | — |
+| T5 | sdde (parser row-first + labels + `date_within_container`), fondo (ya en pilot E20), idrd/icetex/findeter (sin fecha o bloqueadas) | **hecho** | sdde 43/50 parsean (pasadas; limpiar 44 viejas); idrd 0 fechas en listado; icetex JS; findeter Radware captcha |
 | T6 | inspeccionar y arreglar: faperj, anp, lundbeck, dfg, usa-gov-challenges, unitar | pendiente | — |
 | T7 | fichas con fecha: horizon-europe, erc, mitacs, nsf, canada (formatos) | pendiente | — |
 | T8 | cerrar como "sin plazo publicado" (no action): rhodes, macarthur, knight-hennessy | pendiente | verificar |
@@ -73,3 +73,4 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 - L4: T0 rotación del pilot implementada: antes se enriquecían siempre las mismas 5; ahora cada corrida avanza 5 sobre las faltantes. Beneficia a secihti-mexico-ciencias (53 sin fecha) y a cualquier piloto futuro (novo).
 - L5: T1 verificado en prod (imagen 1cae07e1bfc5). HeroX: 54 activas, 12 con fecha derivada de days_left. Las 42 restantes no publican plazo ni en el listado ni en la ficha (verificado en GEMS: 110 KB sin fecha); quedan con close-date-unknown. No es un hueco del parser.
 - L6: el pilot ya tenía extractores por host para novo (E19) y secihti (E14); el problema era la ventana fija de 5. La rotación (ahora 10/run) los hace avanzar sobre todas las faltantes. No se duplicó extractor.
+- L7: T5. SDDE: selector row-first + labels nuevas + `date_within_container` (evita que una fila sin año tome la fecha de una hermana). 43/50 filas parsean cierre, todas pasadas: las 44 activas viejas requieren limpieza (archivar/actualizar) aparte. Fondo Emprender ya estaba en el pilot E20. IDRD no publica fecha en el listado; ICETEX la carga con JS; Findeter devuelve captcha Radware en la ficha. Sin acción de parser para esos tres.
