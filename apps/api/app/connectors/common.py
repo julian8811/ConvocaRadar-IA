@@ -6,7 +6,7 @@ import re
 import socket
 import time
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import date, datetime
 import unicodedata
 import ipaddress
 from typing import Any, Protocol, cast
@@ -3328,11 +3328,28 @@ def _candidate_needs_detail_enrichment(candidate: OpportunityCandidate) -> bool:
     )
 
 
+def _rotating_slice(items: list, limit: int, seed: int) -> list:
+    """Return *limit* items starting at a seed-derived offset (wrapping).
+
+    Sources re-emit the same candidates every run; taking the first N forever
+    would enrich the same five and never reach the rest. The daily seed makes
+    every item get a turn across runs, without adding state.
+    """
+    total = len(items)
+    if limit <= 0 or total == 0:
+        return []
+    if total <= limit:
+        return list(items)
+    start = seed % total
+    return [items[(start + index) % total] for index in range(limit)]
+
+
 async def enrich_pilot_candidates(
     source_key: str,
     candidates: list[OpportunityCandidate],
     *,
     budget_s: float | None = None,
+    rotation_seed: int | None = None,
 ) -> list[OpportunityCandidate]:
     """Enrich pilot-source candidates from their detail pages.
 
@@ -3360,9 +3377,9 @@ async def enrich_pilot_candidates(
             return await enrich_developmentaid_render(candidates)
         except Exception:
             return candidates
-    enriched = await enrich_candidates_batch(
-        missing[:DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN], budget_s=budget_s
-    )
+    seed = rotation_seed if rotation_seed is not None else date.today().toordinal()
+    batch = _rotating_slice(missing, DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN, seed)
+    enriched = await enrich_candidates_batch(batch, budget_s=budget_s)
     if not enriched:
         return candidates
     by_url: dict[str, OpportunityCandidate] = {}

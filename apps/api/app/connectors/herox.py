@@ -17,11 +17,13 @@ Medido en vivo (2026-11-17) con fetch plano (sin navegador ni token):
 - Cada item trae ``title``, ``url`` (``https://www.herox.com/<slug>``),
   ``creator_title``, ``promo``, ``prize_short``, ``stage_title`` y ``days_left``.
 
-Cierre: el payload **no publica fecha de cierre**, sólo ``days_left`` relativo.
-Convertirlo a fecha sería inventar, así que el candidato sale con
-``close_date=None`` + marca ``close-date-unknown`` y ``days_left`` queda en el
-texto como referencia. La fecha real vive en la ficha y la llena el
-enriquecimiento de detalle del pipeline.
+Cierre: el payload **no publica fecha absoluta**, sólo ``days_left`` relativo.
+Ese valor es dato explícito de la fuente (no prosa), así que se deriva
+``close_date = hoy + days_left`` al momento de la captura y el candidato lleva
+el topic ``close-date-derived``. Si ``days_left`` falta o no es un entero, sale
+``close_date=None`` + marca ``close-date-unknown``. La fecha real de la ficha
+sigue siendo la fuente preferida; la derivada es una aproximación declarada, no
+un invento silencioso.
 
 Política: ``robots.txt`` (205 bytes, ``200 text/plain``) sólo prohíbe patrones de
 afiliados y de ordenación (``.*affiliate-links.*``, ``.*?order_.*``,
@@ -37,6 +39,7 @@ devuelve ``[]`` en vez de candidatos basura.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlparse
 
 import structlog
@@ -172,6 +175,16 @@ def parse_item(item: dict) -> OpportunityCandidate | None:
     promo = clean_text(item.get("promo"))
     prize = clean_text(item.get("prize_short"))
     days_left = item.get("days_left")
+    derived_days = (
+        days_left
+        if isinstance(days_left, int) and not isinstance(days_left, bool) and days_left >= 0
+        else None
+    )
+    close_date = None
+    if derived_days is not None:
+        close_date = datetime.combine(
+            datetime.now(UTC).date() + timedelta(days=derived_days), time.min
+        )
     summary_parts = [
         part
         for part in (
@@ -195,8 +208,12 @@ def parse_item(item: dict) -> OpportunityCandidate | None:
         confidence_score=0.7,
         funding_amount_raw=prize or None,
         external_id=str(item.get("id") or urlparse(url).path.strip("/")),
+        close_date=close_date,
     )
-    return mark_close_unknown(candidate)
+    if close_date is None:
+        return mark_close_unknown(candidate)
+    candidate.topics = [*candidate.topics, "close-date-derived"]
+    return candidate
 
 
 @register(SOURCE_KEY)

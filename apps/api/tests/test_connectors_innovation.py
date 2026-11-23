@@ -22,7 +22,7 @@ Lo que se afirma por fuente:
 from __future__ import annotations
 
 import ast
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -376,12 +376,22 @@ def test_herox_parses_open_challenges(herox_candidates) -> None:
     assert kidney.official_url == "https://www.herox.com/KidneyAI"
 
 
-def test_herox_close_date_is_unknown_not_invented(herox_candidates) -> None:
-    """El payload sólo trae `days_left` relativo: no se convierte en fecha."""
-    for candidate in herox_candidates:
-        assert candidate.close_date is None
-        assert UNKNOWN_TOPIC in candidate.topics
-        assert "close date unknown" in candidate.summary.lower()
+def test_herox_close_date_derived_from_days_left(herox_candidates) -> None:
+    """`days_left` es dato explícito: se deriva la fecha y se marca."""
+    today = datetime.now(UTC).date()
+    kidney = _by_url(herox_candidates, "KidneyAI")
+    assert kidney.close_date is not None
+    assert kidney.close_date.date() == today + timedelta(days=164)
+    assert "close-date-derived" in kidney.topics
+
+    xtech = _by_url(herox_candidates, "xTechIdeaCompetition")
+    assert xtech.close_date is not None
+    assert xtech.close_date.date() == today + timedelta(days=27)
+
+    gems = _by_url(herox_candidates, "GEMSPrize")
+    assert gems.close_date is None
+    assert UNKNOWN_TOPIC in gems.topics
+    assert "close date unknown" in gems.summary.lower()
 
 
 def test_herox_skips_non_open_stages(herox: HeroxConnector) -> None:
