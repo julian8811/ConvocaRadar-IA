@@ -183,6 +183,14 @@ class HtmlConnectorConfig:
     date_labels: list[str]
     """Text labels that precede close dates (e.g. ``["Cierre:", "Deadline:"]``)."""
 
+    date_within_container: bool = False
+    """Read the close date only from the matched item, never from ancestors.
+
+    The generic fallback walks up to the enclosing card so a date rendered next
+    to (not inside) the listing container is still found. On table listings that
+    makes an undated row borrow a sibling row's date. Sources whose date lives
+    inside the row (sdde) set this to True."""
+
     pagination: dict | None = None
     """Optional pagination config.
 
@@ -289,6 +297,7 @@ class HtmlConnectorConfig:
             link_selectors=list(raw["link_selectors"]),
             content_selectors=list(raw["content_selectors"]),
             date_labels=list(raw["date_labels"]),
+            date_within_container=bool(raw.get("date_within_container", False)),
             pagination=pagination,
             detail_enrichment=bool(raw.get("detail_enrichment", False)),
             reject_news=bool(raw.get("reject_news", False)),
@@ -730,7 +739,7 @@ class ConfigurableHtmlConnector:
         # Emit closed/past-deadline rows; soft-pass + reconcile own status.
         card_html = container.html if isinstance(getattr(container, "html", None), str) else None
 
-        if close_date is None and self.config.date_labels:
+        if close_date is None and self.config.date_labels and not self.config.date_within_container:
             labelled_card = self._labelled_close_date(container)
             if labelled_card is not None:
                 close_date, card_node = labelled_card

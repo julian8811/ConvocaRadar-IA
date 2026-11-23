@@ -1910,7 +1910,11 @@ def seed_default_sources(
             ],
             "scraping_frequency": "daily",
             "connector_config": {
-                "list_selectors": ["td", "table tbody tr", "main li", "main p"],
+                # Row-first: medido 2026-11-23, con "td" primero el contenedor
+                # era la celda sin la fecha (0/50 con fecha); con la fila
+                # primero, 43/50 parsean cierre. La fecha del listado es vieja
+                # en su mayoría y la vigencia la cierra; el resto queda None.
+                "list_selectors": ["table tbody tr", "td", "main li", "main p"],
                 "title_selectors": ["a", "h2", "h3"],
                 "link_selectors": [
                     "a[href*='documento']",
@@ -1918,7 +1922,24 @@ def seed_default_sources(
                     "a",
                 ],
                 "content_selectors": ["td", "tr", "main", "article"],
-                "date_labels": ["Cierre:", "Deadline:", "Hasta:"],
+                # Medido 2026-11-23: las filas declaran el cierre como
+                # "Fecha de postulación hasta el 19 de enero de 2027" o
+                # "La fecha límite de postulación es el ...". Las etiquetas
+                # viejas no matcheaban y 44 activas quedaron sin fecha. Una
+                # fecha sin año ("hasta el 20 de diciembre") no se inventa:
+                # queda None.
+                "date_labels": [
+                    "Fecha de postulación hasta el",
+                    "Fecha de postulación del",
+                    "La fecha límite de postulación es el",
+                    "Fecha límite de postulación",
+                    "Cierre:",
+                    "Deadline:",
+                    "Hasta:",
+                ],
+                # La fecha vive en la fila; no caminar a la tabla (una fila sin
+                # año tomaba prestada la fecha de una fila hermana).
+                "date_within_container": True,
                 "detail_enrichment": False,
             },
         },
