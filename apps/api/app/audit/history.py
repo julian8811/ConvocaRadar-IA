@@ -449,6 +449,17 @@ def meets_live_certification(result: SourceAuditResult) -> bool:
 
 
 # ── Veredicto global ─────────────────────────────────────────────────
+def _is_seasonal(source: dict) -> bool:
+    """True when the source declares a seasonal cadence in its config.
+
+    A seasonal source (no calls between windows) is auto-paused after 5 empty
+    runs by design. Reporting that as a P0 failure is a false alarm; the
+    source-level flag lets the audit say "expected pause" instead of "broken".
+    """
+    config = source.get("connector_config")
+    return isinstance(config, dict) and config.get("seasonal") is True
+
+
 def _verdict(source: dict, checks: dict[str, AuditCheckResult]) -> tuple[Verdict, str, list[str], bool]:
     reasons: list[str] = []
     if not source.get("enabled", True):
@@ -457,6 +468,9 @@ def _verdict(source: dict, checks: dict[str, AuditCheckResult]) -> tuple[Verdict
     fails = [c for c in checks.values() if c.status == CheckStatus.FAIL]
     unknowns = [c for c in checks.values() if c.status == CheckStatus.UNKNOWN]
     crit_fail = [c for c in fails if c.dimension in CRITICAL_DIMENSIONS]
+    if bool(source.get("auto_paused")) and _is_seasonal(source):
+        return (Verdict.PENDIENTE, "P3",
+                ["pausa estacional esperada (sin convocatorias en la ventana)"], False)
     if bool(source.get("auto_paused")) or any(
             c.dimension == "estabilidad" and "auto-pausada" in c.detail for c in fails):
         return (Verdict.FALLIDA, "P0", ["auto-pausada"] + [c.detail for c in fails], True)

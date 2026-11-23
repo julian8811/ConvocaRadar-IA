@@ -742,6 +742,49 @@ def _update_opportunity(
     )
 
 
+#: Fields whose change makes the embedding/score worth recomputing. The merge
+#: path runs on every re-emitted call (hundreds/day); bumping last_seen without
+#: touching content must not pay an embedding + scoring pass.
+_FINGERPRINT_FIELDS = (
+    "title",
+    "entity",
+    "country",
+    "region",
+    "language",
+    "summary",
+    "description",
+    "raw_text",
+    "official_url",
+    "application_url",
+    "open_date",
+    "close_date",
+    "funding_amount_value",
+    "funding_amount_raw",
+    "funding_amount_currency",
+    "categories",
+    "topics",
+    "requirements",
+    "documents_required",
+    "evaluation_criteria",
+    "restrictions",
+    "eligible_applicants",
+    "risk_flags",
+    "confidence_score",
+    "status",
+)
+
+
+def _content_fingerprint(opportunity: Opportunity) -> tuple:
+    def _norm(value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            return tuple(value)
+        if hasattr(value, "isoformat"):
+            return value.isoformat()  # type: ignore[union-attr]
+        return value
+
+    return tuple(_norm(getattr(opportunity, field, None)) for field in _FINGERPRINT_FIELDS)
+
+
 async def _update_and_score(
     db: Session,
     opportunity: Opportunity,
@@ -749,8 +792,16 @@ async def _update_and_score(
     normalized_title: str,
     score_org_id: str | None,
 ) -> Opportunity:
-    """Update opportunity, recalculate embedding + score. Embedding is best-effort."""
+    """Update opportunity, recalculate embedding + score. Embedding is best-effort.
+
+    A re-emitted call that changes nothing (only ``last_seen_at`` moves) skips
+    the embedding + scoring pass: the fingerprint before/after the merge is
+    identical. Any real field change keeps the previous behaviour.
+    """
+    before = _content_fingerprint(opportunity)
     _update_opportunity(opportunity, data, normalized_title, db=db)
+    if _content_fingerprint(opportunity) == before:
+        return opportunity
     actual_org_id = opportunity.organization_id or score_org_id
     try:
         await upsert_opportunity_embedding(db, opportunity)

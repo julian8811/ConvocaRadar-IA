@@ -253,3 +253,18 @@ def test_healthy_source_is_operativa():
                  official_url=f"https://example.com/conv/{i}") for i in range(5)]
     res = audit_source(_src(), runs, opps)
     assert res.verdict == Verdict.OPERATIVA
+
+
+def test_seasonal_auto_paused_is_expected_not_fallida():
+    res = audit_source(
+        _src(auto_paused=True, connector_config={"seasonal": True}), [_run(items_found=0)], []
+    )
+    assert res.verdict == Verdict.PENDIENTE
+    assert res.severity == "P3"
+    assert any("estacional" in reason for reason in res.reasons)
+
+
+def test_auto_paused_without_seasonal_stays_p0():
+    res = audit_source(_src(auto_paused=True), [_run(items_found=0)], [])
+    assert res.verdict == Verdict.FALLIDA
+    assert res.severity == "P0"

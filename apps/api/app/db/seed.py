@@ -930,6 +930,9 @@ def seed_default_sources(
             "allowed_domains": ["iadb.org", "www.iadb.org"],
             "scraping_frequency": "daily",
             "connector_config": {
+                # Temporada de calls: la pausa por vacíos es esperada (medido
+                # 2026-11-22: "no open calls"). El auditor la marca estacional.
+                "seasonal": True,
                 "list_selectors": [
                     "article",
                     ".card",
@@ -2336,6 +2339,9 @@ def seed_default_sources(
             "allowed_domains": ["isa.co", "www.isa.co"],
             "scraping_frequency": "daily",
             "connector_config": {
+                # Temporada de calls: la pausa por vacíos es esperada (medido
+                # 2026-11-22: "no open calls"). El auditor la marca estacional.
+                "seasonal": True,
                 "list_selectors": [
                     "article",
                     ".card",
@@ -2965,6 +2971,10 @@ def seed_default_sources(
             "allowed_domains": ["sloan.org", "www.sloan.org"],
             "scraping_frequency": "daily",
             "connector_config": {
+                # Convocatorias por temporada: la pausa por 5 vacíos es
+                # esperada (medido 2026-11-22: "does not currently have any
+                # open calls"). El auditor la trata como estacional, no fallida.
+                "seasonal": True,
                 "list_selectors": [
                     "a[href*='grant']",
                     "a[href*='open-calls']",
