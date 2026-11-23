@@ -55,7 +55,7 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 | ID | Fuente/grupo | Estado | Evidencia |
 |---|---|---|---|
 | T0 | Rotación del pilot de detalle (5/run con seed diaria) para que todas las candidatas tengan turno | **hecho** | `_rotating_slice` + tests |
-| T1 | herox: derivar `days_left` → fecha + topic `close-date-derived` | **hecho** | test de fixture; 72 verdes |
+| T1 | herox: derivar `days_left` → fecha + topic `close-date-derived` | **hecho** | 12/54 con fecha derivada; 42 sin plazo publicado (ficha sin deadline). Drain: 48 updated, dated 0→12 |
 | T2 | novo-nordisk: enriquecimiento de ficha acotado (sin ACF en REST; ficha con "Deadlines") | pendiente | `acf=[]`; ficha 76 KB con fechas |
 | T3 | secihti-mexico-ciencias: fecha desde la ficha o re-point a `/convocatorias/` | pendiente | 0 URLs solapadas con conacyt-mexico |
 | T4 | anii: separar llamados con plazo de instrumentos permanentes; marcar los sin plazo | pendiente | 8 con fecha / 74 activas |
@@ -71,3 +71,4 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
   incluye roturas: el trabajo es de extracción de fecha.
 - L3: T1 implementado y testeado (herox).
 - L4: T0 rotación del pilot implementada: antes se enriquecían siempre las mismas 5; ahora cada corrida avanza 5 sobre las faltantes. Beneficia a secihti-mexico-ciencias (53 sin fecha) y a cualquier piloto futuro (novo).
+- L5: T1 verificado en prod (imagen 1cae07e1bfc5). HeroX: 54 activas, 12 con fecha derivada de days_left. Las 42 restantes no publican plazo ni en el listado ni en la ficha (verificado en GEMS: 110 KB sin fecha); quedan con close-date-unknown. No es un hueco del parser.
