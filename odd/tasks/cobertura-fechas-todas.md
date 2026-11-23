@@ -17,6 +17,11 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
   conector: candidatos, con fecha, y actualización de las filas existentes.
 - **S4 — Sin regresión.** Las fuentes que ya tenían fecha conservan su
   cobertura; el parseo no cambia títulos/URLs existentes.
+- **S6 — Reconciliación.** Una fila activa que su fuente no vio en las
+  últimas 3 corridas exitosas consecutivas se **archiva** (nunca se borra).
+  No cuentan las corridas `skipped` (DOM sin cambios) ni `failed`; una fila
+  con `close_date` futura no se archiva por esta vía (sigue abierta por su
+  propio dato). El archivo es reversible (`archived_at`).
 - **S5 — Meta de cobertura.** ≥80% de las oportunidades **activas** de fuentes
   que publican fecha; 100% de las que publican fecha en el listado.
 
@@ -64,6 +69,7 @@ Rama: `prod-produccion` · Runner: `apps/api/.venv-sys/bin/python -m pytest`.
 | T6 | inspección: faperj/lundbeck/secihti ya tienen tests propios; **anp, dfg, climateworks, macarthur, knight-hennessy, idrd, usa-gov son páginas de navegación/portada**, no listados de convocatorias con plazo | **hecho (diagnóstico)** | ver L9 |
 | T7 | fichas/API: `erc-calls` (F&T) hoy da 0 abiertas — no hay llamados ERC abiertos en 2026-11 (verificado en la API); `erc-grants` es el listado de navegación heredado; horizon/msca/creative usan el mismo conector F&T | **hecho (diagnóstico)** | ver L10 |
 | T8 | cerrar como "sin plazo publicado": unwomen (sin ninguna fecha), rhodes/macarthur/knight-hennessy (páginas de programa) | **hecho (clasificación)** | no se inventa fecha; quedan `close-date-unknown` |
+| T9 | reconciliación de filas no vistas: archivar (nunca borrar) una oportunidad activa ausente en 3 corridas exitosas consecutivas de su fuente; nunca archivar por esta vía una fila con `close_date` futura; `skipped`/`failed` no cuentan | pendiente | test de fixture + hook en runner |
 
 ## Log
 

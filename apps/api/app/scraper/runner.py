@@ -23,6 +23,7 @@ _struct_logger = structlog.get_logger(__name__)
 from app.schemas import OpportunityCreate
 from app.scraper.dom_monitor import compute_listing_hash
 from app.scraper.errors import ErrorType, classify_error
+from app.scraper.reconcile import archive_unseen_opportunities
 from app.scraper.pending import (
     PENDING_DRAIN_SECONDS,
     drain_pending,
@@ -1138,6 +1139,27 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         db.flush()
 
         _finalize_run(db, run, task, source, opportunities, created, updated, failed, scrape_stats)
+        # Reconciliación: una fila que la fuente dejó de listar no puede quedar
+        # activa para siempre (41 filas SDDE, 2026-11-23). Sólo cuentan las
+        # corridas exitosas; un tick con DOM sin cambios o una corrida fallida
+        # no prueban que la convocatoria desapareció.
+        if run.status == "success":
+            try:
+                archived_unseen = archive_unseen_opportunities(db, source)
+            except Exception as exc:  # nunca romper la corrida por esto
+                archived_unseen = 0
+                _struct_logger.warning(
+                    "reconcile_unseen_failed", source_key=source.key, error=str(exc)
+                )
+            if archived_unseen:
+                run.logs = [
+                    *run.logs,
+                    {
+                        "level": "info",
+                        "message": "reconciliation archived unseen rows",
+                        "archived": archived_unseen,
+                    },
+                ]
         _dur = time.monotonic() - _t0
         _struct_logger.info(
             "scraper_source_complete",
