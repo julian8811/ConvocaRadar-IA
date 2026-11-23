@@ -215,20 +215,20 @@ class TestGrantsGovRenderLlm:
 
 class TestPilotHookScoping:
     @pytest.mark.asyncio
-    async def test_pilot_hook_runs_render_llm_for_grants_gov(self, monkeypatch):
-        """enrich_pilot_candidates('grants-gov') gap-fills shells via render+LLM."""
+    async def test_pilot_hook_skips_grants_gov(self, monkeypatch):
+        """grants-gov left the pilot: search2 already carries close_date and the
+        Playwright detail walk cost ~220 s per run (measured 2026-11-23)."""
         from app.connectors.common import enrich_pilot_candidates
 
-        shell = "<html><head></head><body><div id='root'></div></body></html>"
-        mock_fetch = AsyncMock(return_value=("https://www.grants.gov/x", shell, "text/html"))
+        mock_fetch = AsyncMock(side_effect=RuntimeError("must not fetch"))
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", mock_fetch)
         mock_render = _mock_render(monkeypatch)
-        _mock_llm(monkeypatch)
 
         (result,) = await enrich_pilot_candidates("grants-gov", [_grants_candidate()])
 
-        assert result.funding_amount_value == 500000.0
-        mock_render.assert_awaited()
+        assert result.funding_amount_value is None
+        mock_render.assert_not_awaited()
+        mock_fetch.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_pilot_hook_never_renders_other_sources(self, monkeypatch):

@@ -3250,7 +3250,10 @@ DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN: int = 5
 
 DETAIL_ENRICHMENT_PILOT_KEYS: frozenset[str] = frozenset(
     {
-        "grants-gov",
+        # grants-gov NO: el conector ya publica close_date en el 100% de las
+        # filas (search2) y su enriquecimiento de ficha por Playwright costaba
+        # ~220 s por corrida (medido 2026-11-23), muy por encima del budget de
+        # 180 s. El gap-fill de funding tiene su propio XHR acotado.
         "minciencias",
         "innpulsa",
         "fapesp-brasil",
