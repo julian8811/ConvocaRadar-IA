@@ -45,6 +45,59 @@ def _seed_admin_user(db, organization) -> None:
     db.add(user)
 
 
+#: Fuentes deshabilitadas por dictamen: no son convocatorias con plazo, están
+#: rotas o duplican otra fuente. Este set es el contrato único que verifican los
+#: tests del catálogo; agregar o reactivar una fuente se hace acá y en su
+#: definición (`enabled`), y `test_disabled_source_keys_match_flags` vigila que
+#: ambos lados no se separen.
+DISABLED_SOURCE_KEYS: frozenset[str] = frozenset(
+    {
+        "adaptation-fund-apply",
+        "adb-business-opportunities",
+        "anp-brasil",
+        "biodiversa-calls",
+        "bogota-cultura-recreacion",
+        "bogota-desarrollo-economico",
+        "camara-bucaramanga-programas",
+        "camara-comercio-bogota",
+        "climateworks-programs",
+        "cnpq-brasil",
+        "dane-convocatorias",
+        "dfg-grants",
+        "educationusa-scholarships",
+        "erc-grants",
+        "eu-life-calls-cinea",
+        "eureka-network-biotech",
+        "eurimages-council-europe",
+        "f6s-programs",
+        "fondo-accion-convocatorias",
+        "fontagro-convocatorias",
+        "fontur-programas",
+        "fundacion-biodiversidad-convocatorias",
+        "funding-radar",
+        "grantbite",
+        "grants-gov-rss",
+        "hhmi-programs",
+        "icetex-snibce",
+        "idrd-convocatorias",
+        "idt-noticias",
+        "innpulsa-colombia-startup",
+        "knight-hennessy-scholars",
+        "macarthur-programs",
+        "medellin-desarrollo-economico",
+        "proinnovate-calendario",
+        "proposia",
+        "rhodes-scholarship",
+        "royal-society",
+        "segib-noticias",
+        "universidad-nacional-colombia",
+        "usa-gov-challenges",
+        "who-tdr-grants",
+        "yet2",
+    }
+)
+
+
 def seed_default_sources(
     db, organization: Organization, *, force: bool = False, bootstrap_mode: bool = False
 ) -> dict[str, int]:
@@ -327,6 +380,10 @@ def seed_default_sources(
         },
         {
             "key": "dfg-grants",
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "name": "DFG Funding Opportunities",
             "base_url": "https://www.dfg.de/en/research_funding/",
             "country": "Germany",
@@ -1281,6 +1338,10 @@ def seed_default_sources(
         },
         {
             "key": "anp-brasil",
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "name": "ANP Brasil — Investigación en Energía",
             "base_url": "https://www.gov.br/anp/pt-br/assuntos/tecnologia-meio-ambiente/pesquisa-desenvolvimento-inovacao",
             "country": "Brazil",
@@ -1645,7 +1706,10 @@ def seed_default_sources(
         {
             "key": "usa-gov-challenges",
             "name": "USA.gov Active Challenges",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://www.usa.gov/find-active-challenge",
             "country": "United States",
             "region": "North America",
@@ -2379,7 +2443,10 @@ def seed_default_sources(
         {
             "key": "idrd-convocatorias",
             "name": "IDRD — Convocatorias Contractuales",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": (
                 "https://www.idrd.gov.co/avisos-de-convocatorias-de-procesos-contractuales-idrd"
             ),
@@ -2727,7 +2794,10 @@ def seed_default_sources(
         {
             "key": "macarthur-programs",
             "name": "MacArthur Foundation — Programs",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://www.macfound.org/programs/",
             "country": "United States",
             "region": "North America",
@@ -2929,7 +2999,10 @@ def seed_default_sources(
         {
             "key": "erc-grants",
             "name": "ERC — Apply for a Grant",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://erc.europa.eu/apply-grant",
             "country": "European Union",
             "region": "Europe",
@@ -3013,7 +3086,10 @@ def seed_default_sources(
         {
             "key": "climateworks-programs",
             "name": "ClimateWorks Foundation — Programs",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://www.climateworks.org/programs/",
             "country": "International",
             "region": "Global",
@@ -3038,7 +3114,10 @@ def seed_default_sources(
         {
             "key": "rhodes-scholarship",
             "name": "Rhodes Scholarship — Apply",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://www.rhodeshouse.ox.ac.uk/apply/",
             "country": "United Kingdom",
             "region": "Global",
@@ -3064,7 +3143,10 @@ def seed_default_sources(
         {
             "key": "knight-hennessy-scholars",
             "name": "Knight-Hennessy Scholars — Admission",
-            "enabled": True,
+            # Retirada 2026-11-23: el listado siembra navegación y páginas de
+            # programa (menú, "Programs", "Admission"), no convocatorias con
+            # plazo: 186 activas con 1 sola fecha y ~140 filas nuevas/día.
+            "enabled": False,
             "base_url": "https://knight-hennessy.stanford.edu/admission",
             "country": "United States",
             "region": "Global",

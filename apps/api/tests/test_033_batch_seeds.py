@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
+from app.db.seed import DISABLED_SOURCE_KEYS
 
 BATCH_KEYS = (
     "idartes-pde-portafolio-2026",
@@ -21,7 +22,7 @@ BATCH_KEYS = (
 
 BATCH_URLS = {
     "idartes-pde-portafolio-2026": (
-        "https://www.idartes.gov.co/es/convocatorias/estimulos/portafolio-2026"
+        "https://fomento.cultured.gov.co/api/convocatorias_publicadas"
     ),
     "fondo-mujer-beneficiarias": (
         "https://fondomujer.gov.co/convocatorias-beneficiarias-fondo-mujer-libre-y-productiva/"
@@ -57,6 +58,9 @@ def test_033_keys_enabled_colombia():
     for key in BATCH_KEYS:
         assert key in defs, f"missing {key}"
         definition = defs[key]
+        if key in DISABLED_SOURCE_KEYS:
+            assert definition.get("enabled", True) is False
+            continue
         assert definition.get("enabled", True) is True
         assert definition["country"] == "Colombia"
         assert definition["base_url"] == BATCH_URLS[key]
@@ -67,18 +71,14 @@ def test_catalog_fully_enabled():
     defs = _seed_definitions_by_key()
     # Deshabilitadas por dictamen: 5 de la tanda 041 (gate X3, issue #62) +
     # idt-noticias (E13) + segib-noticias y cnpq-brasil (auditoría noticieros 2026-10-15; ver test_038/test_034).
-    assert {k for k, d in defs.items() if d.get("enabled", True) is False} == {
-        "idt-noticias",
-        "fontagro-convocatorias",
-        "fundacion-biodiversidad-convocatorias",
-        "eu-life-calls-cinea",
-        "biodiversa-calls",
-        "fondo-accion-convocatorias",
-        "segib-noticias",
-        "cnpq-brasil",
-        "grants-gov-rss",
-    }
+    assert {k for k, d in defs.items() if d.get("enabled", True) is False} == set(DISABLED_SOURCE_KEYS)
     assert len(defs) >= 144
+
+
+# Re-apuntadas después de la tanda: el conector cambia con la plataforma.
+FACTORY_OVERRIDES = {
+    "idartes-pde-portafolio-2026": "CulturedConvocatoriasConnector",
+}
 
 
 def test_factory_configurable_html_for_033():
@@ -90,4 +90,5 @@ def test_factory_configurable_html_for_033():
             "html",
             connector_config=defs[key]["connector_config"],
         )
-        assert connector.__class__.__name__ == "ConfigurableHtmlConnector"
+        expected = FACTORY_OVERRIDES.get(key, "ConfigurableHtmlConnector")
+        assert connector.__class__.__name__ == expected, key

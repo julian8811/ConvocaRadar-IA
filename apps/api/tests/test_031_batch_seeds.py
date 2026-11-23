@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
+from app.db.seed import DISABLED_SOURCE_KEYS
 
 BATCH_KEYS = (
     "moore-grant-opportunities",
@@ -61,6 +62,9 @@ def test_031_keys_enabled_with_config():
     for key in BATCH_KEYS:
         assert key in defs, f"missing {key}"
         definition = defs[key]
+        if key in DISABLED_SOURCE_KEYS:
+            assert definition.get("enabled", True) is False
+            continue
         assert definition.get("enabled", True) is True
         assert definition["base_url"] == BATCH_URLS[key]
         assert definition["source_type"] == "html"
@@ -76,17 +80,7 @@ def test_catalog_fully_enabled():
     disabled = [k for k, d in defs.items() if d.get("enabled", True) is False]
     # Deshabilitadas por dictamen: 5 de la tanda 041 (gate X3, issue #62) +
     # idt-noticias (E13) + segib-noticias y cnpq-brasil (auditoría noticieros 2026-10-15; ver test_038/test_034).
-    assert set(disabled) == {
-        "idt-noticias",
-        "fontagro-convocatorias",
-        "fundacion-biodiversidad-convocatorias",
-        "eu-life-calls-cinea",
-        "biodiversa-calls",
-        "fondo-accion-convocatorias",
-        "segib-noticias",
-        "cnpq-brasil",
-        "grants-gov-rss",
-    }
+    assert set(disabled) == set(DISABLED_SOURCE_KEYS)
     assert len(defs) >= 128
 
 

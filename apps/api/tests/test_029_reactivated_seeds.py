@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
+from app.db.seed import DISABLED_SOURCE_KEYS
 
 REACTIVATED = {
     "innpulsa-colombia-startup": {
@@ -25,7 +26,7 @@ REACTIVATED = {
         "connector": "ConfigurableHtmlConnector",
     },
     "minagricultura-convocatorias": {
-        "url": "https://www.minagricultura.gov.co/",
+        "url": "https://www.minagricultura.gov.co/convocatorias",
         "source_type": "html",
         "needs_config": True,
         "connector": "ConfigurableHtmlConnector",
@@ -100,7 +101,8 @@ def test_all_reactivated_keys_enabled_with_urls():
     for key, meta in REACTIVATED.items():
         assert key in defs, f"missing {key}"
         definition = defs[key]
-        assert definition.get("enabled", True) is True, f"{key} must be enabled"
+        expected_enabled = key not in DISABLED_SOURCE_KEYS
+        assert definition.get("enabled", True) is expected_enabled, f"{key} enabled mismatch"
         assert definition["base_url"] == meta["url"], f"{key} URL mismatch"
         assert definition["source_type"] == meta["source_type"]
         if meta["needs_config"]:
@@ -115,19 +117,7 @@ def test_all_reactivated_keys_enabled_with_urls():
 # verified) + quarantined (grants-gov-rss, cnpq-brasil, segib-noticias,
 # idt-noticias). Precedent: 039/040 pins were bumped the same way when the
 # catalog intentionally grew (211 keys). Any OTHER disabled seed fails.
-EXPECTED_DISABLED = sorted(
-    [
-        "grants-gov-rss",
-        "cnpq-brasil",
-        "segib-noticias",
-        "idt-noticias",
-        "fontagro-convocatorias",
-        "fundacion-biodiversidad-convocatorias",
-        "eu-life-calls-cinea",
-        "biodiversa-calls",
-        "fondo-accion-convocatorias",
-    ]
-)
+EXPECTED_DISABLED = sorted(DISABLED_SOURCE_KEYS)
 
 
 def test_no_seed_definition_is_disabled():

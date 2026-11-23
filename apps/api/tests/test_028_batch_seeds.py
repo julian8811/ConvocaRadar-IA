@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
+from app.db.seed import DISABLED_SOURCE_KEYS
 
 ENABLE_KEYS = (
     "world-bank-procurement",
@@ -101,7 +102,8 @@ def test_new_keys_present_enabled_with_config():
     for key in NEW_KEYS:
         assert key in defs, f"missing seed definition: {key}"
         definition = defs[key]
-        assert definition.get("enabled", True) is True, f"{key} must be enabled=true"
+        expected_enabled = key not in DISABLED_SOURCE_KEYS
+        assert definition.get("enabled", True) is expected_enabled, f"{key} enabled mismatch"
         assert definition["base_url"] == NEW_URLS[key], f"{key} base_url mismatch"
         assert definition["source_type"] == "html"
         domains = definition.get("allowed_domains") or []
