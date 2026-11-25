@@ -3,6 +3,9 @@ import path from "node:path";
 
 let nextConfig: NextConfig = {
   basePath: "/observatorio",
+  experimental: {
+    agentUpgrade: "security",
+  } as any,
   skipTrailingSlashRedirect: true,
   // Standalone output: produces a self-contained server at .next/standalone with
   // only the deps the app actually needs, ideal for slim Docker images.
