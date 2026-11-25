@@ -49,6 +49,52 @@ let nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        destination: "/observatorio/reports",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/login",
+        destination: "/observatorio/login",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/reports/:path*",
+        destination: "/observatorio/reports/:path*",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/opportunities/:path*",
+        destination: "/observatorio/opportunities/:path*",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/dashboard/:path*",
+        destination: "/observatorio/dashboard/:path*",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/sources/:path*",
+        destination: "/observatorio/sources/:path*",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/settings/:path*",
+        destination: "/observatorio/settings/:path*",
+        basePath: false,
+        permanent: false,
+      },
+    ];
+  },
   // Browser traffic can use a same-origin public URL such as /api/v1, while
   // the Next.js server always proxies to the private Docker-network endpoint.
   // Keeping the two concerns separate prevents Docker hostnames from leaking
