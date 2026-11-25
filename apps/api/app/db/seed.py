@@ -2489,18 +2489,27 @@ def seed_default_sources(
             "allowed_domains": ["secihti.mx", "www.secihti.mx", "secihti.gob.mx"],
             "scraping_frequency": "daily",
             "connector_config": {
+                # A single call lives at ``/convocatoria/``; the site also
+                # publishes ``/convocatoria_categoria/`` indexes and
+                # ``/estatus-convocatoria/`` filters. ``href*='convocatoria'``
+                # matched all three, so 44 of 50 candidates per scrape were
+                # navigation pages and their dates were read off an index.
+                # ``href*='/convocatoria/'`` keeps the leaf and drops both
+                # aggregator shapes (checked 2026-11-25 against the live
+                # listing: 50 candidates / 6 calls before, 10 calls after).
                 "list_selectors": [
+                    "a[href*='/convocatoria/']",
                     "a[href*='/evento/']",
-                    "a[href*='convocatoria']",
-                    "article",
-                    "h2 a",
-                    "h3 a",
                 ],
                 "title_selectors": ["a", "h2", "h3"],
                 "link_selectors": ["a"],
                 "content_selectors": ["main", "article", "a"],
                 "date_labels": ["Cierre:", "Deadline:", "Hasta:"],
                 "detail_enrichment": False,
+                # The page's JSON-LD describes the collection, not a call, so
+                # embedded extraction emitted the index page itself as an
+                # opportunity.
+                "embedded_json": False,
             },
         },
         {
@@ -2515,17 +2524,19 @@ def seed_default_sources(
             "allowed_domains": ["secihti.mx", "www.secihti.mx", "secihti.gob.mx"],
             "scraping_frequency": "daily",
             "connector_config": {
+                # Same defect class as ``secihti-mexico-ciencias``:
+                # ``href*='becas-al-extranjero'`` also matches the
+                # ``/convocatoria_categoria/becas-al-extranjero/`` index.
                 "list_selectors": [
-                    "a[href*='becas-al-extranjero']",
+                    "a[href*='/convocatoria/becas-al-extranjero/']",
                     "a[href*='/evento/']",
-                    "article",
-                    "h2 a",
                 ],
                 "title_selectors": ["a", "h2", "h3"],
                 "link_selectors": ["a"],
                 "content_selectors": ["main", "a"],
                 "date_labels": ["Cierre:", "Deadline:", "Hasta:"],
                 "detail_enrichment": False,
+                "embedded_json": False,
             },
         },
         {
