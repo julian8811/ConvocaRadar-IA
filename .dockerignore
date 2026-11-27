@@ -30,8 +30,13 @@ test_storage/
 *.sqlite3
 
 # Node / build artefacts
+# Nested patterns are required: a bare "node_modules" only matches the build
+# context root, so apps/web/node_modules would still be copied and would
+# overwrite the pnpm-created symlinks inside the builder stage.
 node_modules
+**/node_modules
 .next
+**/.next
 out/
 build/
 dist/
