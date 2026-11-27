@@ -1,12 +1,19 @@
-﻿services:
+services:
   postgres:
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: convocaradar
       POSTGRES_USER: convocaradar
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?must be set}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -16,18 +23,32 @@
       retries: 5
 
   minio:
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?must be set}
     ports:
-      - "9004:9000"
-      - "9005:9001"
+      - "127.0.0.1:9004:9000"
+      - "127.0.0.1:9005:9001"
     volumes:
       - minio-data:/data
 
   api:
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -45,7 +66,7 @@
       THROTTLE_MAX_PER_DAY: "400"
       SCHEDULER_ENABLED: "false"
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live', timeout=5)"]
       interval: 30s
@@ -59,6 +80,12 @@
         condition: service_started
 
   worker:
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -91,6 +118,12 @@
     restart: unless-stopped
 
   backup:
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     # Nightly pg_dump sidecar (03:30 UTC, see scripts/crontab-backup).
     # Client major version MUST match the server (pg_dump 16 <-> pg16):
     # apps/backup/Dockerfile starts from postgres:16-alpine.
@@ -131,6 +164,13 @@
 
 
   web:
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -144,7 +184,7 @@
       # Host port configurable via WEB_PORT (default 3002) to avoid collision
       # with other projects that occupy 3000 (e.g. CEITTO on 3000).
       # Contenedor siempre escucha en 3000 interno.
-      - "${WEB_PORT:-3002}:3000"
+      - "127.0.0.1:${WEB_PORT:-3002}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/observatorio/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
