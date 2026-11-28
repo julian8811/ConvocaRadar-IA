@@ -1,0 +1,4 @@
+# Brand assets are source files, not local artifacts: the root .gitignore
+# ignores *.png, but the report generator ships this square shield and
+# prefers it over the embedded fallback (app/services/export.py).
+!favicon.png

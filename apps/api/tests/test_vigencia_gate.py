@@ -1,14 +1,16 @@
-"""T2 (vigencia): central gate rejects candidates without a future close_date.
+"""T2 (vigencia): central gate accepts candidates without a parseable close_date.
 
-S1/S3: no se registran convocatorias sin vigencia verificada con fecha de
-cierre. The gate runs inside ``_scrape_candidates`` after pilot detail
-enrichment + connector validate (post-enrichment by construction), before
-append: missing close_date or past close_date → rejected with quarantine
-reason ``sin_fecha`` (classifier maps the deadline marker) + stats counter
-``vigencia_rejected``. LLM payload enrichment downstream never sees them
-(dates-by-LLM proved unreliable: phantom funding/dates, L4 падение).
+S1/S3: no se registran convocatorias declaradas vencidas por la fuente. La
+política vigente (revisada 2026-11-13, commit 86918454) corre dentro de
+``_scrape_candidates`` después del pilot detail enrichment + connector
+validate: una ``close_date`` en el pasado → rechazada con cuarentena razón
+``sin_fecha`` (el classifier mapea el marcador de deadline) y contador
+``vigencia_rejected``; una fecha **ausente o no parseable** → aceptada como
+no verificada con ``confidence_score`` 0.3 y contador ``unverified_accepted``.
+LLM payload enrichment downstream nunca ve las vencidas (dates-by-LLM proved
+unreliable: phantom funding/dates, L4 caída).
 
-RED: fails while the gate does not exist (all three dated cases persist).
+RED: falla mientras la fecha ausente se rechace o la vencida no se cuente.
 """
 
 from __future__ import annotations
@@ -124,13 +126,15 @@ class TestVigenciaGate:
         opportunities, _ = await _run(db, _fake_connector([future]), monkeypatch)
         assert len(opportunities) == 1
 
-    async def test_missing_close_rejected_with_quarantine(self, db, _no_network, monkeypatch):
+    async def test_missing_close_accepted_as_unverified(self, db, _no_network, monkeypatch):
         nodate = _candidate("Convocatoria sin fecha", None)
         opportunities, stats = await _run(db, _fake_connector([nodate]), monkeypatch)
-        assert opportunities == []
-        assert stats.get("vigencia_rejected") == 1
+        assert len(opportunities) == 1
+        assert opportunities[0].confidence_score == 0.3
+        assert stats.get("vigencia_rejected") == 0
+        assert stats.get("unverified_accepted") == 1
         reasons = [q.get("reason") for q in stats.get("quarantine", [])]
-        assert "sin_fecha" in reasons
+        assert "sin_fecha" not in reasons
 
     async def test_past_close_rejected(self, db, _no_network, monkeypatch):
         old = _candidate("Convocatoria 2021", _now() - timedelta(days=30))
@@ -145,5 +149,6 @@ class TestVigenciaGate:
             _candidate("Vencida", _now() - timedelta(days=5)),
         ]
         opportunities, stats = await _run(db, _fake_connector(mixed), monkeypatch)
-        assert len(opportunities) == 1
-        assert stats.get("vigencia_rejected") == 2
+        assert len(opportunities) == 2
+        assert stats.get("vigencia_rejected") == 1
+        assert stats.get("unverified_accepted") == 1

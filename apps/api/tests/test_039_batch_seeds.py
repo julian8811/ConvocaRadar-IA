@@ -5,8 +5,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from sqlalchemy import delete
-
 from app.connectors.configurable_html import HtmlConnectorConfig
 from app.connectors.factory import connector_for
 
@@ -70,17 +68,20 @@ def _seed_definitions_by_key() -> dict[str, dict]:
     raise AssertionError("source_definitions not found")
 
 
-LATER_DISABLED = {"eurimages-council-europe"}
+LATER_DISABLED = set()
 
 
 def test_039_keys_enabled_and_configurable():
+    # El contrato autoritativo de habilitación vive en app.db.seed: una fuente
+    # deshabilitada por dictamen posterior (p.ej. eurimages-council-europe,
+    # 860ead1b) queda fuera del set y no se exige habilitada acá.
+    from app.db.seed import DISABLED_SOURCE_KEYS
+
     defs = _seed_definitions_by_key()
     for key in HTML_BATCH_KEYS:
         assert key in defs, f"missing {key}"
         definition = defs[key]
-        # `eurimages-council-europe` se deshabilitó después de esta tanda
-        # (860ead1b, auditoría); su habilitación ya no es el contrato de acá.
-        if key not in LATER_DISABLED:
+        if key not in DISABLED_SOURCE_KEYS:
             assert definition.get("enabled", True) is True, f"{key} not enabled"
         # Monitoreo diario total 2026-10-15: todas las habilitadas a daily.
         assert definition["scraping_frequency"] == "daily"
@@ -146,9 +147,7 @@ def test_039_sicon_allowed_domain():
     sicon = defs["sicon-bogota-estimulos"]
     assert "fomento.cultured.gov.co" in sicon["allowed_domains"]
     assert "cultured.gov.co" in sicon["allowed_domains"]
-    connector = connector_for(
-        "sicon-bogota-estimulos", sicon["base_url"], "api"
-    )
+    connector = connector_for("sicon-bogota-estimulos", sicon["base_url"], "api")
     assert connector.__class__.__name__ == "CulturedBogotaConnector"
     for key in HTML_BATCH_KEYS:
         if key == "sicon-bogota-estimulos":
@@ -165,7 +164,7 @@ def test_039_sicon_allowed_domain():
 def test_039_tier_experimental():
     defs = _seed_definitions_by_key()
     # _assign_tier returns experimental for these 8 (not in strategic/complementary)
-    from app.db.seed import seed_default_sources
+    from app.db.seed import seed, seed_default_sources
 
     # Verify via direct call of internal logic by inspecting file tiers sets
     seed_path = Path(__file__).resolve().parents[1] / "app" / "db" / "seed.py"
@@ -178,13 +177,14 @@ def test_039_tier_experimental():
     # Runtime check: create org and seed, verify tier
     import uuid
 
-    from sqlalchemy import select
+    from sqlalchemy import select, update
 
     from app.db.session import SessionLocal, create_all
     from app.models import Organization, Source
 
     create_all()
     db = SessionLocal()
+    org = None
     try:
         slug = f"pr039-tier-{uuid.uuid4().hex[:6]}"
         org = Organization(slug=slug, name="Tier Check", type="university", country="Colombia")
@@ -197,9 +197,16 @@ def test_039_tier_experimental():
             src = db.scalar(select(Source).where(Source.key == key))
             assert src is not None, f"source {key} not in DB after seed"
             assert src.tier == "experimental", f"{key} tier {src.tier} != experimental"
-        # cleanup
-        db.execute(delete(Source).where(Source.key.in_(list(BATCH_KEYS))))
-        db.delete(org)
-        db.commit()
     finally:
+        # The temp org claims every unowned source. Hand the shared catalog
+        # back before dropping it: deleting the org with sources still owned
+        # would leave them pointing at a missing organization and invisible
+        # to the app's org-scoped listing. seed() restores the shared state.
+        if org is not None:
+            db.execute(
+                update(Source).where(Source.organization_id == org.id).values(organization_id=None)
+            )
+            db.delete(org)
+            db.commit()
         db.close()
+        seed()

@@ -56,9 +56,7 @@ class TestGrantsGovForecastFetch:
             captured["method"] = kwargs.get("method")
             return (url, _search2_content([_forecast_hit()]), "application/json")
 
-        with patch(
-            "app.connectors.grants_gov.fetch_httpx_text", side_effect=fake_fetch
-        ):
+        with patch("app.connectors.grants_gov.fetch_httpx_text", side_effect=fake_fetch):
             raw = await GrantsGovForecastConnector().fetch()
 
         assert captured["url"] == "https://api.grants.gov/v1/api/search2"
@@ -82,9 +80,7 @@ class TestGrantsGovForecastParse:
         candidates = await GrantsGovForecastConnector().parse(raw)
         assert len(candidates) == 1
         assert candidates[0].title == "Forecasted Research Grant"
-        assert candidates[0].official_url == (
-            "https://www.grants.gov/search-results-detail/351001"
-        )
+        assert candidates[0].official_url == ("https://www.grants.gov/search-results-detail/351001")
 
     @pytest.mark.asyncio
     async def test_parse_empty_hits_returns_empty_without_network(self):
@@ -96,18 +92,32 @@ class TestGrantsGovForecastParse:
             content=_search2_content([]),
             content_type="application/json",
         )
-        with patch(
-            "app.connectors.grants_gov.fetch_httpx_text",
-            new_callable=AsyncMock,
-        ) as mock_fetch:
+        with (
+            patch(
+                "app.connectors.grants_gov.fetch_httpx_text",
+                new_callable=AsyncMock,
+            ) as mock_fetch,
+            patch(
+                "app.connectors.simpler_grants.fetch_httpx_text",
+                new_callable=AsyncMock,
+            ) as mock_fallback,
+        ):
             # Empty hits fall back to the simpler search page; mock it empty.
+            # The fallback lives in simpler_grants, so patching only the
+            # grants_gov symbol left the real network call in place.
             mock_fetch.return_value = (
+                "https://simpler.grants.gov/search",
+                "<html><body><p>No results</p></body></html>",
+                "text/html",
+            )
+            mock_fallback.return_value = (
                 "https://simpler.grants.gov/search",
                 "<html><body><p>No results</p></body></html>",
                 "text/html",
             )
             candidates = await GrantsGovForecastConnector().parse(raw)
         assert candidates == []
+        mock_fallback.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_validate_accepts_grants_gov_detail_url(self):
@@ -149,9 +159,7 @@ class TestGrantsGovOperativeUnchanged:
             captured["payload"] = kwargs.get("payload")
             return (url, _search2_content([_posted_hit()]), "application/json")
 
-        with patch(
-            "app.connectors.grants_gov.fetch_httpx_text", side_effect=fake_fetch
-        ):
+        with patch("app.connectors.grants_gov.fetch_httpx_text", side_effect=fake_fetch):
             await GrantsGovConnector().fetch()
 
         statuses = str(captured["payload"].get("oppStatuses", ""))

@@ -23,10 +23,13 @@ def _enabled(db) -> list[Source]:
 
 
 def _set_hashes(db, sources: list[Source], value: str = "hash") -> None:
+    # Flush only: these tests mutate the shared seeded catalog, so the
+    # per-test ``rollback`` must be able to undo it (a commit here leaked
+    # dom_hash/selector_failures into every later test in the session).
     for source in sources:
         source.dom_hash = value
         source.selector_failures = 2
-    db.commit()
+    db.flush()
 
 
 def test_slice_index_is_stable_and_uses_every_bucket() -> None:

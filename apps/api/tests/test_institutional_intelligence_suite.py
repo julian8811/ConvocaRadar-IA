@@ -527,7 +527,7 @@ def test_pillar5_selector_diagnostics_and_post_award(ctx):
             name="Fuente HTML Diagnóstico",
             country="Colombia",
             region="LatAm",
-            category="ciencia",
+            category=["ciencia"],
             source_type=SourceType.html.value,
             base_url="https://fuente.example.org/convocatorias",
             allowed_domains=["fuente.example.org"],
