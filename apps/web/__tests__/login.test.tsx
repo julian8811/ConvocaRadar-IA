@@ -33,7 +33,10 @@ vi.mock("lucide-react", () => ({
 // Mock API module
 vi.mock("@/lib/api", () => ({
   API_URL: "http://test.local/api/v1",
-  api: { login: vi.fn().mockResolvedValue({ access_token: "test-token" }) },
+  api: {
+    login: vi.fn().mockResolvedValue({ access_token: "test-token" }),
+    ssoConfig: vi.fn().mockResolvedValue({ enabled: false, provider: "", allowed_domains: [], login_url: null }),
+  },
   setToken: vi.fn(),
   getToken: vi.fn(() => null),
 }));

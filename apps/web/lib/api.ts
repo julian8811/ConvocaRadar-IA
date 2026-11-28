@@ -2,24 +2,54 @@ import type {
   AdminMetrics,
   Alert,
   AuditLog,
+  AutoFetchTdrResult,
+  CalendarEvent,
+  ChecklistItem,
   DashboardSummary,
+  EligibilityCheck,
+  EndorsementRequest,
+  ExternalPartner,
   Faculty,
+  FacultyBulletinResult,
   FacultyProfile,
   HealthRead,
+  InstitutionalAsset,
   InstitutionalAxis,
+  NetworkImportResult,
+  NotificationsFeed,
   Opportunity,
+  OpportunityCompareItem,
   OpportunityDocument,
   OpportunityList,
+  OpportunityMatch,
+  OpportunityNote,
+  OpportunityQaResponse,
+  OpportunityRevision,
   OpportunityScore,
   OpportunitySemanticList,
+  OrgMemberInviteResult,
+  OrgMember,
+  PipelineBoardResponse,
   PipelineRead,
+  PostAwardRecord,
+  ProposalBudget,
+  ProposalDraft,
+  QuarantineReport,
+  RecommendedTeam,
   Report,
+  ReportShareLink,
+  ResearchGroup,
+  RoiSummary,
+  SavedSearch,
+  SelectorDiagnostic,
   Source,
   SourceHealth,
   SourceRunOverview,
   SourceRun,
   SourceSweepResponse,
+  SsoConfig,
   Task,
+  TdrAnalysis,
   TriageRead,
 } from "@/lib/types";
 
@@ -202,6 +232,7 @@ export async function request<T>(path: string, init: RequestInit = {}, timeoutMs
     try {
       const response = await fetch(`${API_URL}${path}`, {
         ...init,
+        cache: "no-store",
         signal: controller.signal,
         credentials: "include",
         headers,
@@ -302,6 +333,31 @@ export async function downloadOpportunityDocument(doc: OpportunityDocument) {
   window.URL.revokeObjectURL(url);
 }
 
+export async function downloadFromApi(path: string, fallbackFilename: string) {
+  const legacyToken = readLegacyToken();
+  const headers: Record<string, string> = {};
+  if (legacyToken) {
+    headers["Authorization"] = `Bearer ${legacyToken}`;
+  }
+  const response = await fetch(`${API_URL}${path}`, {
+    credentials: "include",
+    headers,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ detail: response.statusText }));
+    throw new Error(readableDetail(body, "Download failed"));
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filenameFromDisposition(response.headers.get("content-disposition"), fallbackFilename);
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export const api = {
   login: (email: string, password: string) =>
     // SEC-RENDER-STARTUP: Render free tier cold-starts in 30-60s. Use 65s
@@ -326,7 +382,8 @@ export const api = {
   dashboardPipeline: () => request<PipelineRead>("/dashboard/pipeline"),
   // Health endpoint can be slow during background sweeps (201 sources).
   // Use a 45s timeout instead of the default 12s.
-  dashboardHealth: () => request<HealthRead>("/dashboard/health", {}, 45_000),
+  dashboardHealth: (refresh = false) =>
+    request<HealthRead>(refresh ? "/dashboard/health?refresh=true" : "/dashboard/health", {}, 45_000),
   dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
   organization: () => request<{ name: string; country: string; type: string }>("/organizations/current"),
   profile: () => request<Record<string, unknown>>("/organizations/current/profile"),
@@ -408,4 +465,270 @@ export const api = {
     request<{ delivered: boolean; opportunities: number }>("/admin/alerts/send-digest", { method: "POST" }),
   tasks: () => request<Task[]>("/tasks"),
   task: (id: string) => request<Task>(`/tasks/${id}`),
+  // Wave 1–3 endpoints
+  reanalyzeOpportunity: (id: string, force = true) =>
+    request<Opportunity>(`/opportunities/${id}/reanalyze?force=${force}`, { method: "POST" }, 45_000),
+  checkOpportunityUrls: (id: string) =>
+    request<{ official_url: boolean; application_url: boolean }>(`/opportunities/${id}/url-check`),
+  opportunityRevisions: (id: string) =>
+    request<OpportunityRevision[]>(`/opportunities/${id}/revisions`),
+  opportunityMatches: (id: string) =>
+    request<OpportunityMatch[]>(`/opportunities/${id}/matches`),
+  runFacultyMatchesBatch: (limit = 100) =>
+    request<{ processed: number; matches: number; alerts_created: number }>(
+      `/faculties/matches/run-batch?limit=${limit}`,
+      { method: "POST" },
+      60_000,
+    ),
+  compareOpportunities: (ids: string[]) =>
+    request<OpportunityCompareItem[]>(`/opportunities/compare?ids=${encodeURIComponent(ids.join(","))}`),
+  updateWorkflow: (id: string, payload: Record<string, unknown>) =>
+    request<Opportunity>(`/opportunities/${id}/workflow`, { method: "PATCH", body: JSON.stringify(payload) }),
+  pipelineBoard: (query = "") => {
+    const normalized = query && !query.startsWith("?") ? `?${query}` : query;
+    return request<PipelineBoardResponse>(`/pipeline/board${normalized}`);
+  },
+  checklist: (opportunityId: string) =>
+    request<ChecklistItem[]>(`/opportunities/${opportunityId}/checklist`),
+  createChecklistItem: (opportunityId: string, payload: { label: string; category?: string }) =>
+    request<ChecklistItem>(`/opportunities/${opportunityId}/checklist`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateChecklistItem: (opportunityId: string, itemId: string, payload: Record<string, unknown>) =>
+    request<ChecklistItem>(`/opportunities/${opportunityId}/checklist/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteChecklistItem: (opportunityId: string, itemId: string) =>
+    request(`/opportunities/${opportunityId}/checklist/${itemId}`, { method: "DELETE" }),
+  notes: (opportunityId: string) =>
+    request<OpportunityNote[]>(`/opportunities/${opportunityId}/notes`),
+  createNote: (opportunityId: string, content: string) =>
+    request<OpportunityNote>(`/opportunities/${opportunityId}/notes`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+  deleteNote: (opportunityId: string, noteId: string) =>
+    request(`/opportunities/${opportunityId}/notes/${noteId}`, { method: "DELETE" }),
+  orgMembers: () => request<OrgMember[]>("/organizations/current/members"),
+  updateMemberRole: (memberId: string, role: string) =>
+    request<OrgMember>(`/organizations/current/members/${memberId}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+  endorsements: (status?: string) => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+    return request<EndorsementRequest[]>(`/endorsements${qs}`);
+  },
+  createEndorsement: (opportunityId: string, payload: Record<string, unknown>) =>
+    request<EndorsementRequest>(`/opportunities/${opportunityId}/endorsements`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  reviewEndorsement: (requestId: string, payload: { status: string; reviewer_notes?: string }) =>
+    request<EndorsementRequest>(`/endorsements/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  calendarEvents: (month?: string) => {
+    const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+    return request<CalendarEvent[]>(`/calendar/events${qs}`);
+  },
+  analyzeDocument: (opportunityId: string, documentId: string) =>
+    request<TdrAnalysis>(`/opportunities/${opportunityId}/documents/${documentId}/analyze`, {
+      method: "POST",
+    }),
+  askOpportunityQa: (opportunityId: string, question: string) =>
+    request<OpportunityQaResponse>(`/opportunities/${opportunityId}/qa`, {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
+  eligibilityCheck: (opportunityId: string) =>
+    request<EligibilityCheck>(`/opportunities/${opportunityId}/eligibility-check`, { method: "POST" }),
+  dashboardRoi: () => request<RoiSummary>("/dashboard/roi", {}, 30_000),
+  generateDeadlineAlerts: () => request<Alert[]>("/alerts/generate-deadlines", { method: "POST" }),
+  retryFailedAlerts: () =>
+    request<{ retried: number; sent: number; failed: number }>("/alerts/retry-failed", { method: "POST" }),
+  savedSearches: () => request<SavedSearch[]>("/saved-searches"),
+  createSavedSearch: (payload: Record<string, unknown>) =>
+    request<SavedSearch>("/saved-searches", { method: "POST", body: JSON.stringify(payload) }),
+  updateSavedSearch: (id: string, payload: Record<string, unknown>) =>
+    request<SavedSearch>(`/saved-searches/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteSavedSearch: (id: string) => request(`/saved-searches/${id}`, { method: "DELETE" }),
+  runSavedSearch: (id: string) => request<Alert[]>(`/saved-searches/${id}/run`, { method: "POST" }),
+  sourceQuarantine: (sourceId: string) => request<QuarantineReport>(`/sources/${sourceId}/quarantine`),
+  deduplicateOpportunities: () =>
+    request<Record<string, number>>("/admin/opportunities/deduplicate", { method: "POST" }),
+  backfillCloseDates: (limit = 500) =>
+    request<Record<string, number>>(`/admin/opportunities/backfill-close-dates?limit=${limit}`, { method: "POST" }),
+  backfillFunding: (limit = 500) =>
+    request<Record<string, number>>(`/admin/opportunities/backfill-funding?limit=${limit}`, { method: "POST" }),
+  enrichSpanishSummaries: (limit = 100) =>
+    request<{ inspected: number; updated: number; dry_run: boolean }>(
+      `/admin/opportunities/enrich-spanish?limit=${limit}`,
+      { method: "POST" },
+    ),
+  ssoConfig: () => request<SsoConfig>("/auth/sso/config"),
+  researchGroups: (facultyId?: string) => {
+    const qs = facultyId ? `?faculty_id=${encodeURIComponent(facultyId)}` : "";
+    return request<ResearchGroup[]>(`/research-groups${qs}`);
+  },
+  createResearchGroup: (payload: Record<string, unknown>) =>
+    request<ResearchGroup>("/research-groups", { method: "POST", body: JSON.stringify(payload) }),
+  updateResearchGroup: (id: string, payload: Record<string, unknown>) =>
+    request<ResearchGroup>(`/research-groups/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteResearchGroup: (id: string) => request(`/research-groups/${id}`, { method: "DELETE" }),
+  externalPartners: (partnerType?: string) => {
+    const qs = partnerType ? `?partner_type=${encodeURIComponent(partnerType)}` : "";
+    return request<ExternalPartner[]>(`/external-partners${qs}`);
+  },
+  createExternalPartner: (payload: Record<string, unknown>) =>
+    request<ExternalPartner>("/external-partners", { method: "POST", body: JSON.stringify(payload) }),
+  updateExternalPartner: (id: string, payload: Record<string, unknown>) =>
+    request<ExternalPartner>(`/external-partners/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteExternalPartner: (id: string) => request(`/external-partners/${id}`, { method: "DELETE" }),
+  institutionalAssets: (assetType?: string) => {
+    const qs = assetType ? `?asset_type=${encodeURIComponent(assetType)}` : "";
+    return request<InstitutionalAsset[]>(`/institutional-assets${qs}`);
+  },
+  createInstitutionalAsset: (payload: Record<string, unknown>) =>
+    request<InstitutionalAsset>("/institutional-assets", { method: "POST", body: JSON.stringify(payload) }),
+  updateInstitutionalAsset: (id: string, payload: Record<string, unknown>) =>
+    request<InstitutionalAsset>(`/institutional-assets/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteInstitutionalAsset: (id: string) => request(`/institutional-assets/${id}`, { method: "DELETE" }),
+  recommendedTeam: (opportunityId: string) =>
+    request<RecommendedTeam>(`/opportunities/${opportunityId}/recommended-team`),
+  autoFetchTdr: (opportunityId: string, payload: { max_files?: number; run_analysis?: boolean } = {}) =>
+    request<AutoFetchTdrResult>(`/opportunities/${opportunityId}/documents/auto-fetch`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  opportunityBudget: (opportunityId: string) =>
+    request<ProposalBudget>(`/opportunities/${opportunityId}/budget`),
+  saveOpportunityBudget: (opportunityId: string, payload: Record<string, unknown>) =>
+    request<ProposalBudget>(`/opportunities/${opportunityId}/budget`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  proposalDraft: (opportunityId: string, payload: Record<string, unknown> = {}) =>
+    request<ProposalDraft>(`/opportunities/${opportunityId}/proposal-draft`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  quickCaptureOpportunity: (payload: {
+    url?: string;
+    raw_text?: string;
+    title?: string;
+    entity?: string;
+    country?: string;
+    category?: string;
+  }) =>
+    request<Opportunity>("/opportunities/quick-capture", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createFacultyBulletin: (payload: {
+    faculty_id: string;
+    title?: string;
+    limit?: number;
+    create_share_link?: boolean;
+    expires_in_days?: number;
+  }) =>
+    request<FacultyBulletinResult>("/reports/faculty-bulletin", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  reportShareLinks: (reportId: string) =>
+    request<ReportShareLink[]>(`/reports/${reportId}/share-links`),
+  createReportShareLink: (reportId: string, payload: { label?: string; expires_in_days?: number } = {}) =>
+    request<ReportShareLink>(`/reports/${reportId}/share-links`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  revokeReportShareLink: (linkId: string) =>
+    request(`/reports/share-links/${linkId}`, { method: "DELETE" }),
+  diagnoseSourceSelectors: (sourceId: string, payload: { url?: string; apply?: boolean } = {}) =>
+    request<SelectorDiagnostic>(`/sources/${sourceId}/diagnose-selectors`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  postAwardRecords: (outcome?: string) => {
+    const qs = outcome ? `?outcome=${encodeURIComponent(outcome)}` : "";
+    return request<PostAwardRecord[]>(`/post-award${qs}`);
+  },
+  opportunityPostAward: (opportunityId: string) =>
+    request<PostAwardRecord[]>(`/opportunities/${opportunityId}/post-award`),
+  createPostAward: (payload: Record<string, unknown>) =>
+    request<PostAwardRecord>("/post-award", { method: "POST", body: JSON.stringify(payload) }),
+  updatePostAward: (id: string, payload: Record<string, unknown>) =>
+    request<PostAwardRecord>(`/post-award/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deletePostAward: (id: string) => request(`/post-award/${id}`, { method: "DELETE" }),
+  notifications: (limit = 20) => request<NotificationsFeed>(`/notifications?limit=${limit}`),
+  markNotificationRead: (alertId: string) =>
+    request<{ ok: boolean }>(`/notifications/${alertId}/read`, { method: "POST" }),
+  updateOrganization: (payload: Record<string, unknown>) =>
+    request("/organizations/current", { method: "PATCH", body: JSON.stringify(payload) }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
+  inviteOrgMember: (payload: { email: string; name: string; role: string; password?: string }) =>
+    request<OrgMemberInviteResult>("/organizations/current/members", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  generateMemberResetLink: (memberId: string) =>
+    request<{ member_id: string; reset_url: string }>(`/organizations/current/members/${memberId}/reset-link`, {
+      method: "POST",
+    }),
+  deleteOrgMember: (memberId: string) =>
+    request(`/organizations/current/members/${memberId}`, { method: "DELETE" }),
+  updateOpportunity: (id: string, payload: Record<string, unknown>) =>
+    request<Opportunity>(`/opportunities/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 };
+
+export async function downloadProposalDraftDocx(opportunityId: string, payload: Record<string, unknown>) {
+  const response = await fetch(`${API_URL}/opportunities/${opportunityId}/proposal-draft`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Protection": "1",
+    },
+    body: JSON.stringify({ ...payload, format: "docx" }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ detail: response.statusText }));
+    throw new Error(body.detail ?? "No se pudo generar el Word (.docx)");
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `borrador-propuesta-${opportunityId.slice(0, 8)}.docx`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export async function uploadNetworkImport(entity: "groups" | "partners" | "assets", file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API_URL}/network/import?entity=${encodeURIComponent(entity)}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-CSRF-Protection": "1" },
+    body: form,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ detail: response.statusText }));
+    throw new Error(body.detail ?? "Importación fallida");
+  }
+  return response.json() as Promise<NetworkImportResult>;
+}
