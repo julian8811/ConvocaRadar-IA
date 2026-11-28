@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Award, Bell, CalendarDays, Database, FileCheck2, FileText, Gauge, Kanban, LogOut, Menu, Network, RefreshCw, Search, Settings, Shield, Target, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Database, FileText, Gauge, LogOut, Menu, RefreshCw, Search, Settings, Shield, Target, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
@@ -18,11 +18,6 @@ import { cn } from "@/lib/utils";
 const mainNav = [
   { href: "/dashboard", label: "Panel", icon: Gauge },
   { href: "/opportunities", label: "Convocatorias", icon: Target },
-  { href: "/pipeline", label: "Pipeline", icon: Kanban },
-  { href: "/calendar", label: "Calendario", icon: CalendarDays },
-  { href: "/endorsements", label: "Avales", icon: FileCheck2 },
-  { href: "/network", label: "Red y Memoria", icon: Network },
-  { href: "/post-award", label: "Post-adjudicación", icon: Award },
   { href: "/sources", label: "Fuentes", icon: Database },
   { href: "/reports", label: "Reportes", icon: FileText },
   { href: "/alerts", label: "Alertas", icon: Bell },
@@ -90,7 +85,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
-  const [notifOpen, setNotifOpen] = useState(false);
 
   // Auth is cookie-based (HttpOnly, SameSite=None). There's no client-side
   // token to check — we always call /me and let the API validate the cookie.
@@ -112,23 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     enabled: me.isSuccess,
   });
   const pendingCount = pendingAlerts.data?.pending ?? 0;
-
-  const notifications = useQuery({
-    queryKey: ["notifications-feed"],
-    queryFn: () => api.notifications(12),
-    refetchInterval: 60000,
-    enabled: me.isSuccess,
-  });
-
-  async function markRead(id: string) {
-    try {
-      await api.markNotificationRead(id);
-      void notifications.refetch();
-      void pendingAlerts.refetch();
-    } catch {
-      // ignore
-    }
-  }
 
   // SEC-1.5: track whether the user has manually clicked the "Reintentar"
   // button after the automatic retry also failed. Two consecutive AbortErrors
@@ -192,10 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }, [me.data?.name]);
 
-  const role = me.data?.role;
-  const isAdmin = role === "admin";
-  const isRestrictedRole = role === "researcher" || role === "viewer";
-  const visibleMainNav = mainNav.filter((item) => item.href !== "/sources" || !isRestrictedRole);
+  const isAdmin = me.data?.role === "admin";
   const visibleSupportNav = supportNav.filter((item) => item.href !== "/admin" || isAdmin);
 
   function submitHeaderSearch(event: FormEvent<HTMLFormElement>) {
@@ -219,7 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <InstitutionalBrand className="mb-8 px-1" />
 
       <div className="space-y-1">
-        {visibleMainNav.map((item) => {
+        {mainNav.map((item) => {
           const Icon = item.icon;
           const badge = item.href === "/alerts" ? pendingCount : undefined;
           return <NavLink key={item.href} href={item.href} label={item.label} icon={Icon} active={pathname === item.href} onClick={() => setOpen(false)} badge={badge} />;
@@ -278,64 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
             </form>
 
-            <div className="ml-auto flex items-center gap-2 relative">
-              <div className="relative">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Notificaciones"
-                  onClick={() => setNotifOpen((v) => !v)}
-                >
-                  <Bell className="h-4 w-4" />
-                  {(notifications.data?.unread_count ?? 0) > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f39a1a] px-1 text-[10px] font-bold text-white">
-                      {notifications.data!.unread_count > 9 ? "9+" : notifications.data!.unread_count}
-                    </span>
-                  )}
-                </Button>
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-950 z-50">
-                    <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 text-xs dark:border-slate-800">
-                      <span className="font-semibold">Notificaciones recientes</span>
-                      <Link href="/alerts" className="text-[#005652] hover:underline dark:text-[#8ce5e2]" onClick={() => setNotifOpen(false)}>
-                        Ver todas
-                      </Link>
-                    </div>
-                    <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
-                      {(notifications.data?.items ?? []).length === 0 ? (
-                        <p className="py-3 text-center text-slate-500">Sin notificaciones recientes.</p>
-                      ) : (
-                        (notifications.data?.items ?? []).map((it) => (
-                          <div key={it.id} className="rounded-lg border border-slate-200 p-2 dark:border-slate-800">
-                            <p className="font-semibold line-clamp-1">{it.subject}</p>
-                            <p className="mt-0.5 text-slate-500 line-clamp-2">{it.message}</p>
-                            <div className="mt-1.5 flex items-center justify-between gap-2">
-                              {it.opportunity_id ? (
-                                <Link
-                                  href={`/opportunities/${it.opportunity_id}`}
-                                  className="text-[#005652] underline dark:text-[#8ce5e2]"
-                                  onClick={() => setNotifOpen(false)}
-                                >
-                                  Abrir ficha
-                                </Link>
-                              ) : <span />}
-                              {it.status === "pending" && (
-                                <button
-                                  type="button"
-                                  className="text-[11px] font-medium text-slate-600 hover:underline dark:text-slate-300"
-                                  onClick={() => void markRead(it.id)}
-                                >
-                                  Marcar leída
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+            <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-cyan-200 bg-cyan-50 text-xs font-semibold text-cyan-700 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                 {userInitials}

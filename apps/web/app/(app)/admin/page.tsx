@@ -1,19 +1,16 @@
 "use client";
 
-import { AlertTriangle, Activity, Copy, Database, KeyRound, Mail, RefreshCcw, ShieldCheck, Sparkles, Trash2, UserPlus, WandSparkles } from "lucide-react";
-import { useState, type ElementType, type FormEvent } from "react";
+import { AlertTriangle, Activity, Database, Mail, RefreshCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import type { ElementType } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { ErrorState, LoadingState } from "@/components/ui/state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { invalidateDashboardQueries } from "@/lib/dashboard-refresh";
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -24,77 +21,6 @@ export default function AdminPage() {
   const auditLogs = useQuery({ queryKey: ["audit-logs"], queryFn: api.auditLogs });
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: api.tasks });
   const metrics = useQuery({ queryKey: ["admin-metrics"], queryFn: api.adminMetrics });
-  const members = useQuery({ queryKey: ["org-members"], queryFn: api.orgMembers });
-
-  const dedup = useMutation({
-    mutationFn: api.deduplicateOpportunities,
-    onSuccess: (r) => toast.success(`Deduplicación completada: ${JSON.stringify(r)}`),
-  });
-  const runMatches = useMutation({
-    mutationFn: () => api.runFacultyMatchesBatch(100),
-    onSuccess: (r) => toast.success(`Matching: ${r.processed} procesadas, ${r.matches} afinidades`),
-  });
-  const enrichEs = useMutation({
-    mutationFn: () => api.enrichSpanishSummaries(100),
-    onSuccess: (r) => toast.success(`Resúmenes normalizados: ${r.updated} de ${r.inspected}`),
-  });
-  const updateRole = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: string }) => api.updateMemberRole(id, role),
-    onSuccess: () => {
-      toast.success("Rol actualizado");
-      queryClient.invalidateQueries({ queryKey: ["org-members"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo cambiar el rol"),
-  });
-
-  const [invEmail, setInvEmail] = useState("");
-  const [invName, setInvName] = useState("");
-  const [invRole, setInvRole] = useState("researcher");
-  const [inviteOutput, setInviteOutput] = useState<{ email: string; tempPassword: string | null; resetUrl: string } | null>(null);
-
-  const inviteMember = useMutation({
-    mutationFn: (e: FormEvent) => {
-      e.preventDefault();
-      return api.inviteOrgMember({
-        email: invEmail.trim(),
-        name: invName.trim(),
-        role: invRole,
-      });
-    },
-    onSuccess: (res) => {
-      toast.success(`Usuario creado: ${res.member.email}`);
-      setInviteOutput({
-        email: res.member.email,
-        tempPassword: res.temp_password,
-        resetUrl: res.reset_url,
-      });
-      setInvEmail("");
-      setInvName("");
-      queryClient.invalidateQueries({ queryKey: ["org-members"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo crear el usuario"),
-  });
-
-  const generateReset = useMutation({
-    mutationFn: (memberId: string) => api.generateMemberResetLink(memberId),
-    onSuccess: (res) => {
-      setInviteOutput({ email: "Recuperación de clave", tempPassword: null, resetUrl: res.reset_url });
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        void navigator.clipboard.writeText(res.reset_url).catch(() => {});
-      }
-      toast.success("Enlace de recuperación copiado");
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo generar el enlace"),
-  });
-
-  const removeMember = useMutation({
-    mutationFn: (memberId: string) => api.deleteOrgMember(memberId),
-    onSuccess: () => {
-      toast.success("Usuario eliminado");
-      queryClient.invalidateQueries({ queryKey: ["org-members"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo eliminar el usuario"),
-  });
 
   const retrySources = useMutation({
     mutationFn: api.retryDegradedSources,
@@ -130,7 +56,7 @@ export default function AdminPage() {
     onSuccess: async (payload) => {
       toast.success(`Compatibilidades calculadas: ${payload.scored}/${payload.processed}`);
       await queryClient.invalidateQueries({ queryKey: ["admin-metrics"] });
-      await invalidateDashboardQueries(queryClient);
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudieron calcular compatibilidades"),
   });
@@ -243,145 +169,6 @@ export default function AdminPage() {
             onClick={() => sendDigest.mutate()}
             disabled={sendDigest.isPending}
           />
-          <ActionTile
-            icon={WandSparkles}
-            title="Matching por facultad (100)"
-            description="Clasifica convocatorias abiertas pendientes contra los perfiles de las 4 facultades Colmayor."
-            buttonLabel={runMatches.isPending ? "Calculando..." : "Ejecutar matching"}
-            onClick={() => runMatches.mutate()}
-            disabled={runMatches.isPending}
-          />
-          <ActionTile
-            icon={Database}
-            title="Deduplicar convocatorias"
-            description="Unifica registros repetidos preservando favoritos, documentos y puntajes."
-            buttonLabel={dedup.isPending ? "Deduplicando..." : "Deduplicar catálogo"}
-            onClick={() => dedup.mutate()}
-            disabled={dedup.isPending}
-          />
-          <ActionTile
-            icon={Sparkles}
-            title="Normalizar resúmenes ES (100)"
-            description="Limpia y enriquece en español resúmenes cortos o con ruido técnico usando reglas locales."
-            buttonLabel={enrichEs.isPending ? "Normalizando..." : "Normalizar español"}
-            onClick={() => enrichEs.mutate()}
-            disabled={enrichEs.isPending}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="border-b border-slate-200 dark:border-slate-700 pb-4">
-          <CardTitle className="text-slate-950 dark:text-white">Miembros y roles de la organización</CardTitle>
-          <CardDescription>Creá cuentas internas, generá enlaces de recuperación y gestioná permisos granulares.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 overflow-x-auto pt-4">
-          <form className="grid gap-2 md:grid-cols-4" onSubmit={(e) => inviteMember.mutate(e)}>
-            <Input
-              placeholder="Nombre completo *"
-              value={invName}
-              onChange={(e) => setInvName(e.target.value)}
-              required
-            />
-            <Input
-              type="email"
-              placeholder="Correo institucional *"
-              value={invEmail}
-              onChange={(e) => setInvEmail(e.target.value)}
-              required
-            />
-            <Select value={invRole} onChange={(e) => setInvRole(e.target.value)}>
-              <option value="researcher">researcher</option>
-              <option value="member">member</option>
-              <option value="manager">manager</option>
-              <option value="viewer">viewer</option>
-              <option value="admin">admin</option>
-            </Select>
-            <Button type="submit" disabled={inviteMember.isPending}>
-              <UserPlus className="h-4 w-4" />
-              {inviteMember.isPending ? "Creando..." : "Crear usuario"}
-            </Button>
-          </form>
-
-          {inviteOutput && (
-            <div className="rounded-lg border border-[#b9e3e1] bg-[#e8f6f5]/60 p-3 text-xs dark:border-[#00b3af]/30 dark:bg-[#00b3af]/10">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">{inviteOutput.email}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  onClick={() => {
-                    if (typeof navigator !== "undefined" && navigator.clipboard) {
-                      void navigator.clipboard.writeText(inviteOutput.resetUrl);
-                      toast.success("Enlace copiado");
-                    }
-                  }}
-                >
-                  <Copy className="h-3.5 w-3.5" /> Copiar enlace
-                </Button>
-              </div>
-              {inviteOutput.tempPassword && (
-                <p className="mt-1">Clave temporal: <code className="font-mono font-semibold">{inviteOutput.tempPassword}</code></p>
-              )}
-              <p className="mt-1 truncate font-mono text-[11px]">{inviteOutput.resetUrl}</p>
-            </div>
-          )}
-
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Correo</TableHead>
-                <TableHead>Rol</TableHead>
-                <TableHead>Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(members.data ?? []).map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell className="font-medium">{m.name}</TableCell>
-                  <TableCell>{m.email}</TableCell>
-                  <TableCell>
-                    <Select
-                      className="h-8 w-44"
-                      value={m.role}
-                      disabled={m.email === me.data?.email}
-                      onChange={(e) => updateRole.mutate({ id: m.id, role: e.target.value })}
-                    >
-                      <option value="admin">admin</option>
-                      <option value="manager">manager</option>
-                      <option value="member">member</option>
-                      <option value="researcher">researcher</option>
-                      <option value="viewer">viewer</option>
-                    </Select>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        type="button"
-                        onClick={() => generateReset.mutate(m.id)}
-                        disabled={generateReset.isPending}
-                      >
-                        <KeyRound className="h-3.5 w-3.5" /> Enlace clave
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        type="button"
-                        disabled={m.email === me.data?.email || removeMember.isPending}
-                        onClick={() => removeMember.mutate(m.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         </CardContent>
       </Card>
 

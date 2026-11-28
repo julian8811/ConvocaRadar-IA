@@ -29,24 +29,6 @@ let nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/api/v1/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store, no-cache, must-revalidate, max-age=0",
-          },
-        ],
-      },
-      {
-        source: "/dashboard",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store, no-cache, must-revalidate, max-age=0",
-          },
-        ],
-      },
-      {
         source: "/:path*",
         headers: [
           {

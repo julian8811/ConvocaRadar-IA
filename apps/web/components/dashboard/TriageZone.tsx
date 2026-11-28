@@ -195,11 +195,8 @@ export function TriageZone() {
     queryKey: ["dashboard-triage"],
     queryFn: api.dashboardTriage,
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    staleTime: 0,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 
   if (query.isLoading) return <TriageSkeleton />;
