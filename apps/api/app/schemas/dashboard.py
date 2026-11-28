@@ -151,6 +151,22 @@ class HealthKpis(BaseModel):
     high_match: int
 
 
+class DashboardLastSweep(BaseModel):
+    latest_run_at: datetime | None = None
+    sweep_task_id: str | None = None
+    sweep_status: str | None = None
+    sweep_started_at: datetime | None = None
+    sweep_finished_at: datetime | None = None
+    enabled_sources: int = 0
+    latest_ok: int = 0
+    latest_degraded: int = 0
+    latest_failed: int = 0
+    latest_never_run: int = 0
+    runs_last_24h: int = 0
+    items_created_24h: int = 0
+    items_updated_24h: int = 0
+
+
 class HealthRead(BaseModel):
     kpis: HealthKpis
     status_breakdown: list[DashboardBreakdownItem]
@@ -166,3 +182,40 @@ class HealthRead(BaseModel):
     opportunities_timeline: list[DashboardBreakdownItem] = []
     category_distribution: list[DashboardBreakdownItem] = []
     cohort_breakdown: list[CohortBreakdownItem] = []
+    last_sweep: DashboardLastSweep | None = None
+
+
+class RoiStageCount(BaseModel):
+    stage: str
+    label: str
+    count: int
+
+
+class RoiFacultyBreakdown(BaseModel):
+    faculty_id: str
+    faculty_name: str
+    matches_count: int
+    pipeline_count: int
+    awarded_amount: float
+
+
+class RoiFunderBreakdown(BaseModel):
+    entity: str
+    count: int
+    total_potential_amount: float
+
+
+class RoiSummaryRead(BaseModel):
+    total_active: int
+    tracked_count: int
+    submitted_count: int
+    won_count: int
+    conversion_rate: float
+    pipeline_potential_amount: float
+    awarded_total_amount: float
+    stage_funnel: list[RoiStageCount] = Field(default_factory=list)
+    by_faculty: list[RoiFacultyBreakdown] = Field(default_factory=list)
+    top_funders: list[RoiFunderBreakdown] = Field(default_factory=list)
+    endorsement_counts: dict[str, int] = Field(default_factory=dict)
+    pending_backlog_count: int = 0
+    short_summary_count: int = 0

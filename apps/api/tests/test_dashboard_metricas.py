@@ -229,6 +229,9 @@ def test_charts_match_kpi_scope(db: Session) -> None:
     _opp(db, "Open Colombia B", status="open", close_days=30)
     _opp(db, "Open Brazil", status="open", close_days=30)
     _opp(db, "Closed Colombia", status="closed", close_days=-5)
+    _opp(db, "Archived Future", status="archived", close_days=30)
+    _opp(db, "Archived Null Close", status="archived", close_days=None)
+    _opp(db, "Closed Future", status="closed", close_days=15)
 
     kpis = dashboard_svc.get_health_kpis(db, org)
     status_items = dashboard_svc.get_status_breakdown(db, org)
@@ -237,3 +240,86 @@ def test_charts_match_kpi_scope(db: Session) -> None:
     assert kpis.total == 3
     assert sum(item.total for item in status_items) == kpis.total
     assert sum(item.total for item in country_items) == kpis.total
+    assert all(item.name not in {"archived", "Cerradas"} for item in status_items)
+
+
+def test_kpis_closing_soon_uses_seven_day_window(db: Session) -> None:
+    org = "org-1"
+    _opp(db, "Closing In 2 Days", status="closing_soon", close_days=2)
+    _opp(db, "Closing In 9 Days", status="closing_soon", close_days=9)
+    _opp(db, "Open In 5 Days", status="open", close_days=5)
+
+    kpis = dashboard_svc.get_health_kpis(db, org)
+    assert kpis.total == 3
+    assert kpis.closing_soon == 2
+
+
+def test_get_sources_health_excludes_disabled_sources(db: Session) -> None:
+    org = "org-1"
+    disabled_id = _source(db, "Disabled Old Source", enabled=False)
+    enabled_id = _source(db, "Enabled Broken Source", enabled=True)
+    _failed_run(db, disabled_id)
+    _failed_run(db, enabled_id)
+
+    sources_health = dashboard_svc.get_sources_health(db, org)
+    ids = {entry.source_id for entry in sources_health}
+    assert enabled_id in ids
+    assert disabled_id not in ids
+
+
+def test_last_sweep_summary_tracks_latest_runs_and_24h_counts(db: Session) -> None:
+    org = "org-1"
+    disabled_id = _source(db, "Disabled Summary Source", enabled=False)
+    ok_id = _source(db, "Enabled OK Source", enabled=True)
+    degraded_id = _source(db, "Enabled Degraded Source", enabled=True)
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    db.add_all(
+        [
+            SourceRun(
+                source_id=disabled_id,
+                status="failed",
+                items_found=0,
+                items_created=99,
+                finished_at=now - timedelta(hours=1),
+                created_at=now - timedelta(hours=1),
+            ),
+            SourceRun(
+                source_id=ok_id,
+                status="failed",
+                items_found=0,
+                items_created=0,
+                finished_at=now - timedelta(hours=5),
+                created_at=now - timedelta(hours=5),
+            ),
+            SourceRun(
+                source_id=ok_id,
+                status="success",
+                items_found=10,
+                items_created=4,
+                items_updated=3,
+                finished_at=now - timedelta(minutes=15),
+                created_at=now - timedelta(minutes=15),
+            ),
+            SourceRun(
+                source_id=degraded_id,
+                status="degraded",
+                items_found=1,
+                items_created=1,
+                items_updated=2,
+                finished_at=now - timedelta(minutes=30),
+                created_at=now - timedelta(minutes=30),
+            ),
+        ]
+    )
+    db.commit()
+
+    summary = dashboard_svc.get_last_sweep_summary(db, org)
+    assert summary.enabled_sources == 2
+    assert summary.latest_ok == 1
+    assert summary.latest_degraded == 1
+    assert summary.latest_failed == 0
+    assert summary.runs_last_24h == 3
+    assert summary.items_created_24h == 5
+    assert summary.items_updated_24h == 5
+    assert summary.latest_run_at is not None

@@ -13,10 +13,18 @@ from sqlalchemy.orm import Session
 
 from sqlalchemy import func
 
-from app.models import Opportunity, OpportunityEmbedding, OpportunityScore, Source, SourceRun
+from app.models import (
+    Opportunity,
+    OpportunityEmbedding,
+    OpportunityScore,
+    Source,
+    SourceRun,
+    Task,
+)
 from app.schemas import (
     DashboardBreakdownItem,
     DashboardDataCoverage,
+    DashboardLastSweep,
     DashboardSourceAlert,
     HealthKpis,
     PipelineOpportunityItem,
@@ -163,6 +171,7 @@ def get_closing_soon_7d(
                 Opportunity.organization_id == organization_id,
                 Opportunity.organization_id.is_(None),
             ),
+            Opportunity.status.notin_(["archived", "closed"]),
             Opportunity.close_date.is_not(None),
             Opportunity.close_date >= today_start,
             Opportunity.close_date <= cutoff,
@@ -315,6 +324,7 @@ def get_closing_soon(
                 Opportunity.organization_id == organization_id,
                 Opportunity.organization_id.is_(None),
             ),
+            Opportunity.status.notin_(["archived", "closed"]),
             Opportunity.close_date.is_not(None),
             Opportunity.close_date >= today_start,
             Opportunity.close_date < cutoff_exclusive,
@@ -349,11 +359,12 @@ def _opportunity_scope(organization_id: str):
     """Shared visibility scope for KPI and chart queries (R1).
 
     An opportunity is in scope when it belongs to the org (or is global),
-    is not past its deadline, and is not a scraping-noise row. Charts reuse
-    this exact scope so their totals add up to the KPI total.
+    is not archived/closed, is not past its deadline, and is not a scraping-noise
+    row. Charts reuse this exact scope so their totals add up to the KPI total.
     """
     return and_(
         or_(Opportunity.organization_id == organization_id, Opportunity.organization_id.is_(None)),
+        Opportunity.status.notin_(["archived", "closed"]),
         or_(
             Opportunity.close_date.is_(None),
             Opportunity.close_date >= datetime.now(UTC).replace(tzinfo=None),
@@ -389,6 +400,9 @@ def get_health_kpis(db: Session, organization_id: str) -> HealthKpis:
     4 separate ``count_query`` calls.
     """
     opportunity_scope = _opportunity_scope(organization_id)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    cutoff_7d = now + timedelta(days=7)
     stmt = (
         select(
             func.count(func.distinct(Opportunity.id)).label("total"),
@@ -399,7 +413,17 @@ def get_health_kpis(db: Session, organization_id: str) -> HealthKpis:
             ).label("open"),
             func.count(
                 func.distinct(
-                    Case((Opportunity.status == "closing_soon", Opportunity.id), else_=None)
+                    Case(
+                        (
+                            and_(
+                                Opportunity.close_date.is_not(None),
+                                Opportunity.close_date >= today_start,
+                                Opportunity.close_date <= cutoff_7d,
+                            ),
+                            Opportunity.id,
+                        ),
+                        else_=None,
+                    )
                 )
             ).label("closing_soon"),
             func.count(
@@ -423,11 +447,46 @@ def get_health_kpis(db: Session, organization_id: str) -> HealthKpis:
     )
 
     row = db.execute(stmt).one()
+    high_match = row.high_match
+    try:
+        from app.models import OpportunityAxisMatch
+
+        axis_matched = (
+            db.scalar(
+                select(func.count(func.distinct(Opportunity.id)))
+                .select_from(Opportunity)
+                .outerjoin(
+                    OpportunityScore,
+                    and_(
+                        OpportunityScore.opportunity_id == Opportunity.id,
+                        OpportunityScore.organization_id == organization_id,
+                    ),
+                )
+                .outerjoin(
+                    OpportunityAxisMatch,
+                    and_(
+                        OpportunityAxisMatch.opportunity_id == Opportunity.id,
+                        OpportunityAxisMatch.organization_id == organization_id,
+                    ),
+                )
+                .where(
+                    opportunity_scope,
+                    or_(
+                        OpportunityScore.priority == "high",
+                        OpportunityAxisMatch.id.is_not(None),
+                    ),
+                )
+            )
+            or 0
+        )
+        high_match = max(high_match, int(axis_matched))
+    except Exception:
+        pass
     return HealthKpis(
         total=row.total,
         open=row.open,
         closing_soon=row.closing_soon,
-        high_match=row.high_match,
+        high_match=high_match,
     )
 
 
@@ -575,7 +634,7 @@ def get_sources_health(db: Session, organization_id: str) -> list[SourceHealthRe
     )
 
     source_scope = or_(Source.organization_id == organization_id, Source.organization_id.is_(None))
-    sources = list(db.scalars(select(Source).where(source_scope)))
+    sources = list(db.scalars(select(Source).where(source_scope, Source.enabled.is_(True))))
     runs_by_source = _load_recent_runs_for_sources(db, sources)
     coverage_by_source = _source_coverage_ratios_many(db, [s.id for s in sources])
     return [
@@ -587,6 +646,86 @@ def get_sources_health(db: Session, organization_id: str) -> list[SourceHealthRe
         )
         for source in sources
     ]
+
+
+def get_last_sweep_summary(db: Session, organization_id: str) -> DashboardLastSweep:
+    """Summarize the latest source run/sweep state across enabled org sources."""
+    from app.api.v1.sources import _load_recent_runs_for_sources  # lazy: avoid circular import
+
+    source_scope = or_(Source.organization_id == organization_id, Source.organization_id.is_(None))
+    sources = list(db.scalars(select(Source).where(source_scope, Source.enabled.is_(True))))
+    runs_by_source = _load_recent_runs_for_sources(db, sources)
+
+    latest_run_at: datetime | None = None
+    latest_ok = 0
+    latest_degraded = 0
+    latest_failed = 0
+    latest_never_run = 0
+    completed_statuses = {"success", "skipped", "degraded", "failed"}
+
+    for source in sources:
+        if source.last_run_at and (latest_run_at is None or source.last_run_at > latest_run_at):
+            latest_run_at = source.last_run_at
+        runs = runs_by_source.get(source.id, [])
+        latest_run = next((run for run in runs if run.status in completed_statuses), None)
+        if latest_run is None:
+            latest_never_run += 1
+            continue
+        run_ts = latest_run.finished_at or latest_run.started_at or latest_run.created_at
+        if run_ts and (latest_run_at is None or run_ts > latest_run_at):
+            latest_run_at = run_ts
+        if latest_run.status in {"success", "skipped"}:
+            latest_ok += 1
+        elif latest_run.status == "degraded":
+            latest_degraded += 1
+        elif latest_run.status == "failed":
+            latest_failed += 1
+
+    runs_last_24h = 0
+    items_created_24h = 0
+    items_updated_24h = 0
+    if sources:
+        cutoff_24h = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
+        source_ids = [source.id for source in sources]
+        row = db.execute(
+            select(
+                func.count(SourceRun.id),
+                func.coalesce(func.sum(SourceRun.items_created), 0),
+                func.coalesce(func.sum(SourceRun.items_updated), 0),
+            ).where(
+                SourceRun.source_id.in_(source_ids),
+                SourceRun.created_at >= cutoff_24h,
+            )
+        ).one()
+        runs_last_24h = int(row[0] or 0)
+        items_created_24h = int(row[1] or 0)
+        items_updated_24h = int(row[2] or 0)
+
+    latest_task = db.scalar(
+        select(Task)
+        .where(
+            Task.task_type == "source_sweep",
+            or_(Task.organization_id == organization_id, Task.organization_id.is_(None)),
+        )
+        .order_by(Task.created_at.desc())
+        .limit(1)
+    )
+
+    return DashboardLastSweep(
+        latest_run_at=latest_run_at,
+        sweep_task_id=latest_task.id if latest_task else None,
+        sweep_status=latest_task.status if latest_task else None,
+        sweep_started_at=latest_task.started_at if latest_task else None,
+        sweep_finished_at=latest_task.finished_at if latest_task else None,
+        enabled_sources=len(sources),
+        latest_ok=latest_ok,
+        latest_degraded=latest_degraded,
+        latest_failed=latest_failed,
+        latest_never_run=latest_never_run,
+        runs_last_24h=runs_last_24h,
+        items_created_24h=items_created_24h,
+        items_updated_24h=items_updated_24h,
+    )
 
 
 def get_source_health_summaries(

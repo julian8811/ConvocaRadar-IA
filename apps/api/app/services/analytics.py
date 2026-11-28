@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.models import Opportunity, OpportunityScore, Source
 from app.schemas import DashboardBreakdownItem
 from app.schemas.dashboard import CohortBreakdownItem
+from app.services.dashboard import _opportunity_scope
 
 # ── Functions extracted to opportunity.py ────────────────────────────────────
 from app.services.opportunity import (
@@ -39,10 +40,7 @@ logger = logging.getLogger(__name__)
 
 def get_score_distribution(db: Session, organization_id: str) -> list[DashboardBreakdownItem]:
     """Group opportunities by their score range: 0-25, 25-50, 50-75, 75-100."""
-    scope = or_(
-        Opportunity.organization_id == organization_id,
-        Opportunity.organization_id.is_(None),
-    )
+    scope = _opportunity_scope(organization_id)
     buckets = {"0-25": 0, "25-50": 0, "50-75": 0, "75-100": 0}
     rows = (
         db.execute(
@@ -254,10 +252,7 @@ async def backfill_funding_amounts_ai(
 
 def get_funding_ranges(db: Session, organization_id: str) -> list[DashboardBreakdownItem]:
     """Group opportunities by their funding amount range."""
-    scope = or_(
-        Opportunity.organization_id == organization_id,
-        Opportunity.organization_id.is_(None),
-    )
+    scope = _opportunity_scope(organization_id)
     buckets = {
         "<$100K": 0,
         "$100K-$500K": 0,
@@ -295,10 +290,7 @@ def get_funding_ranges(db: Session, organization_id: str) -> list[DashboardBreak
 
 def get_source_contribution(db: Session, organization_id: str) -> list[DashboardBreakdownItem]:
     """Top 10 sources by the number of opportunities they contributed."""
-    scope = or_(
-        Opportunity.organization_id == organization_id,
-        Opportunity.organization_id.is_(None),
-    )
+    scope = _opportunity_scope(organization_id)
     rows = db.execute(
         select(Source.name, func.count())
         .join(Opportunity, Opportunity.source_id == Source.id)
@@ -351,10 +343,7 @@ def get_category_distribution(db: Session, organization_id: str) -> list[Dashboa
     lateral with jsonb_array_elements_text in SQLAlchemy. We fall back to
     fetching the raw rows and unnesting in Python.
     """
-    scope = or_(
-        Opportunity.organization_id == organization_id,
-        Opportunity.organization_id.is_(None),
-    )
+    scope = _opportunity_scope(organization_id)
     rows = (
         db.execute(
             select(Source.category)

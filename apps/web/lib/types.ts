@@ -27,6 +27,10 @@ export type Opportunity = {
   risk_flags: string[];
   user_status: string;
   is_favorite: boolean;
+  sector?: string | null;
+  assigned_to_user_id?: string | null;
+  lead_faculty_id?: string | null;
+  awarded_amount?: number | null;
 };
 
 export type OpportunityDocument = {
@@ -334,6 +338,22 @@ export type HealthKpis = {
   high_match: number;
 };
 
+export type DashboardLastSweep = {
+  latest_run_at: string | null;
+  sweep_task_id: string | null;
+  sweep_status: string | null;
+  sweep_started_at: string | null;
+  sweep_finished_at: string | null;
+  enabled_sources: number;
+  latest_ok: number;
+  latest_degraded: number;
+  latest_failed: number;
+  latest_never_run: number;
+  runs_last_24h: number;
+  items_created_24h: number;
+  items_updated_24h: number;
+};
+
 export type HealthRead = {
   kpis: HealthKpis;
   status_breakdown: DashboardBreakdownItem[];
@@ -349,6 +369,7 @@ export type HealthRead = {
   source_contribution: DashboardBreakdownItem[];
   opportunities_timeline: DashboardBreakdownItem[];
   category_distribution: DashboardBreakdownItem[];
+  last_sweep?: DashboardLastSweep | null;
 };
 
 /**
@@ -392,4 +413,444 @@ export type OrganizationProfile = {
   has_company_partners: boolean;
   has_university_partners: boolean;
   application_capacity: "low" | "medium" | "high";
+};
+
+export type OpportunityRevision = {
+  id: string;
+  opportunity_id: string;
+  field: string;
+  old_value: string | null;
+  new_value: string | null;
+  detected_at: string;
+};
+
+export type OpportunityMatch = {
+  id: string;
+  opportunity_id: string;
+  faculty_id: string;
+  faculty_key: string;
+  faculty_name: string;
+  faculty_color: string;
+  axis_id: string;
+  axis_key: string;
+  axis_label: string;
+  embedding_score: number;
+  llm_score: number | null;
+  final_score: number;
+  reasons: string[] | Record<string, unknown>;
+  verified_by: string | null;
+  created_at: string;
+};
+
+export type OpportunityCompareItem = {
+  opportunity: Opportunity;
+  latest_score: OpportunityScore | null;
+  matches: OpportunityMatch[];
+};
+
+export type OpportunityNote = {
+  id: string;
+  organization_id: string;
+  opportunity_id: string;
+  author_user_id: string;
+  author_name: string;
+  author_email: string;
+  content: string;
+  mentions: string[];
+  created_at: string;
+};
+
+export type ChecklistItem = {
+  id: string;
+  organization_id: string;
+  opportunity_id: string;
+  label: string;
+  category: string;
+  completed: boolean;
+  document_id: string | null;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type SavedSearch = {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  faculty_id: string | null;
+  name: string;
+  filters: Record<string, unknown>;
+  channel: string;
+  webhook_url: string | null;
+  recipient: string | null;
+  frequency: string;
+  enabled: boolean;
+  last_notified_at: string | null;
+  created_at: string;
+};
+
+export type OrgMember = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  created_at: string;
+};
+
+export type EndorsementRequest = {
+  id: string;
+  organization_id: string;
+  opportunity_id: string;
+  opportunity_title: string;
+  requester_user_id: string;
+  requester_name: string;
+  faculty_id: string | null;
+  faculty_name: string | null;
+  research_group: string;
+  project_title: string;
+  summary: string;
+  requested_amount: number | null;
+  status: "pending" | "in_review" | "approved" | "rejected" | string;
+  reviewer_notes: string | null;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PipelineBoardItem = {
+  id: string;
+  title: string;
+  entity: string;
+  country: string;
+  status: string;
+  user_status: string;
+  close_date: string | null;
+  funding_amount_raw: string | null;
+  funding_amount_value: number | null;
+  awarded_amount: number | null;
+  assigned_to_user_id: string | null;
+  assigned_to_name: string | null;
+  lead_faculty_id: string | null;
+  lead_faculty_name: string | null;
+  lead_faculty_color: string | null;
+  checklist_done: number;
+  checklist_total: number;
+};
+
+export type PipelineBoardColumn = {
+  stage: string;
+  label: string;
+  items: PipelineBoardItem[];
+  count: number;
+};
+
+export type PipelineBoardResponse = {
+  columns: PipelineBoardColumn[];
+  members: Array<{ id: string; name: string; email: string; role: string }>;
+  faculties: Array<{ id: string; key: string; name: string; color: string }>;
+};
+
+export type CalendarEvent = {
+  opportunity_id: string;
+  title: string;
+  entity: string;
+  country: string;
+  status: string;
+  user_status: string;
+  close_date: string;
+  days_to_close: number;
+  urgency: "closed" | "critical" | "soon" | "upcoming" | string;
+  funding_amount_raw: string | null;
+  funding_amount_value: number | null;
+  official_url: string | null;
+};
+
+export type TdrAnalysis = {
+  document_id: string;
+  file_name: string;
+  summary: string;
+  eligible_expenses: string[];
+  cofinancing_required: string | null;
+  budget_caps: string[];
+  incompatibilities: string[];
+  evaluation_rubric: string[];
+  key_dates: string[];
+  text_length: number;
+};
+
+export type OpportunityQaCitation = {
+  source: string;
+  excerpt: string;
+};
+
+export type OpportunityQaResponse = {
+  question: string;
+  answer: string;
+  grounded: boolean;
+  citations: OpportunityQaCitation[];
+};
+
+export type EligibilityCheck = {
+  verdict: "go" | "conditional" | "no_go" | string;
+  verdict_label: string;
+  score: number;
+  matched_strengths: string[];
+  partner_requirements: string[];
+  blockers: string[];
+  recommendations: string[];
+};
+
+export type RoiSummary = {
+  total_active: number;
+  tracked_count: number;
+  submitted_count: number;
+  won_count: number;
+  conversion_rate: number;
+  pipeline_potential_amount: number;
+  awarded_total_amount: number;
+  stage_funnel: Array<{ stage: string; label: string; count: number }>;
+  by_faculty: Array<{
+    faculty_id: string;
+    faculty_name: string;
+    matches_count: number;
+    pipeline_count: number;
+    awarded_amount: number;
+  }>;
+  top_funders: Array<{
+    entity: string;
+    count: number;
+    total_potential_amount: number;
+  }>;
+  endorsement_counts: Record<string, number>;
+  pending_backlog_count: number;
+  short_summary_count: number;
+};
+
+export type QuarantineReport = {
+  source_id: string;
+  source_key: string;
+  items: Array<Record<string, unknown>>;
+};
+
+export type ResearchGroup = {
+  id: string;
+  organization_id: string;
+  faculty_id: string | null;
+  name: string;
+  colciencias_code: string | null;
+  category: string;
+  leader_name: string;
+  leader_email: string;
+  research_lines: string[];
+  keywords: string[];
+  gruplac_url: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ExternalPartner = {
+  id: string;
+  organization_id: string;
+  name: string;
+  partner_type: "company" | "university" | "ngo" | "government" | "international" | "other" | string;
+  country: string;
+  sector: string;
+  website: string | null;
+  contact_name: string;
+  contact_email: string;
+  capabilities: string[];
+  agreement_status: "active" | "mou" | "prospect" | "inactive" | string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RecommendedTeam = {
+  opportunity_id: string;
+  recommended_groups: Array<{
+    group: ResearchGroup;
+    score: number;
+    matched_terms: string[];
+    rationale: string;
+  }>;
+  recommended_partners: Array<{
+    partner: ExternalPartner;
+    score: number;
+    matched_terms: string[];
+    rationale: string;
+  }>;
+  alliance_notes: string[];
+};
+
+export type AutoFetchTdrResult = {
+  opportunity_id: string;
+  scanned_urls: string[];
+  discovered_pdf_urls: string[];
+  downloaded: Array<{
+    document_id: string;
+    file_name: string;
+    source_url: string;
+    checksum: string;
+    deduplicated: boolean;
+    extracted_chars: number;
+  }>;
+  skipped: string[];
+  analysis: TdrAnalysis | null;
+};
+
+export type BudgetLineItem = {
+  rubro: string;
+  description: string;
+  requested_amount: number;
+  cofinancing_cash: number;
+  cofinancing_inkind: number;
+};
+
+export type ProposalBudget = {
+  id: string;
+  organization_id: string;
+  opportunity_id: string;
+  created_by: string | null;
+  currency: string;
+  total_requested: number;
+  total_cofinancing_cash: number;
+  total_cofinancing_inkind: number;
+  total_project: number;
+  cofinancing_ratio_pct: number;
+  items: BudgetLineItem[];
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InstitutionalAsset = {
+  id: string;
+  organization_id: string;
+  faculty_id: string | null;
+  asset_type: "laboratory" | "capacity" | "project" | "endorsement_template" | "indicator" | string;
+  title: string;
+  description: string;
+  tags: string[];
+  evidence_url: string | null;
+  metrics: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProposalDraft = {
+  opportunity_id: string;
+  project_title: string;
+  mode: "llm" | "deterministic" | string;
+  markdown: string;
+  sections: Array<{
+    criterion: string;
+    heading: string;
+    content: string;
+    supporting_assets: string[];
+  }>;
+  matched_groups: string[];
+  matched_assets: string[];
+};
+
+export type SsoConfig = {
+  enabled: boolean;
+  provider: string;
+  allowed_domains: string[];
+  login_url: string | null;
+};
+
+export type ReportShareLink = {
+  id: string;
+  organization_id: string;
+  report_id: string;
+  token: string;
+  label: string;
+  expires_at: string | null;
+  revoked: boolean;
+  view_count: number;
+  last_viewed_at: string | null;
+  created_at: string;
+  share_path: string;
+};
+
+export type FacultyBulletinResult = {
+  report_id: string;
+  title: string;
+  faculty_id: string;
+  faculty_name: string;
+  opportunity_count: number;
+  share_link: ReportShareLink | null;
+};
+
+export type SelectorDiagnostic = {
+  source_id: string;
+  tested_url: string;
+  http_status: number | null;
+  reachable: boolean;
+  waf_suspected: boolean;
+  diagnosis: string;
+  current_selectors: Record<string, unknown>;
+  candidates: Array<{
+    selector: string;
+    match_count: number;
+    link_count: number;
+    sample_titles: string[];
+    confidence: number;
+  }>;
+  applied: boolean;
+};
+
+export type DeliverableItem = {
+  title: string;
+  due_date: string | null;
+  status: "pending" | "in_progress" | "submitted" | "approved" | string;
+  notes: string;
+};
+
+export type PostAwardRecord = {
+  id: string;
+  organization_id: string;
+  opportunity_id: string | null;
+  endorsement_request_id: string | null;
+  project_title: string;
+  outcome: "submitted" | "under_review" | "awarded" | "rejected" | "withdrawn" | string;
+  awarded_amount: number | null;
+  currency: string;
+  submitted_at: string | null;
+  decision_at: string | null;
+  evaluator_feedback: string;
+  lessons_learned: string;
+  deliverables: DeliverableItem[];
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotificationItem = {
+  id: string;
+  alert_type: string;
+  subject: string;
+  message: string;
+  opportunity_id: string | null;
+  status: string;
+  created_at: string;
+};
+
+export type NotificationsFeed = {
+  unread_count: number;
+  items: NotificationItem[];
+};
+
+export type OrgMemberInviteResult = {
+  member: OrgMember;
+  temp_password: string | null;
+  reset_url: string;
+};
+
+export type NetworkImportResult = {
+  entity: string;
+  created: number;
+  skipped: number;
+  errors: string[];
 };

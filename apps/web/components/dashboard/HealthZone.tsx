@@ -16,14 +16,19 @@
 
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, AlertTriangle, Database, TrendingUp } from "lucide-react";
+import { Activity, AlertTriangle, Clock, Database, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/state";
 import { api } from "@/lib/api";
-import type { DashboardDataCoverage, HealthRead, SourceHealth } from "@/lib/types";
+import type {
+  DashboardDataCoverage,
+  DashboardLastSweep,
+  HealthRead,
+  SourceHealth,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { HealthSkeleton } from "@/components/dashboard/skeletons/HealthSkeleton";
 import {
@@ -37,6 +42,70 @@ import {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(value);
+}
+
+function formatRunDateTime(value: string | null | undefined): string {
+  if (!value) return "Sin corridas registradas";
+  const hasTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(value);
+  const parsed = new Date(hasTimezone ? value : `${value}Z`);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString("es-CO", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function lastRunStatusLabel(status: string | null | undefined): string {
+  const map: Record<string, string> = {
+    failed: "fallida",
+    degraded: "degradada",
+    success: "exitosa",
+    skipped: "sin cambios",
+  };
+  return status ? map[status] ?? status : "sin estado";
+}
+
+function LastSweepStrip({ lastSweep }: { lastSweep: DashboardLastSweep }) {
+  return (
+    <Card className="border-[#005652]/15 bg-[#f4f9f8]/70 dark:border-white/10 dark:bg-[#005652]/10">
+      <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-start gap-3">
+          <Clock className="mt-0.5 h-5 w-5 text-[#006b66] dark:text-[#74ddd8]" />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                Última corrida de fuentes: {formatRunDateTime(lastSweep.latest_run_at)}
+              </p>
+              <Badge tone="muted" className="text-[11px]">
+                {formatNumber(lastSweep.latest_ok)}/{formatNumber(lastSweep.enabled_sources)} fuentes activas operativas
+              </Badge>
+              {lastSweep.latest_degraded > 0 && (
+                <Badge tone="warning" className="text-[11px]">
+                  {formatNumber(lastSweep.latest_degraded)} degradada{lastSweep.latest_degraded === 1 ? "" : "s"}
+                </Badge>
+              )}
+              {lastSweep.latest_failed > 0 && (
+                <Badge tone="destructive" className="text-[11px]">
+                  {formatNumber(lastSweep.latest_failed)} en falla
+                </Badge>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              {formatNumber(lastSweep.runs_last_24h)} corridas (24h) · +{formatNumber(lastSweep.items_created_24h)} nuevas · {formatNumber(lastSweep.items_updated_24h)} actualizadas
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/sources"
+          className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-[#005652]/20 bg-white px-3 text-xs font-semibold text-[#005652] hover:bg-[#e8f6f5] dark:border-slate-700 dark:bg-slate-900 dark:text-[#74ddd8] dark:hover:bg-slate-800"
+        >
+          Ver detalle de corridas
+        </Link>
+      </CardContent>
+    </Card>
+  );
 }
 
 function SourceHealthBanner({ degraded, failing }: {
@@ -114,7 +183,9 @@ function DataCoverageStrip({ dataCoverage }: { dataCoverage: DashboardDataCovera
           <Database className="h-4 w-4" />
           Calidad de datos
         </CardTitle>
-        <CardDescription>Cobertura agregada de campos útiles para alertas y scoring.</CardDescription>
+        <CardDescription>
+          Cobertura del catálogo histórico completo (incluye cerradas y archivadas) para alertas y scoring.
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-5">
         {cells.map((c) => (
@@ -179,7 +250,9 @@ function SourceHealthTable({ sources }: { sources: SourceHealth[] }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-slate-950 dark:text-white">{s.name}</p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">{s.key}</p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {s.key} · Última corrida: {formatRunDateTime(s.last_run_at)} ({lastRunStatusLabel(s.last_run_status)})
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.health_score}</span>
@@ -210,10 +283,13 @@ export function HealthZone() {
   const [activeChart, setActiveChart] = useState("status");
   const query = useQuery<HealthRead>({
     queryKey: ["dashboard-health"],
-    queryFn: api.dashboardHealth,
+    queryFn: () => api.dashboardHealth(),
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-    staleTime: 60_000,
+    refetchInterval: 30_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 0,
   });
 
   if (query.isLoading) return <HealthSkeleton />;
@@ -240,6 +316,7 @@ export function HealthZone() {
         degraded={data.degraded_sources}
         failing={data.failing_sources}
       />
+      {data.last_sweep && <LastSweepStrip lastSweep={data.last_sweep} />}
       <KpiCards kpis={data.kpis} />
       <Card className="overflow-hidden border-[#005652]/15 shadow-[0_20px_50px_-35px_rgba(0,86,82,.8)]">
         <CardHeader className="border-b border-[#005652]/10 bg-[#f4f9f8] pb-4 dark:border-white/10 dark:bg-[#005652]/10">

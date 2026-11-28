@@ -57,6 +57,7 @@ from app.models import (  # noqa: E402
     Organization,
     Role,
     Source,
+    SourceRun,
     User,
 )
 from app.schemas import OpportunityCreate  # noqa: E402
@@ -221,6 +222,7 @@ def test_health_returns_health_read_shape() -> None:
     assert "failing_sources" in payload, payload
     assert "degraded_sources" in payload, payload
     assert "source_alerts" in payload, payload
+    assert "last_sweep" in payload, payload
 
 
 @pytest.mark.asyncio
@@ -349,3 +351,50 @@ def test_health_sources_health_is_list_and_source_alerts_is_list() -> None:
     assert isinstance(payload["source_alerts"], list)
     assert isinstance(payload["failing_sources"], int)
     assert isinstance(payload["degraded_sources"], int)
+
+
+@pytest.mark.asyncio
+async def test_health_emits_no_store_and_auto_invalidates_on_data_change() -> None:
+    c = _client()
+    auth = {"Authorization": f"Bearer {_token(c)}"}
+    r1 = c.get("/api/v1/dashboard/health", headers=auth)
+    assert r1.status_code == 200
+    assert "no-store" in r1.headers.get("cache-control", "")
+    before_total = r1.json()["kpis"]["total"]
+    before_runs_24h = (r1.json().get("last_sweep") or {}).get("runs_last_24h", 0)
+
+    await _make_opportunity(title="Refresh Bypass Opportunity", close_days=12)
+
+    r_auto_opp = c.get("/api/v1/dashboard/health", headers=auth)
+    assert r_auto_opp.status_code == 200
+    assert r_auto_opp.json()["kpis"]["total"] == before_total + 1
+
+    db = SessionLocal()
+    try:
+        src = db.scalar(select(Source).where(Source.key == "grants-gov"))
+        assert src is not None
+        now = datetime.now(UTC).replace(tzinfo=None)
+        db.add(
+            SourceRun(
+                source_id=src.id,
+                status="success",
+                items_found=3,
+                items_created=1,
+                items_updated=2,
+                finished_at=now,
+                created_at=now,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    r_auto_run = c.get("/api/v1/dashboard/health", headers=auth)
+    assert r_auto_run.status_code == 200
+    assert r_auto_run.json()["last_sweep"]["runs_last_24h"] == before_runs_24h + 1
+
+    r_fresh = c.get("/api/v1/dashboard/health?refresh=true", headers=auth)
+    assert r_fresh.status_code == 200
+    assert "no-store" in r_fresh.headers.get("cache-control", "")
+    assert r_fresh.json()["kpis"]["total"] == before_total + 1
+    assert r_fresh.json()["last_sweep"] is not None
