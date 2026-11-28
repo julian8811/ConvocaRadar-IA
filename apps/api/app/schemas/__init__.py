@@ -18,10 +18,18 @@ from app.schemas.auth import (  # noqa: F401
 
 # ── org ──
 from app.schemas.org import (  # noqa: F401
+    EndorsementRequestCreate,
+    EndorsementRequestRead,
+    EndorsementRequestUpdate,
+    MemberResetLinkRead,
+    OrgMemberCreate,
+    OrgMemberInviteRead,
+    OrgMemberRead,
     OrganizationProfileRead,
     OrganizationProfileUpsert,
     OrganizationRead,
     OrganizationUpdate,
+    RoleUpdateRequest,
 )
 
 # ── source ──
@@ -42,14 +50,29 @@ from app.schemas.source import (  # noqa: F401
 
 # ── opportunity ──
 from app.schemas.opportunity import (  # noqa: F401
+    CalendarEventRead,
+    ChecklistItemCreate,
+    ChecklistItemRead,
+    ChecklistItemUpdate,
+    EligibilityCheckRead,
+    OpportunityCompareItem,
     OpportunityCreate,
     OpportunityDocumentRead,
     OpportunityList,
+    OpportunityMatchRead,
+    OpportunityNoteCreate,
+    OpportunityNoteRead,
+    OpportunityQaCitation,
+    OpportunityQaRead,
+    OpportunityQaRequest,
     OpportunityRead,
+    OpportunityRevisionRead,
     OpportunitySemanticList,
     OpportunitySemanticMatch,
     OpportunityUpdate,
+    OpportunityWorkflowUpdate,
     ScoreRead,
+    TdrAnalysisRead,
 )
 
 # ── dashboard ──
@@ -58,6 +81,7 @@ from app.schemas.dashboard import (  # noqa: F401
     CohortBreakdownItem,
     DashboardBreakdownItem,
     DashboardDataCoverage,
+    DashboardLastSweep,
     DashboardOpportunityItem,
     DashboardProfileSummary,
     DashboardSourceAlert,
@@ -66,6 +90,10 @@ from app.schemas.dashboard import (  # noqa: F401
     HealthRead,
     PipelineOpportunityItem,
     PipelineRead,
+    RoiFacultyBreakdown,
+    RoiFunderBreakdown,
+    RoiStageCount,
+    RoiSummaryRead,
     TriageOpportunityItem,
     TriageRead,
 )
@@ -77,6 +105,10 @@ from app.schemas.alerts import (  # noqa: F401
     AlertTestRequest,
     AlertUpdate,
     AuditLogRead,
+    RetryFailedAlertsResult,
+    SavedSearchCreate,
+    SavedSearchRead,
+    SavedSearchUpdate,
 )
 
 # ── ai ──
@@ -90,4 +122,45 @@ from app.schemas.report import (  # noqa: F401
     ReportCreate,
     ReportRead,
     TaskRead,
+)
+
+# ── institutional intelligence suite ──
+from app.schemas.intelligence import (  # noqa: F401
+    AutoFetchDocumentItem,
+    AutoFetchTdrRequest,
+    AutoFetchTdrResult,
+    BudgetLineItem,
+    DeliverableItem,
+    ExternalPartnerCreate,
+    ExternalPartnerRead,
+    ExternalPartnerUpdate,
+    FacultyBulletinRequest,
+    FacultyBulletinResult,
+    InstitutionalAssetCreate,
+    InstitutionalAssetRead,
+    InstitutionalAssetUpdate,
+    NetworkImportResult,
+    NotificationItemRead,
+    NotificationsFeedRead,
+    PostAwardCreate,
+    PostAwardRead,
+    PostAwardUpdate,
+    ProposalBudgetRead,
+    ProposalBudgetUpsert,
+    ProposalDraftRequest,
+    ProposalDraftRead,
+    ProposalDraftSection,
+    QuickCaptureRequest,
+    RecommendedGroupMatch,
+    RecommendedPartnerMatch,
+    RecommendedTeamRead,
+    ReportShareLinkCreate,
+    ReportShareLinkRead,
+    ResearchGroupCreate,
+    ResearchGroupRead,
+    ResearchGroupUpdate,
+    SelectorCandidateRead,
+    SelectorDiagnosticRead,
+    SelectorDiagnosticRequest,
+    SsoConfigRead,
 )

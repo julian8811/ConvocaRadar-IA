@@ -101,6 +101,7 @@ from app.services.dashboard import (  # noqa: F401
     get_country_breakdown,
     get_data_coverage,
     get_health_kpis,
+    get_last_sweep_summary,
     get_source_health_summaries,
     get_sources_health,
     get_status_breakdown,
