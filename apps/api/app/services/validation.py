@@ -256,6 +256,13 @@ def url_check_is_untrusted(source_key: str | None) -> bool:
     return bool(source_key) and source_key in URL_CHECK_UNTRUSTED_SOURCE_KEYS
 
 
+# Statuses that an anti-bot/WAF layer answers with instead of the page: the
+# plain probe learned nothing about the resource, so the browser-fingerprint
+# fallback is worth one extra request. Any other answer (200, 404, 410…) is a
+# verdict and must not be re-probed into "alive".
+_PROBE_INCONCLUSIVE_STATUS_CODES: frozenset[int] = frozenset({401, 403, 405, 406, 429, 451, 501})
+
+
 _url_cache: dict[str, tuple[bool, float]] = {}
 _url_cache_ttl_seconds: float = 24 * 3600
 _url_cache_maxsize: int = 4096
@@ -291,6 +298,13 @@ async def async_url_is_reachable(url: str) -> bool:
     WAF that blocks the probe but serves the page must not null a valid
     ``official_url``; the extra request only happens on failure and the verdict
     is cached for 24h.
+
+    A plain probe that did receive a definitive HTTP verdict (200, 404, 410…)
+    has settled the question: a browser-fingerprint retry would only turn a
+    genuinely removed page (soft-404 served as 200 to non-browser clients is
+    rare, but a real 404 is authoritative) back into "alive". The fallback is
+    therefore limited to inconclusive answers, i.e. no response at all or an
+    anti-bot status.
     """
     if not is_public_http_url(url):
         return False
@@ -298,6 +312,7 @@ async def async_url_is_reachable(url: str) -> bool:
     if cached is not None:
         return cached
     result = False
+    settled = False
     try:
         from app.core.http_client import http_client
 
@@ -311,17 +326,19 @@ async def async_url_is_reachable(url: str) -> bool:
             async with client.stream(
                 "GET", url, follow_redirects=True, timeout=10.0, headers=headers
             ) as response:
-                result = 200 <= response.status_code < 400
+                status_code = response.status_code
         else:
             response = await client.head(url, follow_redirects=True, timeout=5.0, headers=headers)
             if response.status_code in {405, 501}:
                 response = await client.get(
                     url, follow_redirects=True, timeout=5.0, headers=headers
                 )
-            result = 200 <= response.status_code < 400
+            status_code = response.status_code
+        result = 200 <= status_code < 400
+        settled = status_code not in _PROBE_INCONCLUSIVE_STATUS_CODES
     except httpx.HTTPError:
         result = False
-    if not result:
+    if not result and not settled:
         try:
             from app.connectors.common import curl_cffi_is_reachable
 

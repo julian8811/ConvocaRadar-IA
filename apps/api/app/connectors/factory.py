@@ -348,6 +348,9 @@ def _wordpress_connector(source_key: str, base_url: str) -> WordPressGrantsConne
             # Catalog ~136 grants / 2 pages; 3 pages (300 items) cover it with
             # margin while keeping worst-case fetch ~= 45s (was ~150s).
             "max_pages": 3,
+            # T4: the WP list always carries ``acf: []`` (no funding/dates);
+            # the detail fichas do. Opt-in per source, novo only.
+            "detail_enrichment": True,
         },
         "ascun-convocatorias": {
             "entity_name": "ASCUN Colombia",
@@ -357,6 +360,9 @@ def _wordpress_connector(source_key: str, base_url: str) -> WordPressGrantsConne
             # fetch (~45s worst) while parse caps at 200 and persist
             # timeboxes the rest — same precedent as novo.
             "max_pages": 3,
+            # Legacy behaviour: ascun posts already carry the fields the list
+            # needs, so it never fetches a detail page.
+            "detail_enrichment": False,
         },
     }
     config = defaults.get(source_key, {})
@@ -367,6 +373,7 @@ def _wordpress_connector(source_key: str, base_url: str) -> WordPressGrantsConne
         default_country=config.get("default_country", "Por validar"),
         allowed_domains=config.get("allowed_domains"),
         max_pages=config.get("max_pages"),
+        detail_enrichment=bool(config.get("detail_enrichment", False)),
     )
 
 
