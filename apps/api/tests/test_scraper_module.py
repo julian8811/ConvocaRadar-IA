@@ -518,6 +518,16 @@ async def test_selector_failures_auto_pause_after_three(monkeypatch, db, source,
     from app.scraper.runner import run_source_inline
 
     async def mock_empty_scrape(_source, _stats=None):
+        # Falla de selector = página con contenido real y 0 candidatos
+        # extraídos (``_finalize_run`` exige ``raw_content_length`` >=
+        # SELECTOR_FAILURE_MIN_CONTENT_BYTES). Una lista vacía sin esa
+        # evidencia NO cuenta: contarla así auto-pausó la flota entera en
+        # 2026-10. Evidencia: commit 65555c29 + tests/test_health_semantics.py::
+        # test_structural_zero_extraction_counts_as_selector_failure y
+        # test_empty_page_is_not_a_selector_failure.
+        if _stats is not None:
+            _stats["candidates_parsed"] = 0
+            _stats["raw_content_length"] = 50_000
         return []
 
     def mock_create_never(_db, data, organization_id=None):

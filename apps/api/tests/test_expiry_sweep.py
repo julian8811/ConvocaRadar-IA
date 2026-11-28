@@ -11,10 +11,10 @@ RED: falla mientras app.services.expiry no exista.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.session import Base
@@ -95,16 +95,26 @@ class TestExpirySweep:
         _opp(db, src, "Vigente", _now() + timedelta(days=30))
         _opp(db, src, "Sin fecha", None)
         puts, _ = _puts(monkeypatch)
+        # ``today`` se deriva del reloj: la fecha fija 2026-10-18 que tenía
+        # este test caducó en cuanto el fixture pasó a ``_now()`` (TIME ROT).
+        today = _now().date()
 
-        result = purge_expired_opportunities(db, today=date(2026, 10, 18))
+        result = purge_expired_opportunities(db, today=today)
 
         assert result["expired_found"] == 1
-        assert result["deleted"] == 1
+        # B1 (commit 453dcc6f): las vencidas se ARCHIVAN, no se borran;
+        # ``deleted`` queda en 0 por compatibilidad y suma ``archived``.
+        # Pinneado por tests/test_expiry_archive.py::test_expiry_archives_instead_of_deleting.
+        assert result["deleted"] == 0
+        assert result["archived"] == 1
         assert result["aborted_reason"] is None
         assert len(puts) == 1
-        assert puts[0][0] == "expiry-sweeps/2026-10-18.json"
-        remaining = sorted(o.title for o in db.query(Opportunity).all())
-        assert remaining == ["Sin fecha", "Vigente"]
+        assert puts[0][0] == f"expiry-sweeps/{today.isoformat()}.json"
+        remaining = sorted(o.title for o in db.scalars(select(Opportunity)))
+        assert remaining == ["Sin fecha", "Vencida", "Vigente"], "archivar no borra filas"
+        archived = db.scalars(select(Opportunity).where(Opportunity.title == "Vencida")).one()
+        assert archived.status == "archived"
+        assert archived.archived_at is not None
 
     def test_no_expired_writes_no_backup(self, db, monkeypatch):
         from app.services.expiry import purge_expired_opportunities
@@ -113,7 +123,7 @@ class TestExpirySweep:
         _opp(db, src, "Vigente", _now() + timedelta(days=5))
         puts, deletes = _puts(monkeypatch)
 
-        result = purge_expired_opportunities(db, today=date(2026, 10, 18))
+        result = purge_expired_opportunities(db, today=_now().date())
 
         assert result["expired_found"] == 0
         assert result["deleted"] == 0
@@ -129,11 +139,15 @@ class TestExpirySweep:
             raise RuntimeError("minio caído")
 
         monkeypatch.setattr("app.services.expiry.storage_put_bytes", _boom)
-        result = purge_expired_opportunities(db, today=date(2026, 10, 18))
+        # Fecha derivada del reloj (TIME ROT: 2026-10-18 quedó antes del fixture).
+        result = purge_expired_opportunities(db, today=_now().date())
 
+        assert result["expired_found"] == 1
         assert result["deleted"] == 0
         assert result["aborted_reason"] is not None
-        assert db.query(Opportunity).count() == 1
+        assert len(list(db.scalars(select(Opportunity)))) == 1
+        survivor = db.scalars(select(Opportunity)).one()
+        assert survivor.status != "archived", "sin backup no se archiva nada"
 
     def test_prunes_backups_beyond_retention(self, db, monkeypatch):
         from app.services.expiry import purge_expired_opportunities
@@ -141,12 +155,20 @@ class TestExpirySweep:
         src = _source(db)
         _opp(db, src, "Vencida", _now() - timedelta(days=1))
         _, deletes = _puts(monkeypatch)
+        # Fecha derivada del reloj (TIME ROT: 2026-10-18 quedó antes del fixture).
+        today = _now().date()
 
-        purge_expired_opportunities(db, today=date(2026, 10, 18), backup_retain=7)
+        purge_expired_opportunities(db, today=today, backup_retain=7)
 
-        assert "expiry-sweeps/2026-10-10.json" in deletes
-        assert not any("2026-10-1" in d and d > "expiry-sweeps/2026-10-10.json" for d in deletes if "2026-10-1" in d)
-        assert "expiry-sweeps/2026-10-18.json" not in deletes
+        # La poda empieza en ``backup_retain + 1`` días atrás.
+        oldest_pruned = f"expiry-sweeps/{(today - timedelta(days=8)).isoformat()}.json"
+        assert oldest_pruned in deletes
+        retained = {
+            f"expiry-sweeps/{(today - timedelta(days=offset)).isoformat()}.json"
+            for offset in range(0, 8)
+        }
+        assert not retained & set(deletes), "dentro de la retención no se poda nada"
+        assert f"expiry-sweeps/{today.isoformat()}.json" not in deletes
 
 
 class TestExpiryWiring:
