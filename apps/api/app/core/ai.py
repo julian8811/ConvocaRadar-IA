@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from html import unescape
@@ -433,10 +434,17 @@ def _normalize_remote_extraction(payload: dict[str, Any]) -> dict[str, Any]:
 _LLM_429_MAX_RETRIES: int = 3
 _LLM_429_BACKOFF_SECONDS: tuple[float, ...] = (5.0, 15.0, 30.0)
 _LLM_429_RETRY_AFTER_CAP: float = 60.0
+_LLM_429_COOLDOWN_SECONDS: float = 600.0
+_LLM_429_COOLDOWN_UNTIL: dict[tuple[str, str], float] = {}
 
 
-def _retry_after_delay(response: Any) -> float | None:
-    """Return the server's Retry-After delay in seconds, or None if absent."""
+def reset_llm_429_cooldown() -> None:
+    """Clear active remote LLM 429 cooldown state (used between tests)."""
+    _LLM_429_COOLDOWN_UNTIL.clear()
+
+
+def _raw_retry_after_delay(response: Any) -> float | None:
+    """Return uncapped numeric Retry-After header in seconds, or None if absent."""
     try:
         headers = getattr(response, "headers", None) or {}
         raw = headers.get("retry-after")
@@ -447,6 +455,14 @@ def _retry_after_delay(response: Any) -> float | None:
         return None
     if delay < 0:
         return None
+    return delay
+
+
+def _retry_after_delay(response: Any) -> float | None:
+    """Return the server's Retry-After delay in seconds, or None if absent."""
+    delay = _raw_retry_after_delay(response)
+    if delay is None:
+        return None
     return min(delay, _LLM_429_RETRY_AFTER_CAP)
 
 
@@ -454,6 +470,9 @@ async def _call_llm(text: str) -> dict[str, Any] | None:
     settings = get_settings()
     provider = effective_llm_provider(settings.llm_provider)
     if provider == "local" or not settings.llm_api_key:
+        return None
+    cooldown_key = (provider, settings.llm_api_key)
+    if time.monotonic() < _LLM_429_COOLDOWN_UNTIL.get(cooldown_key, 0.0):
         return None
 
     system_prompt = (
@@ -494,14 +513,24 @@ async def _call_llm(text: str) -> dict[str, Any] | None:
             )
             response.raise_for_status()
         except Exception as exc:
-            status = getattr(getattr(exc, "response", None), "status_code", None)
-            if status != 429 or attempt >= _LLM_429_MAX_RETRIES:
-                if status == 429:
-                    # 429 persists after all retries: degrade to the local
-                    # fallback instead of raising.
-                    return None
+            resp_obj = getattr(exc, "response", None)
+            status = getattr(resp_obj, "status_code", None)
+            if status != 429:
                 raise
-            delay = _retry_after_delay(getattr(exc, "response", None))
+            raw_delay = _raw_retry_after_delay(resp_obj)
+            if raw_delay is not None and raw_delay > _LLM_429_RETRY_AFTER_CAP:
+                _LLM_429_COOLDOWN_UNTIL[cooldown_key] = time.monotonic() + min(
+                    raw_delay, _LLM_429_COOLDOWN_SECONDS
+                )
+                return None
+            if attempt >= _LLM_429_MAX_RETRIES:
+                # 429 persists after all retries: enter cooldown and degrade to
+                # the local fallback instead of raising.
+                _LLM_429_COOLDOWN_UNTIL[cooldown_key] = (
+                    time.monotonic() + _LLM_429_COOLDOWN_SECONDS
+                )
+                return None
+            delay = min(raw_delay, _LLM_429_RETRY_AFTER_CAP) if raw_delay is not None else None
             if delay is None:
                 delay = _LLM_429_BACKOFF_SECONDS[min(attempt, len(_LLM_429_BACKOFF_SECONDS) - 1)]
             await asyncio.sleep(delay)
@@ -940,6 +969,18 @@ try:
                 raise ValueError(f"axis must be one of {AXIS_ENUM}")
             return v
 
+        @field_validator("reasons", mode="before")
+        @classmethod
+        def _coerce_reasons(cls, v: Any) -> list[str]:
+            if v is None:
+                return []
+            if isinstance(v, str):
+                cleaned = v.strip()
+                return [cleaned] if cleaned else []
+            if isinstance(v, list):
+                return [str(item).strip() for item in v if str(item).strip()]
+            return [str(v).strip()]
+
         @field_validator("llm_score")
         @classmethod
         def _valid_score(cls, v: float) -> float:
@@ -952,48 +993,14 @@ except Exception:  # pragma: no cover
     FacultyLLMResult = None  # type: ignore
 
 
-async def _call_faculty_llm(text: str) -> dict | None:
-    settings = get_settings()
-    provider = effective_llm_provider(settings.llm_provider)
-    if provider == "local" or not settings.llm_api_key:
-        return None
-    allowed_faculties = ", ".join(sorted(FACULTY_ENUM))
-    allowed_axes = ", ".join(sorted(AXIS_ENUM))
-    system_prompt = (
-        "Eres un clasificador estricto de convocatorias para la Institucion Universitaria Colegio Mayor de Antioquia. "
-        f"Facultades permitidas (enum cerrado): {allowed_faculties}. "
-        f"Ejes permitidos (enum cerrado): {allowed_axes}. "
-        "Devuelve EXCLUSIVAMENTE JSON valido con claves: faculty, axis, llm_score (0..1), reasons (lista de strings). "
-        "No inventes valores fuera del enum. Si la convocatoria no encaja claramente, usa el mejor enum con llm_score bajo y explica. "
-        f"prompt_version={PROMPT_VERSION} strict-enum-v4"
-    )
-    payload = {
-        "model": settings.chat_model or settings.llm_model,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": text[:8000]},
-        ],
-        "temperature": 0.1,
-        "max_tokens": 512,
-        "response_format": {"type": "json_object"},
-    }
-    client = await http_client()
-    response = await client.post(
-        f"{settings.llm_api_base.rstrip('/')}/chat/completions",
-        headers={"Authorization": f"Bearer {settings.llm_api_key}", "Content-Type": "application/json"},
-        json=payload,
-        timeout=settings.llm_timeout_seconds,
-    )
-    response.raise_for_status()
-    data = response.json()
-    content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content")
-    if not content:
-        return None
+def _parse_json_content(content: Any) -> dict | None:
     if isinstance(content, dict):
         return content
     if isinstance(content, str):
         try:
-            return json.loads(content)
+            parsed = json.loads(content)
+            if isinstance(parsed, dict):
+                return parsed
         except json.JSONDecodeError:
             start = content.find("{")
             if start >= 0:
@@ -1003,6 +1010,80 @@ async def _call_faculty_llm(text: str) -> dict | None:
                         return parsed
                 except json.JSONDecodeError:
                     pass
+    return None
+
+
+async def _call_faculty_llm(text: str) -> dict | None:
+    import httpx
+    from app.core.ai_gateway import resolve_gemini_api_key
+
+    settings = get_settings()
+    endpoints: list[tuple[str, str, str]] = []
+    gemini_key = resolve_gemini_api_key(settings)
+    if gemini_key:
+        endpoints.append((settings.gemini_api_base, gemini_key, "gemini-3.5-flash-lite"))
+    provider = effective_llm_provider(settings.llm_provider)
+    if provider != "local" and settings.llm_api_key:
+        endpoints.append((settings.llm_api_base, settings.llm_api_key, settings.chat_model or settings.llm_model))
+    if not endpoints:
+        return None
+
+    allowed_faculties = ", ".join(sorted(FACULTY_ENUM))
+    allowed_axes = ", ".join(sorted(AXIS_ENUM))
+    system_prompt = (
+        "Eres un clasificador estricto de convocatorias para la Institucion Universitaria Colegio Mayor de Antioquia (Colmayor). "
+        "Catalogo de facultades (enum cerrado): "
+        "F1 = Facultad de Administracion (turismo, gastronomia, hoteleria, ingenieria comercial, pymes, finanzas, mercadeo, emprendimiento). "
+        "F2 = Facultad de Arquitectura e Ingenieria (arquitectura, construcciones civiles, ingenieria ambiental, catastro, SIG, PBOT, energia, habitat sostenible). "
+        "F3 = Facultad de Ciencias de la Salud (bacteriologia, microbiologia clinica, biotecnologia, biociencias, salud publica, epidemiologia, SST, nutricion, bioinsumos). "
+        "F4 = Facultad de Ciencias Sociales y Educacion (planeacion y desarrollo social, educacion superior, comunicacion, politicas publicas, gestion comunitaria, territorio, inclusion, innovacion social). "
+        f"Facultades permitidas (enum cerrado): {allowed_faculties}. "
+        f"Ejes permitidos (enum cerrado): {allowed_axes}. "
+        "Regla de puntuacion: convocatorias academicas, cientificas, de investigacion (NIH, Grants.gov, Horizon, MinCiencias, fundaciones, ONG), salud, educacion, movilidad, extension o innovacion afines a F1-F4 deben recibir llm_score entre 0.70 y 0.95 (o 0.55-0.69 si son transversales). "
+        "Regla critica de filtrado: asigna llm_score <= 0.20 UNICAMENTE a licitaciones comerciales puras (publicidad, suministros, mantenimiento de obras/equipos, transporte, contratacion exclusiva para empresas sin componente universitario/I+D+i) o temas totalmente ajenos (astronomia, armamento). "
+        "Devuelve EXCLUSIVAMENTE JSON valido con claves: faculty, axis, llm_score (0..1), reasons (arreglo JSON de 1 a 2 strings cortos). "
+        f"prompt_version={PROMPT_VERSION} strict-enum-v6"
+    )
+    client = await http_client()
+    for api_base, api_key, model_name in endpoints:
+        payload = {
+            "model": model_name,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": text[:1800]},
+            ],
+            "temperature": 0.1,
+            "max_tokens": 256,
+            "response_format": {"type": "json_object"},
+        }
+        for attempt in range(1, 4):
+            try:
+                response = await client.post(
+                    f"{api_base.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=settings.llm_timeout_seconds,
+                )
+            except httpx.HTTPError:
+                break
+            if getattr(response, "status_code", None) == 429 and attempt < 3:
+                retry_after = response.headers.get("retry-after")
+                try:
+                    delay = float(retry_after) if retry_after else float(2 * attempt)
+                except ValueError:
+                    delay = float(2 * attempt)
+                await asyncio.sleep(max(1.0, min(delay, 10.0)))
+                continue
+            try:
+                response.raise_for_status()
+            except httpx.HTTPError:
+                break
+            data = response.json()
+            content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content")
+            parsed = _parse_json_content(content)
+            if parsed is not None:
+                return parsed
+            break
     return None
 
 

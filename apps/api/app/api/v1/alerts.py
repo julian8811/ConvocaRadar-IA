@@ -1,27 +1,43 @@
-﻿from datetime import UTC, datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_organization, get_current_user
-from app.core.email import send_email
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.models import Alert, Opportunity, OpportunityScore, OpportunityStatus, Organization, Priority, User
-from app.schemas import AlertCreate, AlertRead, AlertTestRequest, AlertUpdate
+from app.models import (
+    Alert,
+    Opportunity,
+    OpportunityScore,
+    OpportunityStatus,
+    Organization,
+    Priority,
+    SavedSearch,
+    User,
+)
+from app.schemas import (
+    AlertCreate,
+    AlertRead,
+    AlertTestRequest,
+    AlertUpdate,
+    RetryFailedAlertsResult,
+    SavedSearchCreate,
+    SavedSearchRead,
+    SavedSearchUpdate,
+)
 from app.services import audit
+from app.services.alerts import generate_deadline_alerts, run_saved_searches
+from app.services.notifications import dispatch_alert
 
 router = APIRouter()
 
 
 def send_pending_alerts(db: Session) -> int:
-    """Send all pending alerts that haven't been sent yet.
-
-    Called by the periodic scheduler. Returns the number of alerts sent.
-    Uses Resend API when configured, falls back to dry-run logging.
-    """
+    """Send all pending alerts across supported channels (email/webhook/teams/slack)."""
     import structlog
+
     logger = structlog.get_logger(__name__)
     pending = list(
         db.scalars(
@@ -33,7 +49,7 @@ def send_pending_alerts(db: Session) -> int:
     sent = 0
     for alert in pending:
         try:
-            send_email(recipient=alert.recipient, subject=alert.subject, message=alert.message)
+            dispatch_alert(alert)
             alert.status = "sent"
             alert.sent_at = datetime.now(UTC).replace(tzinfo=None)
             sent += 1
@@ -46,14 +62,14 @@ def send_pending_alerts(db: Session) -> int:
 
 
 def _send_alert(alert: Alert) -> None:
-    if alert.channel != "email":
-        raise HTTPException(status_code=400, detail="Only email alerts can be sent in the MVP")
+    if (alert.channel or "email").lower() not in {"email", "webhook", "teams", "slack"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported alert channel: {alert.channel}")
     try:
-        send_email(recipient=alert.recipient, subject=alert.subject, message=alert.message)
+        dispatch_alert(alert)
     except Exception as exc:
         alert.status = "failed"
         alert.sent_at = None
-        raise HTTPException(status_code=502, detail=f"Email delivery failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Alert delivery failed: {exc}") from exc
     alert.status = "sent"
     alert.sent_at = datetime.now(UTC).replace(tzinfo=None)
 
@@ -294,5 +310,168 @@ def test_alert(
         db.commit()
     db.refresh(alert)
     return alert
+
+
+@router.post("/alerts/generate-deadlines", response_model=list[AlertRead])
+def generate_deadlines(
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Alert]:
+    """Generate T-15, T-7, and T-3 deadline alerts for active opportunities."""
+    created = generate_deadline_alerts(db, organization.id)
+    for alert in created:
+        audit(db, "generate_deadline_alert", "alert", user, alert.id)
+    db.commit()
+    for alert in created:
+        db.refresh(alert)
+    return created
+
+
+@router.post("/alerts/retry-failed", response_model=RetryFailedAlertsResult)
+def retry_failed_alerts(
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RetryFailedAlertsResult:
+    """Reset failed org alerts to pending and retry delivery immediately."""
+    failed_alerts = list(
+        db.scalars(
+            select(Alert)
+            .where(Alert.organization_id == organization.id, Alert.status == "failed")
+            .order_by(Alert.created_at.desc())
+            .limit(50)
+        )
+    )
+    if not failed_alerts:
+        return RetryFailedAlertsResult(retried=0, sent=0, failed=0)
+    for alert in failed_alerts:
+        if not alert.recipient:
+            from app.services.alerts import resolve_alert_recipient
+
+            fallback = resolve_alert_recipient(db, organization.id)
+            if fallback and alert.channel == "email":
+                alert.recipient = fallback
+        alert.status = "pending"
+    db.flush()
+    sent = send_pending_alerts(db)
+    still_failed = sum(1 for a in failed_alerts if a.status == "failed")
+    audit(
+        db,
+        "retry_failed_alerts",
+        "alert",
+        user,
+        organization.id,
+        metadata={"retried": len(failed_alerts), "sent": sent, "failed": still_failed},
+    )
+    db.commit()
+    return RetryFailedAlertsResult(retried=len(failed_alerts), sent=sent, failed=still_failed)
+
+
+@router.get("/saved-searches", response_model=list[SavedSearchRead])
+def list_saved_searches(
+    organization: Organization = Depends(get_current_organization),
+    db: Session = Depends(get_db),
+) -> list[SavedSearch]:
+    return list(
+        db.scalars(
+            select(SavedSearch)
+            .where(SavedSearch.organization_id == organization.id)
+            .order_by(SavedSearch.created_at.desc())
+        )
+    )
+
+
+@router.post("/saved-searches", response_model=SavedSearchRead)
+def create_saved_search(
+    payload: SavedSearchCreate,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> SavedSearch:
+    sub = SavedSearch(
+        organization_id=organization.id,
+        user_id=user.id,
+        faculty_id=payload.faculty_id,
+        name=payload.name,
+        filters=payload.filters,
+        channel=payload.channel,
+        webhook_url=payload.webhook_url,
+        recipient=payload.recipient or user.email,
+        frequency=payload.frequency,
+        enabled=payload.enabled,
+    )
+    db.add(sub)
+    db.flush()
+    audit(db, "create_saved_search", "saved_search", user, sub.id)
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+
+@router.patch("/saved-searches/{search_id}", response_model=SavedSearchRead)
+def update_saved_search(
+    search_id: str,
+    payload: SavedSearchUpdate,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> SavedSearch:
+    sub = db.scalar(
+        select(SavedSearch).where(
+            SavedSearch.id == search_id,
+            SavedSearch.organization_id == organization.id,
+        )
+    )
+    if not sub:
+        raise HTTPException(status_code=404, detail="Saved search not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(sub, k, v)
+    audit(db, "update_saved_search", "saved_search", user, sub.id)
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+
+@router.delete("/saved-searches/{search_id}", status_code=204)
+def delete_saved_search(
+    search_id: str,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    sub = db.scalar(
+        select(SavedSearch).where(
+            SavedSearch.id == search_id,
+            SavedSearch.organization_id == organization.id,
+        )
+    )
+    if sub:
+        audit(db, "delete_saved_search", "saved_search", user, sub.id)
+        db.delete(sub)
+        db.commit()
+
+
+@router.post("/saved-searches/{search_id}/run", response_model=list[AlertRead])
+def trigger_saved_search(
+    search_id: str,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Alert]:
+    sub = db.scalar(
+        select(SavedSearch).where(
+            SavedSearch.id == search_id,
+            SavedSearch.organization_id == organization.id,
+        )
+    )
+    if not sub:
+        raise HTTPException(status_code=404, detail="Saved search not found")
+    created = run_saved_searches(db, organization.id, search_id=sub.id)
+    audit(db, "run_saved_search", "saved_search", user, sub.id, metadata={"alerts": len(created)})
+    db.commit()
+    for alert in created:
+        db.refresh(alert)
+    return created
 
 

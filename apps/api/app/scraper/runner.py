@@ -608,6 +608,17 @@ def yield_drop_detected(baseline: float | None, current: int) -> bool:
     return lost >= baseline * YIELD_DROP_RATIO
 
 
+def _release_sqlite_write_lock(db) -> None:
+    """Commit short write steps on SQLite so HTTP/LLM waits never hold the writer lock."""
+    try:
+        bind = getattr(db, "bind", None) or db.get_bind()
+        if bind is not None and getattr(getattr(bind, "dialect", None), "name", "") == "sqlite":
+            if not db.in_nested_transaction():
+                db.commit()
+    except Exception:
+        pass
+
+
 def _setup_run(db, source: Source, organization_id: str | None) -> tuple[SourceRun, Task, datetime]:
     """Create SourceRun + Task records for this scrape."""
     started_at = datetime.now(UTC).replace(tzinfo=None)
@@ -816,6 +827,7 @@ async def _persist_opportunities(
                     detail=message[:200],
                 )
             )
+        _release_sqlite_write_lock(db)
     # Clear per-source bulk caches so next source starts fresh
     try:
         clear_bulk_cache()
@@ -1057,6 +1069,7 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
     """
     _t0 = time.monotonic()
     run, task, _started_at = _setup_run(db, source, organization_id)
+    _release_sqlite_write_lock(db)
     # T5: drenar el backlog ANTES de scrapear. Si el source vuelve a capar,
     # el excedente de ayer no queda detrás del de hoy para siempre.
     try:
@@ -1079,6 +1092,7 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
             ]
     except Exception as exc:  # pragma: no cover - el drenaje nunca rompe la corrida
         _struct_logger.warning("pending_drain_failed", source_key=source.key, error=str(exc))
+    _release_sqlite_write_lock(db)
     try:
         validate_source_url(source)
         scrape_stats: dict[str, object] = {}
@@ -1122,6 +1136,7 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
             )
         _set_progress(run, {"fetch": _now(), "parse": _now()})
         db.flush()
+        _release_sqlite_write_lock(db)
 
         elapsed = (datetime.now(UTC).replace(tzinfo=None) - _started_at).total_seconds()
         remaining = max(1.0, get_settings().scraping_max_source_seconds - elapsed)
@@ -1137,6 +1152,7 @@ async def run_source_inline(db, source: Source, organization_id: str | None = No
         )
         _set_progress(run, {"persist": _now()})
         db.flush()
+        _release_sqlite_write_lock(db)
 
         _finalize_run(db, run, task, source, opportunities, created, updated, failed, scrape_stats)
         # Reconciliación: una fila que la fuente dejó de listar no puede quedar

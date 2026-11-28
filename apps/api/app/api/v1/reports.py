@@ -1,3 +1,6 @@
+from datetime import UTC, datetime, timedelta
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -5,8 +8,24 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_organization, get_current_user
 from app.core.storage import delete_object, put_bytes
 from app.db.session import get_db
-from app.models import Opportunity, OpportunityStatus, Organization, Report, User
-from app.schemas import ReportCreate, ReportRead
+from app.models import (
+    Faculty,
+    Opportunity,
+    OpportunityAxisMatch,
+    OpportunityStatus,
+    Organization,
+    Report,
+    ReportShareLink,
+    User,
+)
+from app.schemas import (
+    FacultyBulletinRequest,
+    FacultyBulletinResult,
+    ReportCreate,
+    ReportRead,
+    ReportShareLinkCreate,
+    ReportShareLinkRead,
+)
 from app.services import (
     audit,
     build_opportunity_query,
@@ -17,6 +36,7 @@ from app.services import (
 )
 
 router = APIRouter()
+public_router = APIRouter()
 
 # Max opportunities included in a report. Must cover the whole open
 # catalog (hundreds) instead of truncating it.
@@ -209,4 +229,226 @@ def download_report(
         report.html_content,
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={safe_name}.html"},
+    )
+
+
+def _serialize_share_link(link: ReportShareLink) -> ReportShareLinkRead:
+    return ReportShareLinkRead(
+        id=link.id,
+        organization_id=link.organization_id,
+        report_id=link.report_id,
+        token=link.token,
+        label=link.label or "",
+        expires_at=link.expires_at,
+        revoked=bool(link.revoked),
+        view_count=int(link.view_count or 0),
+        last_viewed_at=link.last_viewed_at,
+        created_at=link.created_at,
+        share_path=f"/api/v1/public/reports/{link.token}",
+    )
+
+
+@router.post("/reports/faculty-bulletin", response_model=FacultyBulletinResult, status_code=201)
+def create_faculty_bulletin(
+    payload: FacultyBulletinRequest,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FacultyBulletinResult:
+    faculty = db.scalar(
+        select(Faculty).where(
+            Faculty.id == payload.faculty_id,
+        )
+    )
+    if not faculty:
+        raise HTTPException(status_code=404, detail="Faculty not found")
+
+    matched_opp_ids = list(
+        db.scalars(
+            select(OpportunityAxisMatch.opportunity_id)
+            .where(
+                OpportunityAxisMatch.organization_id == organization.id,
+                OpportunityAxisMatch.faculty_id == faculty.id,
+            )
+            .order_by(OpportunityAxisMatch.final_score.desc())
+            .limit(payload.limit * 2)
+        )
+    )
+    unique_ids = list(dict.fromkeys(matched_opp_ids))
+
+    if unique_ids:
+        opportunities = list(
+            db.scalars(
+                select(Opportunity)
+                .where(
+                    Opportunity.id.in_(unique_ids),
+                    Opportunity.status != OpportunityStatus.closed.value,
+                )
+                .limit(payload.limit)
+            )
+        )
+    else:
+        stmt = build_opportunity_query(
+            organization.id,
+            status=OpportunityStatus.open.value,
+        )
+        opportunities = list(db.scalars(stmt.limit(payload.limit)))
+
+    title = (payload.title or "").strip() or f"Boletín de Convocatorias — {faculty.name}"
+    html_content = generate_report_html(title, organization, opportunities)
+    report = Report(
+        organization_id=organization.id,
+        title=title,
+        filters={"faculty_id": faculty.id, "faculty_name": faculty.name},
+        format="html",
+        html_content=html_content,
+    )
+    db.add(report)
+    db.flush()
+
+    share_read: ReportShareLinkRead | None = None
+    if payload.create_share_link:
+        expires_at = (
+            datetime.now(UTC).replace(tzinfo=None) + timedelta(days=payload.expires_in_days)
+            if payload.expires_in_days
+            else None
+        )
+        link = ReportShareLink(
+            organization_id=organization.id,
+            report_id=report.id,
+            created_by=user.id,
+            token=secrets.token_urlsafe(24),
+            label=f"Boletín {faculty.name}",
+            expires_at=expires_at,
+        )
+        db.add(link)
+        db.flush()
+        share_read = _serialize_share_link(link)
+
+    audit(db, "create_faculty_bulletin", "report", user, report.id)
+    db.commit()
+    if share_read is not None:
+        # Ensure created_at populated after commit
+        persisted_link = db.scalar(
+            select(ReportShareLink).where(ReportShareLink.token == share_read.token)
+        )
+        if persisted_link:
+            share_read = _serialize_share_link(persisted_link)
+
+    return FacultyBulletinResult(
+        report_id=report.id,
+        title=report.title,
+        faculty_id=faculty.id,
+        faculty_name=faculty.name,
+        opportunity_count=len(opportunities),
+        share_link=share_read,
+    )
+
+
+@router.get("/reports/{report_id}/share-links", response_model=list[ReportShareLinkRead])
+def list_report_share_links(
+    report_id: str,
+    organization: Organization = Depends(get_current_organization),
+    db: Session = Depends(get_db),
+) -> list[ReportShareLinkRead]:
+    report = db.scalar(
+        select(Report).where(Report.id == report_id, Report.organization_id == organization.id)
+    )
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    links = list(
+        db.scalars(
+            select(ReportShareLink)
+            .where(
+                ReportShareLink.report_id == report.id,
+                ReportShareLink.organization_id == organization.id,
+            )
+            .order_by(ReportShareLink.created_at.desc())
+        )
+    )
+    return [_serialize_share_link(link) for link in links]
+
+
+@router.post("/reports/{report_id}/share-links", response_model=ReportShareLinkRead, status_code=201)
+def create_report_share_link(
+    report_id: str,
+    payload: ReportShareLinkCreate | None = None,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReportShareLinkRead:
+    report = db.scalar(
+        select(Report).where(Report.id == report_id, Report.organization_id == organization.id)
+    )
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    req = payload or ReportShareLinkCreate()
+    expires_at = (
+        datetime.now(UTC).replace(tzinfo=None) + timedelta(days=req.expires_in_days)
+        if req.expires_in_days
+        else None
+    )
+    link = ReportShareLink(
+        organization_id=organization.id,
+        report_id=report.id,
+        created_by=user.id,
+        token=secrets.token_urlsafe(24),
+        label=req.label or report.title[:120],
+        expires_at=expires_at,
+    )
+    db.add(link)
+    db.flush()
+    audit(db, "create_report_share_link", "report_share_link", user, link.id)
+    db.commit()
+    db.refresh(link)
+    return _serialize_share_link(link)
+
+
+@router.delete("/reports/share-links/{link_id}", status_code=204)
+def revoke_report_share_link(
+    link_id: str,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    link = db.scalar(
+        select(ReportShareLink).where(
+            ReportShareLink.id == link_id,
+            ReportShareLink.organization_id == organization.id,
+        )
+    )
+    if not link:
+        raise HTTPException(status_code=404, detail="Share link not found")
+    link.revoked = True
+    audit(db, "revoke_report_share_link", "report_share_link", user, link.id)
+    db.commit()
+
+
+@public_router.get("/public/reports/{token}")
+def view_public_shared_report(
+    token: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    link = db.scalar(select(ReportShareLink).where(ReportShareLink.token == token))
+    if not link or link.revoked:
+        raise HTTPException(status_code=404, detail="Shared report not found")
+
+    if link.expires_at is not None:
+        exp = link.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=UTC)
+        if exp <= datetime.now(UTC):
+            raise HTTPException(status_code=410, detail="Shared report link has expired")
+
+    report = db.get(Report, link.report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    link.view_count = int(link.view_count or 0) + 1
+    link.last_viewed_at = datetime.now(UTC).replace(tzinfo=None)
+    db.commit()
+
+    return Response(
+        report.html_content or "",
+        media_type="text/html; charset=utf-8",
     )

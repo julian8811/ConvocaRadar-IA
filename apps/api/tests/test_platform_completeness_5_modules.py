@@ -138,7 +138,11 @@ def test_module_a_mentions_notifications_autodispatch_and_weekly_bulletins(ctx):
     notif_res = ctx.client.get("/api/v1/notifications", headers=ctx.res)
     assert notif_res.status_code == 200
     feed = notif_res.json()
-    mention_items = [it for it in feed["items"] if it["alert_type"] == "mention" and it["opportunity_id"] == opp_id]
+    mention_items = [
+        it
+        for it in feed["items"]
+        if it["alert_type"] == "mention" and it["opportunity_id"] == opp_id
+    ]
     assert len(mention_items) >= 1
     alert_id = mention_items[0]["id"]
 
@@ -181,7 +185,9 @@ def test_module_a_mentions_notifications_autodispatch_and_weekly_bulletins(ctx):
             get_settings.cache_clear()
             try:
                 with patch("app.services.notifications.dispatch_alert") as m_disp:
-                    m_disp.return_value = SimpleNamespace(channel="email", status="sent", detail="ok")
+                    m_disp.return_value = SimpleNamespace(
+                        channel="email", status="sent", detail="ok"
+                    )
                     sent_stats = dispatch_pending_alerts(db, ctx.org_id, limit=25)
                     assert sent_stats["sent"] >= 1
                     db.commit()
@@ -215,7 +221,11 @@ def test_module_b_admin_member_invite_reset_delete_and_rbac(ctx):
     inv = ctx.client.post(
         "/api/v1/organizations/current/members",
         headers=ctx.adm,
-        json={"email": "docente.nuevo@colmayor.edu.co", "name": "Docente Nuevo", "role": "researcher"},
+        json={
+            "email": "docente.nuevo@colmayor.edu.co",
+            "name": "Docente Nuevo",
+            "role": "researcher",
+        },
     )
     assert inv.status_code == 201, inv.text
     inv_data = inv.json()
@@ -232,7 +242,9 @@ def test_module_b_admin_member_invite_reset_delete_and_rbac(ctx):
     assert dup.status_code == 409
 
     # Generate reset link
-    rst = ctx.client.post(f"/api/v1/organizations/current/members/{new_id}/reset-link", headers=ctx.adm)
+    rst = ctx.client.post(
+        f"/api/v1/organizations/current/members/{new_id}/reset-link", headers=ctx.adm
+    )
     assert rst.status_code == 200
     assert "/reset?token=" in rst.json()["reset_url"]
 
@@ -375,7 +387,10 @@ def test_module_d_llm_proposal_copilot_docx_and_curator_edit(ctx):
                 )
                 assert draft_json.status_code == 200, draft_json.text
                 assert draft_json.json()["mode"] == "llm"
-                assert "Texto técnico generado por el LLM institucional." in draft_json.json()["sections"][0]["content"]
+                assert (
+                    "Texto técnico generado por el LLM institucional."
+                    in draft_json.json()["sections"][0]["content"]
+                )
 
                 draft_docx = ctx.client.post(
                     f"/api/v1/opportunities/{opp_id}/proposal-draft",
@@ -422,7 +437,16 @@ def test_module_e_network_import_template_csv_and_xlsx(ctx):
     ws = wb.active
     assert ws is not None
     ws.append(["name", "partner_type", "country", "sector", "capabilities", "agreement_status"])
-    ws.append(["Hospital Alma Mater", "company", "Colombia", "Salud", "ensayos clinicos|salud digital", "active"])
+    ws.append(
+        [
+            "Hospital Alma Mater",
+            "company",
+            "Colombia",
+            "Salud",
+            "ensayos clinicos|salud digital",
+            "active",
+        ]
+    )
     buf = io.BytesIO()
     wb.save(buf)
 

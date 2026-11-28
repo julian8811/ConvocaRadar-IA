@@ -160,3 +160,17 @@ def get_current_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="Organization profile not found")
     return profile
+
+
+def require_roles(*allowed_roles: str):
+    """Return a FastAPI dependency enforcing that ``user.role`` is in ``allowed_roles``."""
+
+    def _checker(user: User = Depends(get_current_user)) -> User:
+        if user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient role permissions",
+            )
+        return user
+
+    return _checker

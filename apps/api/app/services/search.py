@@ -6,7 +6,7 @@ Extracted from ``app/services.py`` (Change 3 — Architecture Refactor).
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, Select, and_, func as sa_func, or_, select
 from sqlalchemy.orm import Session
@@ -64,6 +64,13 @@ def build_opportunity_query(
     axis: str | None = None,
     min_match_score: float | None = None,
     verified_only: bool = False,
+    sector: str | None = None,
+    user_status: str | None = None,
+    assigned_to_user_id: str | None = None,
+    only_favorites: bool = False,
+    only_with_amount: bool = False,
+    closing_within_days: int | None = None,
+    sort_by: str | None = None,
 ) -> Select[tuple[Opportunity]]:
     """Build a SELECT query for opportunities with the given filters.
 
@@ -188,6 +195,31 @@ def build_opportunity_query(
             Opportunity.funding_amount_value.isnot(None),
             Opportunity.funding_amount_value <= max_amount,
         )
+    if sector:
+        stmt = stmt.where(Opportunity.sector == sector)
+    if user_status:
+        stmt = stmt.where(Opportunity.user_status == user_status)
+    if assigned_to_user_id:
+        stmt = stmt.where(Opportunity.assigned_to_user_id == assigned_to_user_id)
+    if only_favorites:
+        stmt = stmt.where(Opportunity.is_favorite.is_(True))
+    if only_with_amount:
+        stmt = stmt.where(
+            or_(
+                Opportunity.funding_amount_value.is_not(None),
+                and_(
+                    Opportunity.funding_amount_raw.is_not(None),
+                    Opportunity.funding_amount_raw != "",
+                ),
+            )
+        )
+    if closing_within_days is not None and closing_within_days >= 0:
+        cutoff_close = today_start + timedelta(days=closing_within_days + 1)
+        stmt = stmt.where(
+            Opportunity.close_date.is_not(None),
+            Opportunity.close_date >= today_start,
+            Opportunity.close_date <= cutoff_close,
+        )
     if priority:
         stmt = stmt.join(OpportunityScore, OpportunityScore.opportunity_id == Opportunity.id).where(
             OpportunityScore.organization_id == organization_id,
@@ -222,6 +254,17 @@ def build_opportunity_query(
         ~Opportunity.title.ilike("%deadlineDate%"),
         ~Opportunity.title.ilike("%expectedGrants%"),
     )
+    if sort_by == "close_desc":
+        return stmt.order_by(Opportunity.close_date.desc().nullslast(), Opportunity.created_at.desc())
+    if sort_by == "amount_desc":
+        return stmt.order_by(
+            Opportunity.funding_amount_value.desc().nullslast(),
+            Opportunity.close_date.asc().nullslast(),
+        )
+    if sort_by == "title_asc":
+        return stmt.order_by(Opportunity.title.asc())
+    if sort_by == "recent":
+        return stmt.order_by(Opportunity.created_at.desc())
     return stmt.order_by(Opportunity.close_date.asc().nullslast(), Opportunity.created_at.desc())
 
 

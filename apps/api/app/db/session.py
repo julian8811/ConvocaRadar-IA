@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -20,7 +20,7 @@ def _connect_args(url: str) -> dict[str, object]:
     # connections cycle through a small pool. Performance cost is
     # negligible for this app's workload.
     if url.startswith("sqlite"):
-        return {"check_same_thread": False}
+        return {"check_same_thread": False, "timeout": 60}
     # A leaked open transaction once held row locks for weeks: every later
     # writer queued behind it until the pool was exhausted and all requests
     # (login included) timed out. Bound both so failures stay local.
@@ -32,6 +32,14 @@ def _connect_args(url: str) -> dict[str, object]:
 
 settings = get_settings()
 engine = create_engine(settings.database_url, connect_args=_connect_args(settings.database_url))
+if settings.database_url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_connection(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=60000")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 

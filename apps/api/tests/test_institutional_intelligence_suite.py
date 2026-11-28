@@ -76,7 +76,9 @@ def ctx():
         "X-CSRF-Protection": "1",
     }
 
-    r_res = client.post("/api/v1/auth/login", json={"email": RESEARCHER_EMAIL, "password": PASSWORD})
+    r_res = client.post(
+        "/api/v1/auth/login", json={"email": RESEARCHER_EMAIL, "password": PASSWORD}
+    )
     assert r_res.status_code == 200
     res_headers = {
         "Authorization": f"Bearer {r_res.json()['access_token']}",
@@ -216,8 +218,14 @@ def test_pillar1_groups_partners_and_team_matching(ctx):
     rec = ctx.client.get(f"/api/v1/opportunities/{opp_id}/recommended-team", headers=ctx.res)
     assert rec.status_code == 200, rec.text
     body = rec.json()
-    assert any(item["group"]["id"] == group_id and item["score"] > 20 for item in body["recommended_groups"])
-    assert any(item["partner"]["id"] == partner_id and item["score"] > 20 for item in body["recommended_partners"])
+    assert any(
+        item["group"]["id"] == group_id and item["score"] > 20
+        for item in body["recommended_groups"]
+    )
+    assert any(
+        item["partner"]["id"] == partner_id and item["score"] > 20
+        for item in body["recommended_partners"]
+    )
     assert len(body["alliance_notes"]) >= 1
 
     # Update & delete partner check
@@ -324,7 +332,9 @@ def test_pillar2_auto_fetch_tdr_and_budget_xlsx(ctx):
     assert b_data["total_project"] == 100000000.0
     assert b_data["cofinancing_ratio_pct"] == 20.0
 
-    xlsx_resp = ctx.client.get(f"/api/v1/opportunities/{opp_id}/budget/export.xlsx", headers=ctx.res)
+    xlsx_resp = ctx.client.get(
+        f"/api/v1/opportunities/{opp_id}/budget/export.xlsx", headers=ctx.res
+    )
     assert xlsx_resp.status_code == 200
     assert xlsx_resp.content[:2] == b"PK"
 
@@ -388,7 +398,11 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
     # 2. Institutional SSO OIDC (config + login + callback with mocked httpx)
     def _fake_id_token(email: str, name: str) -> str:
         hdr = base64.urlsafe_b64encode(b'{"alg":"none"}').decode().rstrip("=")
-        pld = base64.urlsafe_b64encode(json.dumps({"email": email, "name": name}).encode()).decode().rstrip("=")
+        pld = (
+            base64.urlsafe_b64encode(json.dumps({"email": email, "name": name}).encode())
+            .decode()
+            .rstrip("=")
+        )
         return f"{hdr}.{pld}.sig"
 
     with patch.dict(
@@ -433,12 +447,18 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
 
             # Disallowed domain -> 403
             with patch("httpx.AsyncClient", return_value=FakeSsoClient("externo@gmail.com")):
-                bad_cb = ctx.client.get(f"/api/v1/auth/sso/callback?code=c1&state={state}", follow_redirects=False)
+                bad_cb = ctx.client.get(
+                    f"/api/v1/auth/sso/callback?code=c1&state={state}", follow_redirects=False
+                )
                 assert bad_cb.status_code == 403
 
             # Allowed domain -> 302 + HttpOnly cookie + auto-provisioned researcher
-            with patch("httpx.AsyncClient", return_value=FakeSsoClient("docente.sso@colmayor.edu.co")):
-                ok_cb = ctx.client.get(f"/api/v1/auth/sso/callback?code=c2&state={state}", follow_redirects=False)
+            with patch(
+                "httpx.AsyncClient", return_value=FakeSsoClient("docente.sso@colmayor.edu.co")
+            ):
+                ok_cb = ctx.client.get(
+                    f"/api/v1/auth/sso/callback?code=c2&state={state}", follow_redirects=False
+                )
                 assert ok_cb.status_code == 302
                 assert "convocaradar_token=" in ok_cb.headers.get("set-cookie", "")
         finally:
@@ -539,7 +559,9 @@ def test_pillar5_selector_diagnostics_and_post_award(ctx):
         async def get(self, url: str):
             return SimpleNamespace(url=url, status_code=200, text=sample_html)
 
-    with patch("app.services.selector_diagnostics.httpx.AsyncClient", return_value=FakeDiagClient()):
+    with patch(
+        "app.services.selector_diagnostics.httpx.AsyncClient", return_value=FakeDiagClient()
+    ):
         # Researcher cannot persist selectors with apply=true
         res_forbidden = ctx.client.post(
             f"/api/v1/sources/{src_id}/diagnose-selectors",
@@ -572,7 +594,9 @@ def test_pillar5_selector_diagnostics_and_post_award(ctx):
             "currency": "COP",
             "evaluator_feedback": "Excelente coherencia metodológica.",
             "lessons_learned": "Incluir carta de compromiso empresarial desde fase 1.",
-            "deliverables": [{"title": "Informe técnico parcial", "status": "pending", "notes": ""}],
+            "deliverables": [
+                {"title": "Informe técnico parcial", "status": "pending", "notes": ""}
+            ],
         },
     )
     assert pa.status_code == 201, pa.text

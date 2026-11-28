@@ -839,3 +839,55 @@ def get_worker_run(
     if not run:
         raise HTTPException(status_code=404, detail="SourceRun not found")
     return run
+
+
+@router.post("/admin/opportunities/enrich-spanish")
+def enrich_spanish_summaries_admin(
+    limit: int = Query(default=50, ge=1, le=500),
+    dry_run: bool = False,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, int | bool]:
+    """Deterministically normalize and enrich short/noisy opportunity summaries in Spanish."""
+    from app.services.export import _clean_summary_text, _is_noisy_summary_text
+
+    scope = or_(
+        Opportunity.organization_id == organization.id,
+        Opportunity.organization_id.is_(None),
+    )
+    candidates = list(
+        db.scalars(
+            select(Opportunity)
+            .where(scope, Opportunity.status != "archived")
+            .order_by(Opportunity.updated_at.desc())
+            .limit(limit * 3)
+        )
+    )
+    inspected = 0
+    updated = 0
+    for opp in candidates:
+        inspected += 1
+        current = (opp.summary or "").strip()
+        needs_fix = len(current) < 40 or _is_noisy_summary_text(current)
+        if not needs_fix:
+            continue
+        cleaned = _clean_summary_text(opp)
+        if cleaned and cleaned != current:
+            updated += 1
+            if not dry_run:
+                opp.summary = cleaned
+                opp.language = "es"
+        if updated >= limit:
+            break
+    if not dry_run and updated:
+        audit(
+            db,
+            "enrich_spanish_summaries",
+            "opportunity",
+            user,
+            organization.id,
+            metadata={"inspected": inspected, "updated": updated},
+        )
+        db.commit()
+    return {"inspected": inspected, "updated": updated, "dry_run": dry_run}

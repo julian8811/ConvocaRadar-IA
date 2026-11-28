@@ -28,11 +28,14 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
         raise
 
     # Generate alerts per qualifying profile (final_score >= threshold)
+    from app.services.alerts import resolve_alert_recipient
+
     alerts_created = 0
     for oid in opportunity_ids:
         opp = db.get(Opportunity, oid)
         if not opp or not opp.organization_id:
             continue
+        recipient_email = resolve_alert_recipient(db, opp.organization_id)
         matches = list(
             db.scalars(select(OpportunityAxisMatch).where(OpportunityAxisMatch.opportunity_id == oid))
         )
@@ -72,11 +75,11 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
                 opportunity_id=m.opportunity_id,
                 faculty_id=m.faculty_id,
                 alert_type="faculty_match",
-                channel="email",
-                recipient="",
+                channel="email" if recipient_email else "webhook",
+                recipient=recipient_email or "",
                 subject=f"Nueva oportunidad para {faculty_label}",
                 message=f"Oportunidad {opp.title[:80]} clasificada para {faculty_label} score {m.final_score:.2f}",
-                status="pending",
+                status="pending" if recipient_email else "paused",
             )
             db.add(alert)
             alerts_created += 1

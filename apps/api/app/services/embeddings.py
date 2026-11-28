@@ -294,7 +294,9 @@ class EmbeddingBatchService:
 async def rebuild_opportunity_embeddings(
     db: Session, organization_id: str, *, limit: int | None = None
 ) -> dict[str, int]:
-    """Rebuild embeddings for all opportunities visible to the org."""
+    """Rebuild embeddings for all opportunities visible to the org via ai_gateway."""
+    from app.core.ai_gateway import GEMINI_EMBED_BATCH_SIZE, embed_texts
+
     scope = or_(
         Opportunity.organization_id == organization_id, Opportunity.organization_id.is_(None)
     )
@@ -304,29 +306,28 @@ async def rebuild_opportunity_embeddings(
     opportunities = list(db.scalars(stmt))
     created = 0
     updated = 0
-    for opportunity in opportunities:
-        existing = db.scalar(
-            select(OpportunityEmbedding).where(
-                OpportunityEmbedding.opportunity_id == opportunity.id
-            )
-        )
-        source_text = opportunity_embedding_text(opportunity)
-        vector = await build_embedding(source_text)
-        if existing:
-            existing.organization_id = opportunity.organization_id
-            existing.source_text = source_text
-            existing.embedding = vector
-            existing.model_version = embedding_model_version()
-            updated += 1
-            continue
-        db.add(
-            OpportunityEmbedding(
-                opportunity_id=opportunity.id,
-                organization_id=opportunity.organization_id,
-                source_text=source_text,
-                embedding=vector,
-                model_version=embedding_model_version(),
-            )
-        )
-        created += 1
+    for i in range(0, len(opportunities), GEMINI_EMBED_BATCH_SIZE):
+        batch = opportunities[i : i + GEMINI_EMBED_BATCH_SIZE]
+        texts = [opportunity_embedding_text(o) for o in batch]
+        result = await embed_texts(texts, organization_id=organization_id)
+        model_version = result.model_version
+        for opportunity, vector, source_text in zip(batch, result.vectors, texts):
+            existing = _get_opportunity_embedding(db, opportunity.id)
+            if existing:
+                existing.organization_id = opportunity.organization_id
+                existing.source_text = source_text
+                existing.embedding = vector
+                existing.model_version = model_version
+                updated += 1
+            else:
+                db.add(
+                    OpportunityEmbedding(
+                        opportunity_id=opportunity.id,
+                        organization_id=opportunity.organization_id,
+                        source_text=source_text,
+                        embedding=vector,
+                        model_version=model_version,
+                    )
+                )
+                created += 1
     return {"processed": len(opportunities), "created": created, "updated": updated}

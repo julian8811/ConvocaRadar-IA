@@ -52,7 +52,7 @@ class ProfileUpdate(BaseModel):
 
 
 @router.put("/faculty-profiles/{profile_id}")
-def update_profile(profile_id: str, payload: ProfileUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
+async def update_profile(profile_id: str, payload: ProfileUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
     if user.role != Role.admin.value:
         raise HTTPException(status_code=403, detail="Admin only")
     profile = db.get(FacultyProfile, profile_id)
@@ -65,14 +65,70 @@ def update_profile(profile_id: str, payload: ProfileUpdate, db: Session = Depend
     if payload.description is not None:
         profile.description = payload.description
         profile.version += 1
-        # Recompute embedding async? For sync use hash vec fallback
         try:
-            from app.core.ai import build_embedding_sync
+            from app.core.ai_gateway import embed_texts
 
-            profile.embedding = build_embedding_sync(payload.description, dimensions=1024)
+            fac = db.get(Faculty, profile.faculty_id)
+            ax = db.get(InstitutionalAxis, profile.axis_id)
+            emb_text = (
+                f"{fac.name} - {ax.label}: {payload.description}"
+                if (fac and ax)
+                else payload.description
+            )
+            profile.embedding = (await embed_texts([emb_text])).vectors[0]
         except Exception:
             pass
     if payload.color is not None:
         profile.color = payload.color
     db.commit()
+    from app.api.v1.dashboard import invalidate_dashboard_health_cache
+
+    invalidate_dashboard_health_cache()
     return {"id": profile.id, "threshold": profile.threshold, "description": profile.description, "color": profile.color, "version": profile.version}
+
+
+@router.post("/faculties/matches/run-batch")
+async def run_faculty_matches_batch(
+    limit: int = 100,
+    organization: Organization = Depends(get_current_organization),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Run hybrid faculty matching on unmatched active opportunities for the current org."""
+    from sqlalchemy import or_
+
+    from app.models import Opportunity, OpportunityStatus
+    from app.worker import faculty_match_task
+
+    if user.role not in {Role.admin.value, Role.manager.value}:
+        raise HTTPException(status_code=403, detail="Admin or manager role required")
+
+    bounded = max(1, min(limit, 500))
+    matched_ids = select(OpportunityAxisMatch.opportunity_id).where(
+        OpportunityAxisMatch.organization_id == organization.id
+    )
+    scope = or_(
+        Opportunity.organization_id == organization.id,
+        Opportunity.organization_id.is_(None),
+    )
+    opp_ids = list(
+        db.scalars(
+            select(Opportunity.id)
+            .where(
+                scope,
+                Opportunity.status != OpportunityStatus.archived.value,
+                Opportunity.status != OpportunityStatus.closed.value,
+                ~Opportunity.id.in_(matched_ids),
+            )
+            .order_by(Opportunity.created_at.desc())
+            .limit(bounded)
+        )
+    )
+    if not opp_ids:
+        return {"processed": 0, "matches": 0, "alerts_created": 0}
+    result = await faculty_match_task(db, opp_ids)
+    db.commit()
+    from app.api.v1.dashboard import invalidate_dashboard_health_cache
+
+    invalidate_dashboard_health_cache(organization.id)
+    return result

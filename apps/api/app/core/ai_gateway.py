@@ -28,11 +28,13 @@ Decisión de producto: Gemini es el primario y se configura con
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
+import httpx
 import structlog
 
 from app.core.ai import LOCAL_EMBEDDING_MODEL_VERSION, normalize_text
@@ -272,17 +274,42 @@ class EmbeddingProvider(Protocol):
     async def embed(self, texts: list[str], *, dimensions: int) -> list[list[float]] | None: ...
 
 
+GEMINI_EMBED_BATCH_SIZE = 50
+
+
+def _l2_normalize(vector: list[float]) -> list[float]:
+    import math
+
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm <= 0:
+        return vector
+    return [round(x / norm, 6) for x in vector]
+
+
 async def _post_embeddings_openai_compatible(
-    *, base: str, api_key: str, model: str, texts: list[str], timeout: int
+    *,
+    base: str,
+    api_key: str,
+    model: str,
+    texts: list[str],
+    timeout: int,
+    dimensions: int | None = None,
 ) -> list[list[float]] | None:
     """POST ``{base}/embeddings`` OpenAI-compatible. None si no sirve."""
     from app.core.http_client import http_client
+
+    payload: dict[str, object] = {
+        "model": model,
+        "input": [t[:8000] for t in texts],
+    }
+    if dimensions is not None:
+        payload["dimensions"] = dimensions
 
     client = await http_client()
     response = await client.post(
         f"{base.rstrip('/')}/embeddings",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        json={"model": model, "input": [t[:8000] for t in texts]},
+        json=payload,
         timeout=timeout,
     )
     response.raise_for_status()
@@ -291,7 +318,11 @@ async def _post_embeddings_openai_compatible(
     if not rows:
         return None
     try:
-        rows = sorted(rows, key=lambda r: r.get("index", 0))
+        rows = sorted(
+            enumerate(rows),
+            key=lambda item: item[1].get("index") if isinstance(item[1].get("index"), int) else item[0],
+        )
+        rows = [item[1] for item in rows]
     except Exception:
         pass
     vectors: list[list[float]] = []
@@ -339,26 +370,54 @@ class GeminiEmbeddingProvider:
         api_key = resolve_gemini_api_key(settings)
         if not api_key:
             return None
-        vectors = await _post_embeddings_openai_compatible(
-            base=settings.gemini_api_base,
-            api_key=api_key,
-            model=settings.gemini_embedding_model,
-            texts=texts,
-            timeout=settings.llm_timeout_seconds,
-        )
-        if vectors is None:
-            return None
-        # Gemini devuelve dims fijas del modelo; si no coinciden con las del
-        # índice, no se puede usar (el scoring exige igual longitud).
-        if any(len(v) != dimensions for v in vectors):
-            logger.warning(
-                "gemini_dimension_mismatch",
-                expected=dimensions,
-                got=len(vectors[0]) if vectors else 0,
-                model=settings.gemini_embedding_model,
-            )
-            return None
-        return vectors
+        all_vectors: list[list[float]] = []
+        normalize_matryoshka = settings.gemini_embedding_model != "text-embedding-004"
+        for i in range(0, len(texts), GEMINI_EMBED_BATCH_SIZE):
+            chunk = texts[i : i + GEMINI_EMBED_BATCH_SIZE]
+            vectors: list[list[float]] | None = None
+            for attempt in range(1, 4):
+                try:
+                    vectors = await _post_embeddings_openai_compatible(
+                        base=settings.gemini_api_base,
+                        api_key=api_key,
+                        model=settings.gemini_embedding_model,
+                        texts=chunk,
+                        timeout=settings.llm_timeout_seconds,
+                        dimensions=dimensions,
+                    )
+                    break
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code != 429 or attempt >= 3:
+                        raise
+                    retry_header = exc.response.headers.get("retry-after")
+                    try:
+                        delay = float(retry_header) if retry_header else float(15 * attempt)
+                    except ValueError:
+                        delay = float(15 * attempt)
+                    delay = max(1.0, min(delay, 60.0))
+                    logger.warning(
+                        "gemini_rate_limited_retrying",
+                        attempt=attempt,
+                        delay_seconds=delay,
+                        chunk_size=len(chunk),
+                    )
+                    await asyncio.sleep(delay)
+            if vectors is None:
+                return None
+            # Gemini returns fixed dimensions for legacy models or requested Matryoshka
+            # dimensions; reject mismatched lengths so cosine scoring stays consistent.
+            if any(len(v) != dimensions for v in vectors):
+                logger.warning(
+                    "gemini_dimension_mismatch",
+                    expected=dimensions,
+                    got=len(vectors[0]) if vectors else 0,
+                    model=settings.gemini_embedding_model,
+                )
+                return None
+            if normalize_matryoshka:
+                vectors = [_l2_normalize(v) for v in vectors]
+            all_vectors.extend(vectors)
+        return all_vectors
 
 
 class GenericRemoteEmbeddingProvider:

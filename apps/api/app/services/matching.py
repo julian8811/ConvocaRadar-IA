@@ -7,7 +7,9 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai import build_embedding, classify_faculty_llm, cosine_similarity
+from app.core import ai as ai_core
+from app.core.ai import cosine_similarity
+from app.core.ai_gateway import embed_texts
 from app.core.config import get_settings
 from app.models import Faculty, FacultyProfile, InstitutionalAxis, Opportunity, OpportunityAxisMatch, OpportunityEmbedding
 
@@ -45,19 +47,20 @@ async def match_opportunity(db: Session, opportunity_id: str) -> list[Opportunit
             return []
         org_id = org.id
 
-    # Load profiles
+    # Load profiles and faculty keys (F1..F4 <-> UUID lookup for overrides and LLM rerank)
     profiles = list(db.scalars(select(FacultyProfile)))
     if not profiles:
         return []
+    faculty_key_by_id = {f.id: f.key for f in db.scalars(select(Faculty))}
 
     # Build opportunity embedding
     text = _opportunity_text(opp)
     # Try to reuse existing opportunity embedding if available
     existing_emb = db.scalar(select(OpportunityEmbedding).where(OpportunityEmbedding.opportunity_id == opp.id))
-    if existing_emb and existing_emb.embedding:
+    if existing_emb is not None and existing_emb.embedding is not None and len(existing_emb.embedding) > 0:
         opp_vec = list(existing_emb.embedding)
     else:
-        opp_vec = await build_embedding(text)
+        opp_vec = (await embed_texts([text], organization_id=org_id)).vectors[0]
 
     threshold_global = settings.axis_match_threshold
     faculty_overrides = getattr(settings, "faculty_threshold_map", {})
@@ -68,46 +71,63 @@ async def match_opportunity(db: Session, opportunity_id: str) -> list[Opportunit
         if not profile.embedding:
             continue
         score = cosine_similarity(opp_vec, list(profile.embedding))
-        # per-faculty override (T9 tuning F1 0.40 / F4 0.32) > profile.threshold > global
-        thr = faculty_overrides.get(profile.faculty_id) if profile.faculty_id in faculty_overrides else (profile.threshold if profile.threshold is not None else threshold_global)
+        fac_key = faculty_key_by_id.get(profile.faculty_id, "")
+        # per-faculty override (key or UUID) > profile.threshold > global
+        if fac_key in faculty_overrides:
+            thr = faculty_overrides[fac_key]
+        elif profile.faculty_id in faculty_overrides:
+            thr = faculty_overrides[profile.faculty_id]
+        else:
+            thr = profile.threshold if profile.threshold is not None else threshold_global
         if score < thr:
             continue
         candidates.append((profile, score, thr))
+
+    # Enforce one winning axis per faculty (matches uq_org_opp_faculty)
+    best_by_faculty: dict[str, tuple[FacultyProfile, float, float]] = {}
+    for profile, score, thr in candidates:
+        prev = best_by_faculty.get(profile.faculty_id)
+        if prev is None or (score, profile.axis_id) > (prev[1], prev[0].axis_id):
+            best_by_faculty[profile.faculty_id] = (profile, score, thr)
+    candidates = list(best_by_faculty.values())
 
     # P2 LLM rerank gating: only if candidates exist and flag enabled
     llm_result: dict | None = None
     if candidates and getattr(settings, "llm_classification_enabled", False):
         try:
-            llm_result = await classify_faculty_llm(text)
+            llm_result = await ai_core.classify_faculty_llm(text)
         except Exception:
             llm_result = None
-        # Validate strict enum already done inside classify; None means fallback
+        if not isinstance(llm_result, dict) or llm_result.get("faculty") not in ai_core.FACULTY_ENUM:
+            llm_result = None
 
     results: list[OpportunityAxisMatch] = []
     for profile, score, thr in candidates:
-        # Determine llm_score for this profile: if llm_result faculty matches profile, use its score
+        fac_key = faculty_key_by_id.get(profile.faculty_id, "")
         llm_score: float | None = None
         extra_reasons: list[str] = []
         if llm_result is not None:
-            # If llm_result faculty matches this profile's faculty, apply; otherwise still apply generic?
-            # Strict: only apply if hallucinated faculty not in enum already filtered; reuse score for matching faculty
-            if llm_result.get("faculty") == profile.faculty_id or llm_result.get("faculty") in {p[0].faculty_id for p in candidates}:
-                # Check faculty match or fallback to first candidate faculty
-                if llm_result.get("faculty") == profile.faculty_id:
-                    llm_score = float(llm_result["llm_score"])
-                    extra_reasons = list(llm_result.get("reasons") or [])
-                else:
-                    # LLM suggests different faculty than this profile; don't apply to this profile
-                    llm_score = None
+            llm_fac = llm_result.get("faculty")
+            raw_llm_score = float(llm_result["llm_score"])
+            if raw_llm_score < 0.40:
+                # Low overall institutional fit (e.g. commercial procurement): penalize candidate
+                llm_score = raw_llm_score
+                extra_reasons = list(llm_result.get("reasons") or [])
+                final = round(0.5 * score + 0.5 * llm_score, 4)
+            elif llm_fac in {profile.faculty_id, fac_key}:
+                llm_score = raw_llm_score
+                extra_reasons = list(llm_result.get("reasons") or [])
+                final = round(0.5 * score + 0.5 * llm_score, 4)
             else:
                 llm_score = None
-            # If llm_result faculty not matching any candidate, we still could apply to closest? For simplicity, apply only on exact match
-            # If no exact match, llm_score stays None -> fallback
-        # Weighting: 0.5/0.5 when llm_score present else 1.0*emb
-        if llm_score is not None:
-            final = round(0.5 * score + 0.5 * llm_score, 4)
+                final = score
+                if score < max(thr, 0.55):
+                    continue
         else:
             final = score
+
+        if final < thr:
+            continue
 
         reasons = [f"cosine {score:.3f} >= threshold {thr:.2f} for axis {profile.axis_id}"]
         if llm_score is not None:

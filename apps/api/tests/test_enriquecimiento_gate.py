@@ -348,3 +348,31 @@ class TestGroqBackoff:
                     await _call_llm("test text")
 
         assert mock_client.post.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_persistent_429_trips_cooldown_for_subsequent_calls(self, monkeypatch):
+        """After persistent 429, subsequent calls return None in 0ms without HTTP or sleep."""
+        from app.core.ai import _call_llm
+
+        sleeps: list[float] = []
+
+        async def _fake_sleep(delay: float) -> None:
+            sleeps.append(delay)
+
+        monkeypatch.setattr("app.core.ai.asyncio.sleep", _fake_sleep)
+
+        with patch("app.core.ai.http_client", new_callable=AsyncMock) as mock_http_client:
+            mock_client = AsyncMock()
+            mock_client.post = AsyncMock(side_effect=_rate_limit_error())
+            mock_http_client.return_value = mock_client
+            with patch("app.core.ai.get_settings", return_value=_groq_settings()):
+                first = await _call_llm("first call triggers cooldown")
+                calls_after_first = mock_client.post.await_count
+                sleeps_after_first = list(sleeps)
+                second = await _call_llm("second call during active cooldown")
+
+        assert first is None
+        assert second is None
+        assert calls_after_first == 4
+        assert mock_client.post.await_count == 4
+        assert sleeps == sleeps_after_first

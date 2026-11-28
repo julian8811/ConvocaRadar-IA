@@ -167,6 +167,14 @@ class Settings(BaseSettings):
     axis_match_threshold: float = 0.35
     llm_classification_enabled: bool = False
     faculty_thresholds: str = ""  # e.g. "F1:0.40,F4:0.32" reversible per-faculty override
+    # ── Institutional OIDC SSO (Pillar 4) ────────────────────────────────
+    sso_provider: str = ""  # "", "entra", "google", or "oidc"
+    sso_client_id: str = ""
+    sso_client_secret: str | None = None
+    sso_tenant_id: str = "common"
+    sso_allowed_domains: str = ""
+    sso_redirect_uri: str = ""
+    sso_discovery_url: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
     @property

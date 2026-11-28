@@ -459,3 +459,210 @@ def reset_password(
     db.commit()
     logger.info("auth.password_reset", user_id=user.id)
     return Response(status_code=204)
+
+
+def _sso_allowed_domains_list(raw: str | None) -> list[str]:
+    return [d.strip().lower() for d in (raw or "").split(",") if d.strip()]
+
+
+def _sso_endpoints(provider: str, tenant_id: str, discovery_url: str = "") -> tuple[str, str, str]:
+    p = (provider or "").strip().lower()
+    if p == "google":
+        return (
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://oauth2.googleapis.com/token",
+            "https://openidconnect.googleapis.com/v1/userinfo",
+        )
+    if p == "entra":
+        tid = (tenant_id or "common").strip()
+        return (
+            f"https://login.microsoftonline.com/{tid}/oauth2/v2.0/authorize",
+            f"https://login.microsoftonline.com/{tid}/oauth2/v2.0/token",
+            "https://graph.microsoft.com/oidc/userinfo",
+        )
+    base = discovery_url.rstrip("/")
+    return (f"{base}/authorize", f"{base}/token", f"{base}/userinfo")
+
+
+@router.get("/auth/sso/config")
+def get_sso_config():
+    """Return whether institutional OIDC SSO is enabled for the login screen."""
+    from app.core.config import get_settings
+    from app.schemas import SsoConfigRead
+
+    settings = get_settings()
+    provider = (settings.sso_provider or "").strip().lower()
+    enabled = bool(provider and settings.sso_client_id)
+    return SsoConfigRead(
+        enabled=enabled,
+        provider=provider,
+        allowed_domains=_sso_allowed_domains_list(settings.sso_allowed_domains),
+        login_url="/api/v1/auth/sso/login" if enabled else None,
+    )
+
+
+@router.get("/auth/sso/login")
+def sso_login(request: Request):
+    """Redirect browser to the configured institutional OIDC provider."""
+    from urllib.parse import urlencode
+    from uuid import uuid4
+    from fastapi.responses import RedirectResponse
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    provider = (settings.sso_provider or "").strip().lower()
+    if not provider or not settings.sso_client_id:
+        raise HTTPException(status_code=501, detail="Institutional SSO is not configured")
+
+    auth_url, _, _ = _sso_endpoints(provider, settings.sso_tenant_id, settings.sso_discovery_url)
+    redirect_uri = (
+        settings.sso_redirect_uri.strip()
+        or str(request.url_for("sso_callback"))
+    )
+    state_token = create_access_token(
+        "sso-state",
+        {"nonce": str(uuid4()), "provider": provider},
+        scope="sso_state",
+    )
+    params = urlencode(
+        {
+            "client_id": settings.sso_client_id,
+            "response_type": "code",
+            "redirect_uri": redirect_uri,
+            "scope": "openid email profile",
+            "state": state_token,
+        }
+    )
+    return RedirectResponse(url=f"{auth_url}?{params}", status_code=302)
+
+
+def _decode_jwt_payload_unverified(token_str: str) -> dict:
+    import base64
+    import json
+
+    parts = (token_str or "").split(".")
+    if len(parts) < 2:
+        return {}
+    padded = parts[1] + "=" * (-len(parts[1]) % 4)
+    try:
+        return json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+    except Exception:
+        return {}
+
+
+@router.get("/auth/sso/callback")
+async def sso_callback(
+    code: str,
+    state: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Exchange authorization code for OIDC identity, auto-provision researcher, set session cookie."""
+    import secrets
+    import httpx
+    from fastapi.responses import RedirectResponse
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    provider = (settings.sso_provider or "").strip().lower()
+    if not provider or not settings.sso_client_id:
+        raise HTTPException(status_code=501, detail="Institutional SSO is not configured")
+
+    try:
+        state_claims = decode_access_token(state)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid or expired SSO state")
+    if state_claims.get("scope") != "sso_state":
+        raise HTTPException(status_code=400, detail="Invalid SSO state scope")
+
+    _, token_url, userinfo_url = _sso_endpoints(
+        provider, settings.sso_tenant_id, settings.sso_discovery_url
+    )
+    redirect_uri = settings.sso_redirect_uri.strip() or str(request.url_for("sso_callback"))
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                token_url,
+                data={
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": redirect_uri,
+                    "client_id": settings.sso_client_id,
+                    "client_secret": settings.sso_client_secret or "",
+                },
+            )
+            token_resp.raise_for_status()
+            token_data = token_resp.json()
+            claims: dict = {}
+            if token_data.get("id_token"):
+                claims.update(_decode_jwt_payload_unverified(str(token_data["id_token"])))
+            if token_data.get("access_token") and not claims.get("email"):
+                u_resp = await client.get(
+                    userinfo_url,
+                    headers={"Authorization": f"Bearer {token_data['access_token']}"},
+                )
+                if u_resp.status_code == 200:
+                    claims.update(u_resp.json())
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"SSO token exchange failed: {exc.__class__.__name__}")
+
+    email = str(claims.get("email") or claims.get("preferred_username") or claims.get("upn") or "").strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="SSO provider did not return a valid email")
+
+    allowed_domains = _sso_allowed_domains_list(settings.sso_allowed_domains)
+    domain = email.rsplit("@", 1)[-1]
+    if allowed_domains and not any(domain == d or domain.endswith(f".{d}") for d in allowed_domains):
+        raise HTTPException(status_code=403, detail="Email domain not authorized for institutional SSO")
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        org = db.scalar(select(Organization).order_by(Organization.created_at.asc()))
+        if org is None:
+            org = Organization(
+                name="Institución Universitaria",
+                slug="institucion-universitaria",
+                type="university",
+                country="Colombia",
+            )
+            db.add(org)
+            db.flush()
+            db.add(
+                OrganizationProfile(
+                    organization_id=org.id,
+                    country="Colombia",
+                    organization_type="university",
+                    areas_of_interest=["investigación", "innovación", "tecnología"],
+                    funding_types=["grant", "cofinancing"],
+                    preferred_currencies=["COP", "USD"],
+                )
+            )
+        display_name = str(claims.get("name") or email.split("@", 1)[0]).strip()
+        user = User(
+            email=email,
+            name=display_name,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            organization_id=org.id,
+            role=Role.researcher.value,
+        )
+        db.add(user)
+        db.flush()
+
+    jwt_token = create_access_token(
+        user.id,
+        {
+            "organization_id": user.organization_id,
+            "password_changed_at": _password_changed_at_epoch(user),
+        },
+        scope="access",
+    )
+    audit(db, "sso_login", "user", user, user.id)
+    db.commit()
+
+    target = f"{settings.frontend_url.rstrip('/')}/dashboard"
+    redirect_resp = RedirectResponse(url=target, status_code=302)
+    _set_token_cookie(redirect_resp, jwt_token)
+    return redirect_resp

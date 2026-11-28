@@ -345,6 +345,40 @@ async def _run_periodic_source_sweep(interval_seconds: int | None = None) -> Non
                         sweep_duration_s=sweep_duration_s,
                     )
 
+                    # Post-sweep automated matching, deadline alerts, saved searches & auto-dispatch
+                    try:
+                        from app.models import Opportunity as _Opp, OpportunityAxisMatch as _OAM, OpportunityStatus as _OS
+                        from app.services.alerts import (
+                            dispatch_pending_alerts as _dispatch_pending,
+                            generate_deadline_alerts as _gen_deadlines,
+                            run_saved_searches as _run_saved,
+                        )
+                        from app.worker import faculty_match_task as _match_task
+
+                        matched_subq = select(_OAM.opportunity_id)
+                        unmatched_ids = list(
+                            db.scalars(
+                                select(_Opp.id)
+                                .where(
+                                    _Opp.status != _OS.archived.value,
+                                    _Opp.status != _OS.closed.value,
+                                    ~_Opp.id.in_(matched_subq),
+                                )
+                                .order_by(_Opp.created_at.desc())
+                                .limit(50)
+                            )
+                        )
+                        if unmatched_ids:
+                            await _match_task(db, unmatched_ids)
+                        for _org in orgs:
+                            _gen_deadlines(db, _org.id)
+                            _run_saved(db, _org.id)
+                            _dispatch_pending(db, _org.id, limit=25)
+                        db.commit()
+                    except Exception as exc:  # noqa: BLE001 - best-effort post-sweep
+                        db.rollback()
+                        struct_logger.warning("post_sweep_automation_failed", error=str(exc))
+
                     # Weekly digest. Fires at most once per process lifetime
                     # interval, so a long-running API instance stays under
                     # quota. Restarting the API restarts the timer — that's
@@ -357,6 +391,9 @@ async def _run_periodic_source_sweep(interval_seconds: int | None = None) -> Non
                         delivered_count = 0
                         for org in orgs:
                             try:
+                                from app.services.alerts import run_weekly_faculty_bulletins
+
+                                run_weekly_faculty_bulletins(db, org.id)
                                 if send_weekly_digest(db, org.id):
                                     delivered_count += 1
                             except Exception as exc:

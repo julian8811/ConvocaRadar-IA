@@ -94,7 +94,9 @@ class Priority(StrEnum):
 
 class Role(StrEnum):
     admin = "admin"
+    manager = "manager"
     member = "member"
+    researcher = "researcher"
     viewer = "viewer"
 
 
@@ -335,6 +337,13 @@ class Opportunity(Base):
     confidence_score: Mapped[float] = mapped_column(Float, default=0.5)
     user_status: Mapped[str] = mapped_column(String, default="review")
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    assigned_to_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    lead_faculty_id: Mapped[str | None] = mapped_column(
+        ForeignKey("faculties.id"), nullable=True, index=True
+    )
+    awarded_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -438,7 +447,7 @@ class FacultyProfile(Base):
     faculty_id: Mapped[str] = mapped_column(ForeignKey("faculties.id"), index=True)
     axis_id: Mapped[str] = mapped_column(ForeignKey("institutional_axes.id"), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    embedding: Mapped[list[float]] = mapped_column(EmbeddingVector(1024), default=list)
+    embedding: Mapped[list[float]] = mapped_column(JSON, default=list)
     threshold: Mapped[float] = mapped_column(Float, default=0.35)
     color: Mapped[str] = mapped_column(String, default="#0e7490")
     version: Mapped[int] = mapped_column(Integer, default=1)
@@ -496,6 +505,199 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(String, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class OpportunityNote(Base):
+    __tablename__ = "opportunity_notes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), index=True)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    content: Mapped[str] = mapped_column(Text)
+    mentions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class OpportunityChecklistItem(Base):
+    __tablename__ = "opportunity_checklist_items"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), index=True)
+    label: Mapped[str] = mapped_column(String)
+    category: Mapped[str] = mapped_column(String, default="document")
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("opportunity_documents.id"), nullable=True
+    )
+    completed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SavedSearch(Base):
+    __tablename__ = "saved_searches"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    faculty_id: Mapped[str | None] = mapped_column(ForeignKey("faculties.id"), nullable=True)
+    name: Mapped[str] = mapped_column(String)
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    channel: Mapped[str] = mapped_column(String, default="email")
+    webhook_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    recipient: Mapped[str | None] = mapped_column(String, nullable=True)
+    frequency: Mapped[str] = mapped_column(String, default="daily")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class EndorsementRequest(Base):
+    __tablename__ = "endorsement_requests"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), index=True)
+    requester_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    faculty_id: Mapped[str | None] = mapped_column(ForeignKey("faculties.id"), nullable=True)
+    research_group: Mapped[str] = mapped_column(String, default="")
+    project_title: Mapped[str] = mapped_column(String)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    requested_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="pending", index=True)
+    reviewer_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ResearchGroup(Base):
+    __tablename__ = "research_groups"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    faculty_id: Mapped[str | None] = mapped_column(ForeignKey("faculties.id"), nullable=True)
+    name: Mapped[str] = mapped_column(String)
+    colciencias_code: Mapped[str | None] = mapped_column(String, nullable=True)
+    category: Mapped[str] = mapped_column(String, default="")
+    leader_name: Mapped[str] = mapped_column(String, default="")
+    leader_email: Mapped[str] = mapped_column(String, default="")
+    research_lines: Mapped[list[str]] = mapped_column(JSON, default=list)
+    keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
+    gruplac_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ExternalPartner(Base):
+    __tablename__ = "external_partners"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    name: Mapped[str] = mapped_column(String)
+    partner_type: Mapped[str] = mapped_column(String, default="company")
+    country: Mapped[str] = mapped_column(String, default="Colombia")
+    sector: Mapped[str] = mapped_column(String, default="")
+    website: Mapped[str | None] = mapped_column(String, nullable=True)
+    contact_name: Mapped[str] = mapped_column(String, default="")
+    contact_email: Mapped[str] = mapped_column(String, default="")
+    capabilities: Mapped[list[str]] = mapped_column(JSON, default=list)
+    agreement_status: Mapped[str] = mapped_column(String, default="active")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class InstitutionalAsset(Base):
+    __tablename__ = "institutional_assets"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    faculty_id: Mapped[str | None] = mapped_column(ForeignKey("faculties.id"), nullable=True)
+    asset_type: Mapped[str] = mapped_column(String, default="capacity", index=True)
+    title: Mapped[str] = mapped_column(String)
+    description: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    evidence_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ProposalBudget(Base):
+    __tablename__ = "proposal_budgets"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "opportunity_id", name="uq_proposal_budgets_org_opp"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), index=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    currency: Mapped[str] = mapped_column(String, default="COP")
+    total_requested: Mapped[float] = mapped_column(Float, default=0.0)
+    total_cofinancing_cash: Mapped[float] = mapped_column(Float, default=0.0)
+    total_cofinancing_inkind: Mapped[float] = mapped_column(Float, default=0.0)
+    items: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ReportShareLink(Base):
+    __tablename__ = "report_share_links"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    token: Mapped[str] = mapped_column(String, unique=True, index=True)
+    label: Mapped[str] = mapped_column(String, default="")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    view_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PostAwardRecord(Base):
+    __tablename__ = "post_award_records"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    opportunity_id: Mapped[str | None] = mapped_column(
+        ForeignKey("opportunities.id"), nullable=True, index=True
+    )
+    endorsement_request_id: Mapped[str | None] = mapped_column(
+        ForeignKey("endorsement_requests.id"), nullable=True
+    )
+    project_title: Mapped[str] = mapped_column(String)
+    outcome: Mapped[str] = mapped_column(String, default="submitted", index=True)
+    awarded_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    currency: Mapped[str] = mapped_column(String, default="COP")
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decision_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    evaluator_feedback: Mapped[str] = mapped_column(Text, default="")
+    lessons_learned: Mapped[str] = mapped_column(Text, default="")
+    deliverables: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
 
 
 Index("ix_opportunity_filters", Opportunity.country, Opportunity.status, Opportunity.close_date)

@@ -5,7 +5,8 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai import build_embedding
+from app.core.ai import build_local_hash_vector
+from app.core.config import get_settings
 from app.models import Faculty, InstitutionalAxis, FacultyProfile
 
 
@@ -51,6 +52,8 @@ async def seed_faculties(db: Session) -> dict:
             db.flush()
             axis_map[a["key"]] = obj
 
+    from app.core.ai_gateway import embed_texts
+
     created = 0
     updated = 0
     for p in data["profiles"]:
@@ -59,23 +62,19 @@ async def seed_faculties(db: Session) -> dict:
         existing = db.scalar(select(FacultyProfile).where(FacultyProfile.faculty_id == fac.id, FacultyProfile.axis_id == ax.id))
         source_url = data["source_urls"][0] if data["source_urls"] else None
         emb_text = f"{fac.name} - {ax.label}: {p['description']}"
-        # Use sync-ish: if build_embedding is async, call via asyncio
-        try:
-            import asyncio
-            try:
-                vec = asyncio.run(build_embedding(emb_text))
-            except RuntimeError:
-                # Already in event loop
-                import concurrent.futures
-                vec = [0.0] * 64
-        except Exception:
-            vec = [0.0] * 64
+        vec = (await embed_texts([emb_text])).vectors[0]
 
         if existing:
-            if existing.description != p["description"]:
-                existing.description = p["description"]
+            needs_refresh = (
+                existing.description != p["description"]
+                or not existing.embedding
+                or len(existing.embedding) != len(vec)
+            )
+            if needs_refresh:
+                if existing.description != p["description"]:
+                    existing.description = p["description"]
+                    existing.version += 1
                 existing.embedding = vec
-                existing.version += 1
                 existing.threshold = p.get("threshold", 0.35)
                 existing.source_url = source_url
                 updated += 1
@@ -136,39 +135,23 @@ def seed_faculties_sync(db: Session) -> dict:
             db.flush()
             axis_map[a["key"]] = obj
 
-    # Precompute embeddings synchronously using hash fallback for speed
-    from app.core.ai import build_embedding_sync
-    from app.core.config import get_settings
-    import hashlib, math
-
-    def hash_vec(text: str, dims=64):
-        vec = [0.0]*dims
-        import re
-        tokens = [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t]
-        if not tokens:
-            return vec
-        for tok in tokens:
-            d = hashlib.sha256(tok.encode()).digest()
-            b = int.from_bytes(d[:4], "big") % dims
-            vec[b] += 1.0 + min(len(tok), 12)/12.0
-        norm = math.sqrt(sum(v*v for v in vec))
-        if norm == 0:
-            return vec
-        return [round(v/norm, 6) for v in vec]
-
+    target_dims = get_settings().embedding_dimensions or 1024
     source_url = data["source_urls"][0] if data["source_urls"] else None
     created = 0
+    updated = 0
     for p in data["profiles"]:
         fac = faculty_map[p["faculty"]]
         ax = axis_map[p["axis"]]
         existing = db.scalar(select(FacultyProfile).where(FacultyProfile.faculty_id == fac.id, FacultyProfile.axis_id == ax.id))
-        if existing:
-            continue
         emb_text = f"{fac.name} - {ax.label}: {p['description']}"
-        # Use hash vec for sync seeding to avoid async
-        vec = hash_vec(emb_text, dims=64)
+        vec = build_local_hash_vector(emb_text, target_dims)
+        if existing:
+            if not existing.embedding or len(existing.embedding) != target_dims:
+                existing.embedding = vec
+                updated += 1
+            continue
         obj = FacultyProfile(faculty_id=fac.id, axis_id=ax.id, description=p["description"], embedding=vec, threshold=p.get("threshold", 0.35), color=fac.color, version=1, source_url=source_url)
         db.add(obj)
         created += 1
     db.commit()
-    return {"faculties": len(faculty_map), "axes": len(axis_map), "created": created, "updated": 0}
+    return {"faculties": len(faculty_map), "axes": len(axis_map), "created": created, "updated": updated}

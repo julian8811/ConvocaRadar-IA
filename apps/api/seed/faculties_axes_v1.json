@@ -57,29 +57,149 @@
     {"key": "innovacion", "label": "Innovacion y Emprendimiento", "description": "CEITTO, FabLab, transferencia, emprendimiento gastronomico y bioinsumos."}
   ],
   "profiles": [
-    {"faculty": "F1", "axis": "docencia", "threshold": 0.35, "description": "F1 Administracion x Docencia: formacion en gestion turistica, gastronomica y comercial."},
-    {"faculty": "F1", "axis": "investigacion", "threshold": 0.35, "description": "F1 Administracion x Investigacion: CONEXIA turismo, gastronomia y organizaciones."},
-    {"faculty": "F1", "axis": "extension", "threshold": 0.35, "description": "F1 Administracion x Extension: proyeccion turistica y gastronomica territorial."},
-    {"faculty": "F1", "axis": "internacionalizacion", "threshold": 0.35, "description": "F1 Administracion x Internacionalizacion: movilidad turistica e idiomas."},
-    {"faculty": "F1", "axis": "bienestar", "threshold": 0.35, "description": "F1 Administracion x Bienestar: bienestar en servicios gastronomicos."},
-    {"faculty": "F1", "axis": "innovacion", "threshold": 0.35, "description": "F1 Administracion x Innovacion: emprendimiento gastronomico y turistico CEITTO."},
-    {"faculty": "F2", "axis": "docencia", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Docencia: delineante, gestion catastral y ambiental."},
-    {"faculty": "F2", "axis": "investigacion", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Investigacion: Ambiente Habitat y Sostenibilidad."},
-    {"faculty": "F2", "axis": "extension", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Extension: PBOT, catastro, riesgo y construccion sostenible."},
-    {"faculty": "F2", "axis": "internacionalizacion", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Internacionalizacion: movilidad en ingenieria y arquitectura."},
-    {"faculty": "F2", "axis": "bienestar", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Bienestar: habitat saludable y sostenible."},
-    {"faculty": "F2", "axis": "innovacion", "threshold": 0.35, "description": "F2 Arquitectura e Ingenieria x Innovacion: FabLab, construccion sostenible y SIG."},
-    {"faculty": "F3", "axis": "docencia", "threshold": 0.35, "description": "F3 Salud x Docencia: bacteriologia, biotecnologia, SST, microbiologia clinica."},
-    {"faculty": "F3", "axis": "investigacion", "threshold": 0.35, "description": "F3 Salud x Investigacion: Biociencias y UFCB biotecnologia agropecuaria."},
-    {"faculty": "F3", "axis": "extension", "threshold": 0.35, "description": "F3 Salud x Extension: salud comunitaria y seguridad alimentaria."},
-    {"faculty": "F3", "axis": "internacionalizacion", "threshold": 0.35, "description": "F3 Salud x Internacionalizacion: movilidad en salud y biotecnologia."},
-    {"faculty": "F3", "axis": "bienestar", "threshold": 0.35, "description": "F3 Salud x Bienestar: salud, desarrollo humano e inclusion."},
-    {"faculty": "F3", "axis": "innovacion", "threshold": 0.35, "description": "F3 Salud x Innovacion: UFCB bioinsumos, control biologico, transferencia."},
-    {"faculty": "F4", "axis": "docencia", "threshold": 0.35, "description": "F4 Sociales y Educacion x Docencia: planeacion, comunicacion, gestion comunitaria."},
-    {"faculty": "F4", "axis": "investigacion", "threshold": 0.35, "description": "F4 Sociales y Educacion x Investigacion: Desarrollo Territorial y Plan D+E."},
-    {"faculty": "F4", "axis": "extension", "threshold": 0.35, "description": "F4 Sociales y Educacion x Extension: gestion comunitaria, alimentacion, PBOT."},
-    {"faculty": "F4", "axis": "internacionalizacion", "threshold": 0.35, "description": "F4 Sociales y Educacion x Internacionalizacion: movilidad en ciencias sociales."},
-    {"faculty": "F4", "axis": "bienestar", "threshold": 0.35, "description": "F4 Sociales y Educacion x Bienestar: inclusion intercultural y diversidad."},
-    {"faculty": "F4", "axis": "innovacion", "threshold": 0.35, "description": "F4 Sociales y Educacion x Innovacion: innovacion social, territorio."}
+    {
+      "faculty": "F1",
+      "axis": "docencia",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Docencia: formacion universitaria, tecnologica y de posgrado en gestion turistica, hoteleria, gastronomia, patrimonio culinario, ingenieria comercial, administracion de empresas, finanzas, mercadeo, analitica de negocios, virtualidad educativa y fortalecimiento curricular para competitividad organizacional y pymes."
+    },
+    {
+      "faculty": "F1",
+      "axis": "investigacion",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Investigacion: grupo CONEXIA, investigacion aplicada y semilleros en turismo sostenible, gastronomia, hoteleria, ingenieria comercial, finanzas corporativas, comercio internacional, cadenas productivas, pymes, productividad empresarial, economia del turismo y desarrollo organizacional con publicaciones indexadas."
+    },
+    {
+      "faculty": "F1",
+      "axis": "extension",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Extension: proyeccion social, consultoria y asistencia tecnica en turismo sostenible, desarrollo gastronomico territorial, fortalecimiento a pymes y emprendedores, educacion financiera, mercadeo territorial, destinos turisticos inteligentes, economias creativas y articulacion sector publico y privado."
+    },
+    {
+      "faculty": "F1",
+      "axis": "internacionalizacion",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Internacionalizacion: becas de movilidad academica, intercambios docentes y estudiantiles, doble titulacion, redes internacionales en turismo sostenible, hoteleria, gastronomia, comercio exterior, negocios globales, bilinguismo e idiomas y cooperacion academica internacional."
+    },
+    {
+      "faculty": "F1",
+      "axis": "bienestar",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Bienestar: bienestar institucional, desarrollo humano, liderazgo estudiantil, cultura emprendedora, salud ocupacional en servicios gastronomicos y turisticos, inclusion, permanencia academica y actividades culturales y deportivas integradas a la vida universitaria."
+    },
+    {
+      "faculty": "F1",
+      "axis": "innovacion",
+      "threshold": 0.35,
+      "description": "Facultad de Administracion x Innovacion: CEITTO, emprendimiento gastronomico y turistico, incubacion de empresas, aceleracion de pymes, transformacion digital comercial, comercio electronico, modelos de negocio sostenibles, economia circular empresarial, propiedad intelectual y transferencia tecnologica."
+    },
+    {
+      "faculty": "F2",
+      "axis": "docencia",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Docencia: formacion en arquitectura, construcciones civiles, ingenieria ambiental, delineacion de arquitectura e ingenieria, gestion catastral, ordenamiento territorial, sistemas de informacion geografica SIG, saneamiento basico, laboratorios de materiales y docencia digital."
+    },
+    {
+      "faculty": "F2",
+      "axis": "investigacion",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Investigacion: grupo Ambiente Habitat y Sostenibilidad y semilleros en arquitectura bioclimatica, construcciones civiles, ingenieria ambiental, recurso hidrico, cambio climatico, mitigacion de gases, energia renovable, transicion energetica, gestion del riesgo, catastro multiproposito y SIG."
+    },
+    {
+      "faculty": "F2",
+      "axis": "extension",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Extension: consultoria territorial y proyeccion social en planes basicos de ordenamiento territorial PBOT, gestion catastral, gestion del riesgo de desastres, saneamiento ambiental, agua potable, diseno urbano participativo, infraestructura comunitaria y construccion sostenible."
+    },
+    {
+      "faculty": "F2",
+      "axis": "internacionalizacion",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Internacionalizacion: movilidad academica, pasantias de investigacion, redes y consorcios internacionales en ingenieria ambiental, arquitectura sostenible, urbanismo resiliente, transicion energetica, descarbonizacion, geomatica y cooperacion tecnica global."
+    },
+    {
+      "faculty": "F2",
+      "axis": "bienestar",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Bienestar: habitat universitario saludable y sostenible, infraestructura accesible e inclusiva, movilidad sostenible en campus, cultura ambiental, espacios seguros, ergonomia del espacio fisico y bienestar comunitario."
+    },
+    {
+      "faculty": "F2",
+      "axis": "innovacion",
+      "threshold": 0.35,
+      "description": "Facultad de Arquitectura e Ingenieria x Innovacion: FabLab, prototipado rapido, manufactura digital, construccion sostenible, materiales ecoeficientes, tecnologias limpias, ciudades inteligentes, geomatica y SIG, sensores ambientales, energia solar y transferencia de innovacion en infraestructura."
+    },
+    {
+      "faculty": "F3",
+      "axis": "docencia",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Docencia: formacion en bacteriologia y laboratorio clinico, biotecnologia, seguridad y salud en el trabajo SST, microbiologia clinica, biologia molecular, salud publica, bioetica, simulacion clinica y laboratorios CEMBIO."
+    },
+    {
+      "faculty": "F3",
+      "axis": "investigacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Investigacion: grupos Biociencias y UFCB en investigacion biomedica, microbiologia clinica, enfermedades infecciosas, resistencia antimicrobiana, genomica, bioinformatica, epidemiologia, salud publica, toxicologia, biotecnologia agropecuaria, control biologico y seguridad y salud en el trabajo."
+    },
+    {
+      "faculty": "F3",
+      "axis": "extension",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Extension: promocion de salud comunitaria, prevencion de enfermedades, vigilancia epidemiologica, seguridad alimentaria y nutricional, salud ambiental, asesoria en seguridad y salud en el trabajo SST, diagnostico clinico y programas de salud territorial."
+    },
+    {
+      "faculty": "F3",
+      "axis": "internacionalizacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Internacionalizacion: movilidad academica, becas doctorales y posdoctorales, redes globales en salud publica, epidemiologia, resiliencia clima-salud, enfermedades cronicas e infecciosas, biotecnologia, seguridad alimentaria y cooperacion cientifica internacional en salud."
+    },
+    {
+      "faculty": "F3",
+      "axis": "bienestar",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Bienestar: promocion integral de la salud, salud mental, actividad fisica, autocuidado, desarrollo humano, prevencion del riesgo psicosocial y laboral, nutricion, inclusion y bienestar universitario saludable."
+    },
+    {
+      "faculty": "F3",
+      "axis": "innovacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias de la Salud x Innovacion: Unidad de Fitosanidad y Control Biologico UFCB, bioinsumos, bioproductos, bioeconomia, biotecnologia industrial y medica, tecnologias diagnosticas, salud digital, transferencia tecnologica, patentes y emprendimiento de base biotecnologica."
+    },
+    {
+      "faculty": "F4",
+      "axis": "docencia",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Docencia: formacion en planeacion y desarrollo social, comunicacion social, educacion superior, pedagogia universitaria, innovacion curricular, competencias digitales docentes, investigacion cualitativa, ciencias sociales aplicadas y virtualidad educativa."
+    },
+    {
+      "faculty": "F4",
+      "axis": "investigacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Investigacion: grupos Desarrollo Local y Gestion Territorial, Plan D+E e Innovacion Academica en Educacion Superior en politicas publicas, desarrollo territorial, educacion superior, juventud, genero, comunicacion comunitaria, justicia social y economia solidaria."
+    },
+    {
+      "faculty": "F4",
+      "axis": "extension",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Extension: gestion comunitaria, planeacion participativa territorial, politicas publicas locales, seguridad alimentaria comunitaria, convivencia y paz, fortalecimiento de organizaciones sociales y ONG, comunicacion para el cambio social y desarrollo humano."
+    },
+    {
+      "faculty": "F4",
+      "axis": "internacionalizacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Internacionalizacion: movilidad academica, becas y redes internacionales en ciencias sociales, educacion superior, politicas publicas, derechos humanos, cooperacion internacional al desarrollo, comunicacion intercultural y alianzas con organismos multilaterales."
+    },
+    {
+      "faculty": "F4",
+      "axis": "bienestar",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Bienestar: inclusion social, enfoque intercultural y de diversidad, equidad de genero, arte, cultura, deporte formativo, convivencia universitaria, permanencia estudiantil y construccion de comunidad y derechos humanos."
+    },
+    {
+      "faculty": "F4",
+      "axis": "innovacion",
+      "threshold": 0.35,
+      "description": "Facultad de Ciencias Sociales y Educacion x Innovacion: innovacion social, economia social y solidaria, laboratorios ciudadanos, comunicacion digital, tecnologia educativa EdTech, transformacion social en territorio, emprendimiento cultural y modelos de impacto comunitario."
+    }
   ]
 }

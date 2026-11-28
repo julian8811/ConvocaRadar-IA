@@ -82,7 +82,9 @@ def ctx():
         "X-CSRF-Protection": "1",
     }
 
-    r_res = client.post("/api/v1/auth/login", json={"email": RESEARCHER_EMAIL, "password": PASSWORD})
+    r_res = client.post(
+        "/api/v1/auth/login", json={"email": RESEARCHER_EMAIL, "password": PASSWORD}
+    )
     assert r_res.status_code == 200
     res_headers = {
         "Authorization": f"Bearer {r_res.json()['access_token']}",
@@ -95,7 +97,9 @@ def ctx():
     return SimpleNamespace(client=client, adm=adm_headers, res=res_headers)
 
 
-def _create_opp(db, org_id: str, *, title: str, close_days: int = 10, amount: float | None = 50000.0):
+def _create_opp(
+    db, org_id: str, *, title: str, close_days: int = 10, amount: float | None = 50000.0
+):
     close_dt = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=close_days)
     opp = Opportunity(
         organization_id=org_id,
@@ -175,8 +179,16 @@ class TestWave1MatchingAlertsAndDiscovery:
         try:
             org = db.scalar(select(Organization).where(Organization.slug == ORG_SLUG))
             assert org is not None
-            opp1 = _create_opp(db, org.id, title="Convocatoria Salud Genómica", close_days=5, amount=80000.0)
-            opp2 = _create_opp(db, org.id, title="Convocatoria Arquitectura Sostenible", close_days=12, amount=40000.0)
+            opp1 = _create_opp(
+                db, org.id, title="Convocatoria Salud Genómica", close_days=5, amount=80000.0
+            )
+            opp2 = _create_opp(
+                db,
+                org.id,
+                title="Convocatoria Arquitectura Sostenible",
+                close_days=12,
+                amount=40000.0,
+            )
             db.add(
                 OpportunityRevision(
                     opportunity_id=opp1.id,
@@ -201,7 +213,9 @@ class TestWave1MatchingAlertsAndDiscovery:
         assert r_rev.json()[0]["field"] == "close_date"
 
         # Compare endpoint
-        r_cmp = ctx.client.get(f"/api/v1/opportunities/compare?ids={opp1_id},{opp2_id}", headers=ctx.adm)
+        r_cmp = ctx.client.get(
+            f"/api/v1/opportunities/compare?ids={opp1_id},{opp2_id}", headers=ctx.adm
+        )
         assert r_cmp.status_code == 200
         assert len(r_cmp.json()) == 2
 
@@ -223,14 +237,19 @@ class TestWave1MatchingAlertsAndDiscovery:
         r_run = ctx.client.post(f"/api/v1/saved-searches/{sub_id}/run", headers=ctx.adm)
         assert r_run.status_code == 200
         assert len(r_run.json()) >= 1
-        assert ctx.client.delete(f"/api/v1/saved-searches/{sub_id}", headers=ctx.adm).status_code == 204
+        assert (
+            ctx.client.delete(f"/api/v1/saved-searches/{sub_id}", headers=ctx.adm).status_code
+            == 204
+        )
 
     def test_faculty_match_batch_endpoint(self, ctx) -> None:
         db = SessionLocal()
         try:
             org = db.scalar(select(Organization).where(Organization.slug == ORG_SLUG))
             assert org is not None
-            opp = _create_opp(db, org.id, title="Biotecnología y Salud Pública Colmayor", close_days=14)
+            opp = _create_opp(
+                db, org.id, title="Biotecnología y Salud Pública Colmayor", close_days=14
+            )
             db.commit()
             opp_id = opp.id
         finally:
@@ -250,7 +269,9 @@ class TestWave2CollaborationAndRbac:
             org = db.scalar(select(Organization).where(Organization.slug == ORG_SLUG))
             fac = db.scalar(select(Faculty).limit(1))
             assert org is not None
-            opp = _create_opp(db, org.id, title="Fondo Innovación Territorial", close_days=4, amount=120000.0)
+            opp = _create_opp(
+                db, org.id, title="Fondo Innovación Territorial", close_days=4, amount=120000.0
+            )
             db.commit()
             opp_id = opp.id
             fac_id = fac.id if fac else None
@@ -261,16 +282,23 @@ class TestWave2CollaborationAndRbac:
         r_members = ctx.client.get("/api/v1/organizations/current/members", headers=ctx.adm)
         assert r_members.status_code == 200
         researcher_row = next(m for m in r_members.json() if m["email"] == RESEARCHER_EMAIL)
-        assert ctx.client.patch(
-            f"/api/v1/organizations/current/members/{researcher_row['id']}/role",
-            json={"role": "manager"},
-            headers=ctx.res,
-        ).status_code == 403
+        assert (
+            ctx.client.patch(
+                f"/api/v1/organizations/current/members/{researcher_row['id']}/role",
+                json={"role": "manager"},
+                headers=ctx.res,
+            ).status_code
+            == 403
+        )
 
         # Workflow update & Kanban board
         r_wf = ctx.client.patch(
             f"/api/v1/opportunities/{opp_id}/workflow",
-            json={"user_status": "drafting", "assigned_to_user_id": researcher_row["id"], "lead_faculty_id": fac_id},
+            json={
+                "user_status": "drafting",
+                "assigned_to_user_id": researcher_row["id"],
+                "lead_faculty_id": fac_id,
+            },
             headers=ctx.adm,
         )
         assert r_wf.status_code == 200
@@ -305,16 +333,23 @@ class TestWave2CollaborationAndRbac:
         # Endorsements: researcher submits, researcher cannot approve (403), admin approves
         r_end = ctx.client.post(
             f"/api/v1/opportunities/{opp_id}/endorsements",
-            json={"project_title": "Bioprocesos Sostenibles", "research_group": "GIBI", "faculty_id": fac_id},
+            json={
+                "project_title": "Bioprocesos Sostenibles",
+                "research_group": "GIBI",
+                "faculty_id": fac_id,
+            },
             headers=ctx.res,
         )
         assert r_end.status_code == 200
         end_id = r_end.json()["id"]
-        assert ctx.client.patch(
-            f"/api/v1/endorsements/{end_id}",
-            json={"status": "approved"},
-            headers=ctx.res,
-        ).status_code == 403
+        assert (
+            ctx.client.patch(
+                f"/api/v1/endorsements/{end_id}",
+                json={"status": "approved"},
+                headers=ctx.res,
+            ).status_code
+            == 403
+        )
         r_app = ctx.client.patch(
             f"/api/v1/endorsements/{end_id}",
             json={"status": "approved", "reviewer_notes": "Aprobado por Vicerrectoría"},
@@ -356,11 +391,15 @@ class TestWave3DecisionAiRoiAndMigration:
         assert len(analysis["eligible_expenses"]) >= 1
         assert len(analysis["evaluation_rubric"]) >= 1
 
-        grounded = answer_opportunity_question(opp, [doc], "¿Exige contrapartida y qué rubros cubre?")
+        grounded = answer_opportunity_question(
+            opp, [doc], "¿Exige contrapartida y qué rubros cubre?"
+        )
         assert grounded["grounded"] is True
         assert len(grounded["citations"]) >= 1
 
-        ungrounded = answer_opportunity_question(opp, [doc], "¿Incluye vuelos en primera clase a la Antártida?")
+        ungrounded = answer_opportunity_question(
+            opp, [doc], "¿Incluye vuelos en primera clase a la Antártida?"
+        )
         assert ungrounded["grounded"] is False
 
     def test_eligibility_brief_and_roi_endpoints(self, ctx) -> None:
@@ -368,7 +407,13 @@ class TestWave3DecisionAiRoiAndMigration:
         try:
             org = db.scalar(select(Organization).where(Organization.slug == ORG_SLUG))
             assert org is not None
-            opp = _create_opp(db, org.id, title="Beca Universidad e Investigación Colmayor", close_days=18, amount=95000.0)
+            opp = _create_opp(
+                db,
+                org.id,
+                title="Beca Universidad e Investigación Colmayor",
+                close_days=18,
+                amount=95000.0,
+            )
             opp.user_status = "won"
             opp.awarded_amount = 95000.0
             db.commit()
@@ -377,7 +422,9 @@ class TestWave3DecisionAiRoiAndMigration:
             db.close()
 
         # Go / No-Go
-        r_elig = ctx.client.post(f"/api/v1/opportunities/{opp_id}/eligibility-check", headers=ctx.adm)
+        r_elig = ctx.client.post(
+            f"/api/v1/opportunities/{opp_id}/eligibility-check", headers=ctx.adm
+        )
         assert r_elig.status_code == 200
         assert r_elig.json()["verdict"] in {"go", "conditional", "no_go"}
 
@@ -385,7 +432,9 @@ class TestWave3DecisionAiRoiAndMigration:
         r_md = ctx.client.get(f"/api/v1/opportunities/{opp_id}/brief?format=md", headers=ctx.adm)
         assert r_md.status_code == 200
         assert "Ficha Ejecutiva de Postulación" in r_md.text
-        r_html = ctx.client.get(f"/api/v1/opportunities/{opp_id}/brief?format=html", headers=ctx.adm)
+        r_html = ctx.client.get(
+            f"/api/v1/opportunities/{opp_id}/brief?format=html", headers=ctx.adm
+        )
         assert r_html.status_code == 200
         assert "Cronograma inverso sugerido" in r_html.text
 
@@ -397,7 +446,9 @@ class TestWave3DecisionAiRoiAndMigration:
         assert data["awarded_total_amount"] >= 95000.0
 
         # Enrich Spanish dry run
-        r_es = ctx.client.post("/api/v1/admin/opportunities/enrich-spanish?limit=10&dry_run=true", headers=ctx.adm)
+        r_es = ctx.client.post(
+            "/api/v1/admin/opportunities/enrich-spanish?limit=10&dry_run=true", headers=ctx.adm
+        )
         assert r_es.status_code == 200
         assert r_es.json()["dry_run"] is True
 
@@ -405,7 +456,12 @@ class TestWave3DecisionAiRoiAndMigration:
         db_url = SessionLocal.kw["bind"].url
         insp = inspect(create_engine(db_url))
         tables = set(insp.get_table_names())
-        for tbl in ("opportunity_notes", "opportunity_checklist_items", "saved_searches", "endorsement_requests"):
+        for tbl in (
+            "opportunity_notes",
+            "opportunity_checklist_items",
+            "saved_searches",
+            "endorsement_requests",
+        ):
             assert tbl in tables
         opp_cols = {c["name"] for c in insp.get_columns("opportunities")}
         assert {"assigned_to_user_id", "lead_faculty_id", "awarded_amount"}.issubset(opp_cols)

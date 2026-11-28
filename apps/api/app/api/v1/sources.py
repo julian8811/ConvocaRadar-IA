@@ -714,14 +714,17 @@ def run_all_sources(
             _update_sweep_task(status="running", processed=0, failed=0)
             saved_thread = _base_threading.Thread
             _base_threading.Thread = _original_thread_cls
-            max_workers = (
-                min(
-                    len(due_source_items),
-                    max(1, settings.scraping_max_concurrency),
+            if settings.database_url.startswith("sqlite"):
+                max_workers = 1
+            else:
+                max_workers = (
+                    min(
+                        len(due_source_items),
+                        max(1, settings.scraping_max_concurrency),
+                    )
+                    if due_source_items
+                    else 1
                 )
-                if due_source_items
-                else 1
-            )
             # The previous fixed global timeout (2x one connector timeout)
             # could abort a full catalog even while its connectors were
             # completing normally. Scale the sweep window to the number of
@@ -930,3 +933,44 @@ def claim_default_sources(
     db.commit()
     audit(db, "claim_default_sources", "source", user, organization.id)
     return {**stats, "force": force, "before_total": before_total, "after_total": after_total}
+
+
+@router.post("/sources/{source_id}/diagnose-selectors")
+async def diagnose_selectors_endpoint(
+    source_id: str,
+    payload: dict | None = None,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Pillar 5: inspect live HTML DOM with selectolax and rank candidate CSS selectors."""
+    from app.schemas import SelectorDiagnosticRead, SelectorDiagnosticRequest
+    from app.services.selector_diagnostics import diagnose_source_selectors
+
+    source = _get_source_for_org(db, source_id, organization)
+    req = SelectorDiagnosticRequest(**(payload or {}))
+
+    if req.apply and user.role not in {"admin", "manager"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Only admins or managers can persist diagnosed selectors",
+        )
+
+    try:
+        report = await diagnose_source_selectors(source, url=req.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if req.apply and report["candidates"]:
+        best_selector = report["candidates"][0]["selector"]
+        cfg = dict(source.connector_config or {})
+        selectors = dict(cfg.get("selectors") or {})
+        selectors["item"] = best_selector
+        cfg["selectors"] = selectors
+        source.connector_config = cfg
+        report["current_selectors"] = selectors
+        report["applied"] = True
+        audit(db, "apply_source_selectors", "source", user, source.id)
+        db.commit()
+
+    return SelectorDiagnosticRead(**report)

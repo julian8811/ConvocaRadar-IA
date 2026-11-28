@@ -217,3 +217,72 @@ async def test_adapter_chain_is_extensible(monkeypatch: pytest.MonkeyPatch) -> N
     assert result.providers == ["dgx"]
     assert result.vectors == [[1.0, 1.0, 1.0]]
     assert real_ordered  # la cadena original sigue intacta
+
+
+async def test_gemini_sends_dimensions_and_normalizes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """gemini-embedding-001 forwards target dimensions and L2-normalizes vectors."""
+    import math
+    from app.core import ai_gateway as gw
+    from app.core.config import get_settings
+
+    _local_env(monkeypatch, GEMINI_API_KEY="g-test", GEMINI_EMBEDDING_MODEL="gemini-embedding-001")
+    get_settings.cache_clear()
+    posted: list = []
+    _mock_http_post(monkeypatch, [[0.6, 0.0, 0.0, 0.0]], posted)
+    result = await gw.embed_texts(["investigacion salud"], dimensions=4)
+    assert result.providers == ["gemini"]
+    assert posted[0]["dimensions"] == 4
+    assert posted[0]["model"] == "gemini-embedding-001"
+    norm = math.sqrt(sum(x * x for x in result.vectors[0]))
+    assert abs(norm - 1.0) < 1e-4
+
+
+async def test_gemini_chunks_large_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Batches > 50 texts split into 50 + remainder chunks."""
+    from app.core import ai_gateway as gw
+    from app.core.config import get_settings
+
+    _local_env(monkeypatch, GEMINI_API_KEY="g-test", GEMINI_EMBEDDING_MODEL="gemini-embedding-001")
+    get_settings.cache_clear()
+    posted: list = []
+    _mock_http_post(monkeypatch, [[1.0, 0.0]], posted)
+    texts = [f"convocatoria {idx}" for idx in range(65)]
+    result = await gw.embed_texts(texts, dimensions=2)
+    assert len(posted) == 2
+    assert len(posted[0]["input"]) == 50
+    assert len(posted[1]["input"]) == 15
+    assert len(result.vectors) == 65
+
+
+async def test_gemini_retries_on_429_before_succeeding(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini provider retries on HTTP 429 with backoff before succeeding."""
+    import asyncio
+    import httpx
+    from app.core import ai_gateway as gw
+    from app.core.config import get_settings
+
+    _local_env(monkeypatch, GEMINI_API_KEY="g-test", GEMINI_EMBEDDING_MODEL="gemini-embedding-001")
+    get_settings.cache_clear()
+    calls: list = []
+
+    async def _fake_post(*args, **kwargs):
+        calls.append(kwargs.get("json") or {})
+        if len(calls) == 1:
+            req = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/openai/embeddings")
+            resp_429 = httpx.Response(429, request=req, headers={"retry-after": "2"})
+            raise httpx.HTTPStatusError("rate limited", request=req, response=resp_429)
+        ok = MagicMock()
+        ok.raise_for_status = MagicMock()
+        ok.json = MagicMock(return_value={"data": [{"index": 0, "embedding": [0.6, 0.0]}]})
+        return ok
+
+    client = AsyncMock()
+    client.post = AsyncMock(side_effect=_fake_post)
+    monkeypatch.setattr("app.core.http_client.http_client", AsyncMock(return_value=client))
+    sleep_mock = AsyncMock()
+    monkeypatch.setattr(asyncio, "sleep", sleep_mock)
+
+    result = await gw.embed_texts(["convocatoria retry"], dimensions=2)
+    assert result.providers == ["gemini"]
+    assert len(calls) == 2
+    sleep_mock.assert_awaited_once_with(2.0)

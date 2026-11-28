@@ -74,12 +74,14 @@ def _reset_rate_limit_bucket() -> None:
     these are test-only deterministic defaults.
     """
     from app.connectors import common as connector_common
+    from app.core import ai as ai_module
     from app.core.config import get_settings
 
     for key, value in _REQUIRED_TEST_SECRETS.items():
         os.environ.setdefault(key, value)
 
     get_settings.cache_clear()
+    ai_module.reset_llm_429_cooldown()
     if connector_common._DOMAIN_BUDGET is not None:
         connector_common._DOMAIN_BUDGET.clear()
     app_main.app.state.rate_limits.clear()
@@ -87,6 +89,7 @@ def _reset_rate_limit_bucket() -> None:
     yield
     app_main.app.state.rate_limits.clear()
     email_login_limiter.clear()
+    ai_module.reset_llm_429_cooldown()
     if connector_common._DOMAIN_BUDGET is not None:
         connector_common._DOMAIN_BUDGET.clear()
     get_settings.cache_clear()
