@@ -29,25 +29,7 @@ Ruta documentada en el anexo técnico `docs/deploy-universidad.md`: compose aut�
 
 Camino prod canónico: `docker-compose.server.yml` standalone (no extiende `docker-compose.yml`; solo `web` publica en localhost).
 
-### Overlay de producción (`docker-compose.prod.yml`)
-
-`docker-compose.prod.yml` implementa el endurecimiento de producción como **overlay sobre el compose base**:
-
-```bash
-# aplicar el delta de producción sobre el compose base
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
-
-Qué agrega: quita la publicación de los puertos de los datastores, encadena el arranque a los `healthcheck` (`service_healthy`), aplica `read_only`, `cap_drop: [ALL]`, `no-new-privileges` y `tmpfs`, y fija límites de memoria y política de reinicio.
-
-Estado actual: **no es todavía el camino desplegado**. El servidor universitario corre `docker-compose.server.yml` standalone, y la diferencia entre ambos archivos es de estrategia, no de grado de endurecimiento — los dos siguen el principio de que el datastore no quede expuesto:
-
-| Archivo | Estrategia de puertos | Uso |
-|---|---|---|
-| `docker-compose.server.yml` | Publica en loopback (`127.0.0.1:5434`, `127.0.0.1:9004`, `127.0.0.1:3001`) | Desplegado hoy |
-| `docker-compose.prod.yml` | Elimina los puertos de postgres y minio del mapa | Overlay de la especificación PR2, pendiente de adopción |
-
-Adoptar el overlay requiere Compose ≥ 2.24: Compose **concatena** `ports`, así que `ports: []` por sí solo no elimina la entrada heredada; hay que usar `ports: !reset []`. El archivo commiteado usa la forma plana porque las aserciones de CI lo parsean con `yaml.safe_load`, que no resuelve tags personalizados.
+El endurecimiento de producción vive en ese mismo archivo: datastores y servicios internos sin puertos publicados en el host, arranque encadenado a los `healthcheck` (`service_healthy`), `read_only` + `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges`, límites de memoria/CPU y `restart: unless-stopped`. No hay overlay sobre `docker-compose.yml`: el merge de Compose concatena `ports` y no puede retirar con fiabilidad los puertos de desarrollo, así que el compose de servidor se mantiene autónomo.
 
 ## Variables requeridas
 
