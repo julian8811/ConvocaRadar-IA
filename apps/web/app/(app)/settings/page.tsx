@@ -1,7 +1,7 @@
 "use client";
 
 import { Database, LockKeyhole, Mail, PlugZap, ShieldCheck, Building2, MapPin, Globe, Tags, Coins, Users, Briefcase, KeyRound, Save } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -81,21 +81,25 @@ export default function SettingsPage() {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
 
-  useEffect(() => {
-    if (org.data) {
-      setOrgName(org.data.name || "");
-      setOrgCountry(org.data.country || "Colombia");
-      setOrgWebsite(org.data.website || "");
-    }
-  }, [org.data]);
+  // The edit form is user-editable but seeded from the server payload, so the
+  // seed is applied during render by comparing against the last seeded value
+  // (React's "storing information from previous renders" pattern) instead of
+  // from an effect. A refetch that replaces the query data reseeds the form.
+  const [orgSeed, setOrgSeed] = useState<Organization | null>(null);
+  if (org.data && org.data !== orgSeed) {
+    setOrgSeed(org.data);
+    setOrgName(org.data.name || "");
+    setOrgCountry(org.data.country || "Colombia");
+    setOrgWebsite(org.data.website || "");
+  }
 
-  useEffect(() => {
-    if (profile.data) {
-      setAreasText((profile.data.areas_of_interest || []).join(", "));
-      setFundingText((profile.data.funding_types || []).join(", "));
-      setCapacity(profile.data.application_capacity || "medium");
-    }
-  }, [profile.data]);
+  const [profileSeed, setProfileSeed] = useState<OrganizationProfile | null>(null);
+  if (profile.data && profile.data !== profileSeed) {
+    setProfileSeed(profile.data);
+    setAreasText((profile.data.areas_of_interest || []).join(", "));
+    setFundingText((profile.data.funding_types || []).join(", "));
+    setCapacity(profile.data.application_capacity || "medium");
+  }
 
   const saveOrg = useMutation({
     mutationFn: async (e: FormEvent) => {

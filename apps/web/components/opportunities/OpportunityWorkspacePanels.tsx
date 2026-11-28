@@ -17,7 +17,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +32,7 @@ import type {
   EligibilityCheck,
   Opportunity,
   OpportunityQaResponse,
+  ProposalBudget,
   ProposalDraft,
 } from "@/lib/types";
 
@@ -65,6 +66,7 @@ export function OpportunityWorkspacePanels({ opportunity }: { opportunity: Oppor
   const [budgetCurrency, setBudgetCurrency] = useState(opportunity.funding_amount_currency || "COP");
   const [budgetItems, setBudgetItems] = useState<BudgetLineItem[]>([]);
   const [budgetNotes, setBudgetNotes] = useState("");
+  const [budgetSeed, setBudgetSeed] = useState<ProposalBudget | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftContext, setDraftContext] = useState("");
   const [draftUseLlm, setDraftUseLlm] = useState(true);
@@ -79,12 +81,16 @@ export function OpportunityWorkspacePanels({ opportunity }: { opportunity: Oppor
     queryFn: () => api.opportunityBudget(opportunity.id),
   });
 
-  useEffect(() => {
-    if (!budgetQuery.data) return;
+  // The budget form is user-editable but seeded from the server payload, so the
+  // seed is applied during render by comparing against the last seeded value
+  // (React's "storing information from previous renders" pattern) instead of
+  // from an effect. A refetch that replaces the query data reseeds the form.
+  if (budgetQuery.data && budgetQuery.data !== budgetSeed) {
+    setBudgetSeed(budgetQuery.data);
     setBudgetCurrency(budgetQuery.data.currency || "COP");
     setBudgetItems(budgetQuery.data.items || []);
     setBudgetNotes(budgetQuery.data.notes || "");
-  }, [budgetQuery.data]);
+  }
 
   const autoFetchTdr = useMutation({
     mutationFn: () => api.autoFetchTdr(opportunity.id, { max_files: 3, run_analysis: true }),

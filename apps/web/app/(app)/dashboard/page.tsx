@@ -11,7 +11,7 @@
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CalendarClock, Radar, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { HealthZone } from "@/components/dashboard/HealthZone";
@@ -21,6 +21,14 @@ import { TriageZone } from "@/components/dashboard/TriageZone";
 import { Button } from "@/components/ui/button";
 import { forceRefreshDashboard } from "@/lib/dashboard-refresh";
 
+function formatUpdatedAt() {
+  return new Date().toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 export default function DashboardPage() {
   const queryClient = useQueryClient();
   const fetchingCount = useIsFetching({
@@ -29,29 +37,22 @@ export default function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
-  useEffect(() => {
-    if (fetchingCount === 0) {
-      setLastUpdated(
-        new Date().toLocaleTimeString("es-CO", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
-    }
-  }, [fetchingCount]);
+  // Adjust state during render (React's "storing information from previous
+  // renders" pattern) instead of stamping the time from an effect: whenever the
+  // last in-flight dashboard fetch settles, the update time is committed. The
+  // -1 sentinel makes the first render count as a transition, so an idle mount
+  // is stamped exactly like the previous effect-based version.
+  const [observedFetching, setObservedFetching] = useState(-1);
+  if (observedFetching !== fetchingCount) {
+    setObservedFetching(fetchingCount);
+    if (fetchingCount === 0) setLastUpdated(formatUpdatedAt());
+  }
 
   async function handleForceRefresh() {
     setRefreshing(true);
     try {
       await forceRefreshDashboard(queryClient);
-      setLastUpdated(
-        new Date().toLocaleTimeString("es-CO", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
+      setLastUpdated(formatUpdatedAt());
       toast.success("Panel actualizado con los datos más recientes.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo actualizar el panel");

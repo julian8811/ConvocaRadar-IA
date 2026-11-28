@@ -2,7 +2,7 @@
 
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Columns, Download, Eye, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -33,6 +33,18 @@ const statusOrder: Record<string, number> = {
   unknown: 2,
   closed: 3,
 };
+
+function subscribeToLocation() {
+  return () => {};
+}
+
+function getLocationSearch() {
+  return window.location.search;
+}
+
+function getServerLocationSearch() {
+  return "";
+}
 
 function translateOpportunityStatus(status: string) {
   const map: Record<string, string> = {
@@ -102,9 +114,21 @@ export default function OpportunitiesPage() {
   const actionLinkClass =
     "inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-900 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800";
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
+  const locationSearch = useSyncExternalStore(
+    subscribeToLocation,
+    getLocationSearch,
+    getServerLocationSearch,
+  );
+  const [appliedLocationSearch, setAppliedLocationSearch] = useState("");
+  if (locationSearch !== appliedLocationSearch) {
+    // Deep-link seeds are applied during render by comparing against the last
+    // applied query string (React's "storing information from previous
+    // renders" pattern). useSyncExternalStore keeps the browser-only value out
+    // of the effect phase and out of the hydration render: SSR and hydration
+    // use the "" server snapshot, the real query string lands in the render
+    // right after hydration, exactly when the previous effect used to run.
+    setAppliedLocationSearch(locationSearch);
+    const sp = new URLSearchParams(locationSearch);
     const sem = sp.get("semantic");
     if (sem) {
       setSearch(sem);
@@ -117,7 +141,7 @@ export default function OpportunitiesPage() {
       if (qTitle) setQcTitle(qTitle);
       setQuickCaptureOpen(true);
     }
-  }, []);
+  }
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
