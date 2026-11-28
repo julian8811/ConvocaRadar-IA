@@ -189,9 +189,16 @@ class TestPilotDetailEnrichment:
 
         opportunities = await _scrape_candidates(source)
 
-        # T2 (vigencia): sin fecha verificada no se registra; el no-piloto
-        # sigue sin fetchear detail (el gate rechaza, no el enrich).
-        assert len(opportunities) == 0
+        # S1 of odd/tasks/scraper-mejoras-medicion.md (supersedes the original
+        # T2 vigencia reading): a candidate with no parsed close_date is NOT
+        # discarded — apply_vigencia_policy accepts it as "no verificada" and
+        # degrades confidence to UNVERIFIED_CONFIDENCE (app/scraper/runner.py).
+        # What this test pins is unchanged: the non-pilot source fetches no
+        # detail page (the gate skips it, not the runner).
+        assert len(opportunities) == 1
+        assert opportunities[0].close_date is None
+        assert opportunities[0].open_date is None
+        assert opportunities[0].confidence_score == 0.3
         mock_fetch.assert_not_awaited()
 
 

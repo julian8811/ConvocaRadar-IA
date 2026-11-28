@@ -55,11 +55,18 @@ class TestGateE25:
         assert "sdde-bogota-convocatorias" in DETAIL_ENRICHMENT_PILOT_KEYS
 
     def test_gate_pins_existing_keys(self):
-        """Earlier pilots stay intact after the extension."""
+        """Earlier pilots stay intact after the extension.
+
+        grants-gov is pinned OUT since commit 4a1c8af9 (measured 2026-11-23:
+        the pilot Playwright walk made the source take 219.8s against a 180s
+        budget, while grants.gov search2 already publishes ``close_date`` on
+        27/27 rows). The skip is pinned behaviourally by
+        ``test_e6_grants_gov_render_llm.TestPilotHookScoping``.
+        """
         from app.connectors.common import DETAIL_ENRICHMENT_PILOT_KEYS
 
+        assert "grants-gov" not in DETAIL_ENRICHMENT_PILOT_KEYS
         for key in (
-            "grants-gov",
             "minciencias",
             "innpulsa",
             "fapesp-brasil",
@@ -97,9 +104,7 @@ class TestGateE25:
             ("sdde-bogota-convocatorias", "https://example.com/sdde/conv-1"),
         ],
     )
-    async def test_new_keys_enrich_through_ssr_batch(
-        self, monkeypatch, source_key, url
-    ):
+    async def test_new_keys_enrich_through_ssr_batch(self, monkeypatch, source_key, url):
         """RED E25: each new key enriches through the existing SSR batch path."""
         from app.connectors.common import enrich_pilot_candidates
 
@@ -132,23 +137,41 @@ class TestGateE25:
 
 
 class TestDetailFetchCapPerRun:
-    """Per-run detail-fetch cap: at most 5 fichas per run.
+    """Per-run detail-fetch cap: at most ``DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN``
+    fichas per run (10 since the seeded rotation of commit 3867b7f7; the E26
+    window was 5).
 
     Server evidence (E25 verification): detail fetches run inside the 90s
     scrape budget, so ascun/cost/sdde time out with 0 items. The SSR batch
-    takes the first 5 candidates needing detail per run; the rest wait for
-    later runs (stable order, same selection rules, only truncated).
+    takes a seed-rotated window of the candidates needing detail per run; the
+    rest wait for later runs (same selection rules, only truncated and
+    rotated). ``rotation_seed=0`` pins that window to the head of the list so
+    the order assertion stays deterministic across runs.
     """
+
+    @pytest.fixture(autouse=True)
+    def _clean_detail_cache(self):
+        """``enrich_candidates_batch`` caches successful extractions per URL
+        for 30 min in module state, so a sibling test that already fetched the
+        same URL is served from cache and fetches nothing here."""
+        from app.connectors.common import clear_detail_extraction_cache
+
+        clear_detail_extraction_cache()
+        yield
+        clear_detail_extraction_cache()
 
     def _missing(self, index: int) -> OpportunityCandidate:
         return _candidate(f"https://example.com/cost/call-{index}")
 
     @pytest.mark.asyncio
-    async def test_window_capped_at_five_per_run(self, monkeypatch):
-        """RED: 8 missing candidates -> exactly the first 5 are fetched."""
+    async def test_window_capped_per_run(self, monkeypatch):
+        """RED: cap + 4 missing candidates -> exactly the first cap are fetched."""
         from datetime import datetime
 
-        from app.connectors.common import enrich_pilot_candidates
+        from app.connectors.common import (
+            DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN,
+            enrich_pilot_candidates,
+        )
 
         fetched: list[str] = []
 
@@ -158,18 +181,21 @@ class TestDetailFetchCapPerRun:
 
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", _ok_fetch)
 
-        candidates = [self._missing(i) for i in range(8)]
-        results = await enrich_pilot_candidates("cost-open-calls", candidates)
+        cap = DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN
+        assert cap == 10
+        candidates = [self._missing(i) for i in range(cap + 4)]
+        results = await enrich_pilot_candidates("cost-open-calls", candidates, rotation_seed=0)
 
-        assert fetched == [f"https://example.com/cost/call-{i}" for i in range(5)]
+        assert fetched == [f"https://example.com/cost/call-{i}" for i in range(cap)]
         assert [r.official_url for r in results] == [c.official_url for c in candidates]
-        assert all(r.close_date is not None for r in results[:5])
-        assert all(r.close_date is None for r in results[5:])
+        assert all(r.close_date is not None for r in results[:cap])
+        assert all(r.close_date is None for r in results[cap:])
         assert isinstance(results[0].close_date, datetime)
 
     @pytest.mark.asyncio
     async def test_five_or_fewer_behaves_as_before(self, monkeypatch):
-        """Pin: with <=5 missing candidates every one is fetched (as today)."""
+        """Pin: with <=5 missing candidates, well under the cap, every one is
+        fetched — the pre-cap behaviour is untouched by the truncation."""
         from app.connectors.common import enrich_pilot_candidates
 
         fetched: list[str] = []
@@ -181,7 +207,9 @@ class TestDetailFetchCapPerRun:
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", _ok_fetch)
 
         candidates = [self._missing(i) for i in range(5)]
-        results = await enrich_pilot_candidates("sdde-bogota-convocatorias", candidates)
+        results = await enrich_pilot_candidates(
+            "sdde-bogota-convocatorias", candidates, rotation_seed=0
+        )
 
         assert len(fetched) == 5
         assert all(r.close_date is not None for r in results)
@@ -202,6 +230,8 @@ class TestDetailFetchCapPerRun:
 
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", _ok_fetch)
 
+        from app.connectors.common import DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN
+
         complete = _candidate(
             "https://example.com/cost/complete",
             open_date=datetime(2026, 1, 10),
@@ -209,13 +239,16 @@ class TestDetailFetchCapPerRun:
             funding_amount_raw="USD 10,000",
             funding_amount_value=10000.0,
         )
-        candidates = [complete] + [self._missing(i) for i in range(6)]
-        results = await enrich_pilot_candidates("cost-open-calls", candidates)
+        cap = DETAIL_ENRICHMENT_MAX_FETCHES_PER_RUN
+        candidates = [complete] + [self._missing(i) for i in range(cap + 2)]
+        results = await enrich_pilot_candidates("cost-open-calls", candidates, rotation_seed=0)
 
-        assert fetched == [f"https://example.com/cost/call-{i}" for i in range(5)]
+        assert fetched == [f"https://example.com/cost/call-{i}" for i in range(cap)]
         assert results[0].official_url == "https://example.com/cost/complete"
         assert results[0].funding_amount_value == 10000.0
-        assert results[6].close_date is None
+        assert results[0].close_date == complete.close_date
+        assert all(r.close_date is not None for r in results[1 : cap + 1])
+        assert all(r.close_date is None for r in results[cap + 1 :])
         assert [r.official_url for r in results] == [c.official_url for c in candidates]
 
 

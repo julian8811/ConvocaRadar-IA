@@ -81,15 +81,22 @@ def _mock_render(monkeypatch, html: str = _DEVAID_RENDERED_HTML):
 
 class TestPilotGateBatch3:
     def test_gate_holds_fapesp_and_developmentaid_not_cost(self):
-        """RED E11: fapesp-brasil + developmentaid-tenders join the gate; cost stays out."""
+        """RED E11: fapesp-brasil + developmentaid-tenders join the gate; cost stays out.
+
+        grants-gov is pinned OUT since 4a1c8af9 (measured 2026-11-23: the pilot
+        Playwright walk cost 219.8s against a 180s source budget, while search2
+        already publishes ``close_date`` on 27/27 rows); the skip is pinned
+        behaviourally by
+        ``test_e6_grants_gov_render_llm.TestPilotHookScoping``.
+        """
         from app.connectors.common import DETAIL_ENRICHMENT_PILOT_KEYS
 
         assert "fapesp-brasil" in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "developmentaid-tenders" in DETAIL_ENRICHMENT_PILOT_KEYS
         # E25: cost-open-calls joined the gate (top unknown-sin-close).
         assert "cost-open-calls" in DETAIL_ENRICHMENT_PILOT_KEYS
-        # Earlier pilots unchanged.
-        assert "grants-gov" in DETAIL_ENRICHMENT_PILOT_KEYS
+        # Earlier pilots unchanged, except grants-gov (dropped in 4a1c8af9).
+        assert "grants-gov" not in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "innpulsa" in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "minciencias" in DETAIL_ENRICHMENT_PILOT_KEYS
 
@@ -99,7 +106,11 @@ class TestPilotGateBatch3:
         from app.connectors.common import enrich_pilot_candidates
 
         mock_fetch = AsyncMock(
-            return_value=("https://fapesp.br/oportunidades/bolsa-12345/", _FAPESP_DETAIL_HTML, "text/html")
+            return_value=(
+                "https://fapesp.br/oportunidades/bolsa-12345/",
+                _FAPESP_DETAIL_HTML,
+                "text/html",
+            )
         )
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", mock_fetch)
 

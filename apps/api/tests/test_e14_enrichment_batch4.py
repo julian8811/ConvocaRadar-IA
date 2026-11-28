@@ -66,15 +66,20 @@ _UNAL_DETAIL_HTML = """<html><body><main>
 
 class TestPilotGateBatch4:
     def test_gate_holds_secihti_and_unal(self):
-        """RED E14: secihti-mexico-ciencias + universidad-nacional-colombia join the gate."""
+        """RED E14: secihti-mexico-ciencias + universidad-nacional-colombia join the gate.
+
+        grants-gov is pinned OUT since 4a1c8af9 (measured 2026-11-23 cost); the
+        skip is pinned behaviourally by
+        ``test_e6_grants_gov_render_llm.TestPilotHookScoping``.
+        """
         from app.connectors.common import DETAIL_ENRICHMENT_PILOT_KEYS
 
         assert "secihti-mexico-ciencias" in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "universidad-nacional-colombia" in DETAIL_ENRICHMENT_PILOT_KEYS
-        # Earlier pilots unchanged.
+        # Earlier pilots unchanged (except grants-gov, dropped in 4a1c8af9).
         assert "fapesp-brasil" in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "developmentaid-tenders" in DETAIL_ENRICHMENT_PILOT_KEYS
-        assert "grants-gov" in DETAIL_ENRICHMENT_PILOT_KEYS
+        assert "grants-gov" not in DETAIL_ENRICHMENT_PILOT_KEYS
 
     @pytest.mark.asyncio
     async def test_secihti_candidate_gains_dates_from_ssr_batch(self, monkeypatch):
@@ -90,9 +95,7 @@ class TestPilotGateBatch4:
         )
         monkeypatch.setattr("app.connectors.common.fetch_httpx_text", mock_fetch)
 
-        (result,) = await enrich_pilot_candidates(
-            "secihti-mexico-ciencias", [_secihti_candidate()]
-        )
+        (result,) = await enrich_pilot_candidates("secihti-mexico-ciencias", [_secihti_candidate()])
 
         assert result.close_date is not None
         assert (result.close_date.year, result.close_date.month, result.close_date.day) == (

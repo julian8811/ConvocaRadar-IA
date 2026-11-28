@@ -3,8 +3,8 @@
 - innpulsa detail pages are JS shells in SSR, so open/close/funding must be
   read from the API payload keys, not from HTML.
 - ascun-convocatorias feed returns NEWS posts, not calls: dropped from the
-  pilot gate, replaced by grants-gov (JSON API, stable detail URLs, explicit
-  date/funding fields).
+  pilot gate. grants-gov replaced it in E4 and left the pilot in 4a1c8af9
+  (measured cost), so the gate no longer enriches it either.
 - minciencias runs degraded (0 found): triage pins the degraded mode and the
   gate stays with a documented dictamen (no verified fix without live HTML).
 """
@@ -89,7 +89,11 @@ class TestInnpulsaApiPayloadDates:
             1,
         )
         assert candidate.close_date is not None
-        assert (candidate.close_date.year, candidate.close_date.month, candidate.close_date.day) == (
+        assert (
+            candidate.close_date.year,
+            candidate.close_date.month,
+            candidate.close_date.day,
+        ) == (
             2026,
             10,
             31,
@@ -107,11 +111,15 @@ class TestInnpulsaApiPayloadDates:
 
 
 class TestPilotGateSwap:
-    def test_gate_holds_grants_gov_not_ascun(self):
-        """RED E4: ascun dropped (news feed), grants-gov verified as replacement."""
+    def test_gate_holds_innpulsa_and_minciencias_not_ascun_nor_grants_gov(self):
+        """RED E4: ascun dropped (news feed). grants-gov was the E4 replacement
+        but left the pilot in 4a1c8af9 (measured 2026-11-23: the Playwright
+        detail walk cost 219.8s against a 180s source budget, and search2
+        already publishes ``close_date`` on 27/27 rows); its skip is pinned by
+        ``test_e6_grants_gov_render_llm.TestPilotHookScoping``."""
         from app.connectors.common import DETAIL_ENRICHMENT_PILOT_KEYS
 
-        assert "grants-gov" in DETAIL_ENRICHMENT_PILOT_KEYS
+        assert "grants-gov" not in DETAIL_ENRICHMENT_PILOT_KEYS
         # E25 briefly added ascun; E27 removed it again (news feed, details useless).
         assert "ascun-convocatorias" not in DETAIL_ENRICHMENT_PILOT_KEYS
         assert "innpulsa" in DETAIL_ENRICHMENT_PILOT_KEYS
@@ -141,8 +149,9 @@ class TestPilotGateSwap:
         mock_fetch.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_grants_gov_candidate_gains_fields_from_detail(self, monkeypatch):
-        """Grants-gov pilot candidates enrich through the existing batch path."""
+    async def test_grants_gov_candidate_gains_no_fields_from_detail(self, monkeypatch):
+        """Grants-gov left the pilot (4a1c8af9): its candidates reach no detail
+        walk at all, so neither the fetch nor the HTML can add a field."""
         from app.connectors.common import enrich_pilot_candidates
 
         html = """<html><body>
@@ -169,9 +178,10 @@ class TestPilotGateSwap:
         result = await enrich_pilot_candidates("grants-gov", [candidate])
 
         assert len(result) == 1
-        assert result[0].close_date is not None
-        assert result[0].funding_amount_raw is not None
-        mock_fetch.assert_awaited()
+        assert result[0].close_date is None
+        assert result[0].funding_amount_raw is None
+        assert result[0].funding_amount_value is None
+        mock_fetch.assert_not_awaited()
 
 
 class TestGrantsGovReplacementEvidence:
@@ -210,7 +220,11 @@ class TestGrantsGovReplacementEvidence:
         candidate = candidates[0]
         assert candidate.official_url == "https://www.grants.gov/search-results-detail/12345"
         assert candidate.open_date is not None and candidate.close_date is not None
-        assert (candidate.close_date.year, candidate.close_date.month, candidate.close_date.day) == (
+        assert (
+            candidate.close_date.year,
+            candidate.close_date.month,
+            candidate.close_date.day,
+        ) == (
             2026,
             9,
             30,
