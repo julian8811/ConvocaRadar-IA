@@ -16,7 +16,7 @@ Objetivo: dejar el PR #63 (`prod-produccion` → `main`) con el job `test` en ve
 | ID | Cluster | Tests | Estado |
 |---|---|---|---|
 | T1 | `test_prod_overlay_pr2.py` — overlay `docker-compose.prod.yml` (spec PR2) | 13 | hecho — 31/31 |
-| T2 | `test_candidate_field_passthrough.py` | 8 | delegado — opción A en curso |
+| T2 | `test_candidate_field_passthrough.py` | 8 | hecho — 10/10 |
 | T3 | `test_enriquecimiento_gate.py` + `test_e4_enrichment_round2.py` + `test_enrichment.py` + `test_e14_enrichment_batch4.py` | 8 | abierto |
 | T4 | `test_api.py` | 5 | abierto |
 | T5 | `test_0019_canonical_source_urls.py` | 4 | abierto |
