@@ -1,8 +1,8 @@
 "use client";
 
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Columns, Download, Eye, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Eye, Search, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -13,11 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, downloadFromApi } from "@/lib/api";
-import { invalidateDashboardQueries } from "@/lib/dashboard-refresh";
-import { decodeVisibleText } from "@/lib/text";
+import { api } from "@/lib/api";
+import { decodeVisibleText, isNoiseVisibleText } from "@/lib/text";
 import { liveOpportunityStatus } from "@/lib/opportunity-status";
-import type { Opportunity, OpportunityCompareItem } from "@/lib/types";
+import type { Opportunity, Source } from "@/lib/types";
 
 const statuses = [
   { value: "", label: "Todos los estados" },
@@ -33,18 +32,6 @@ const statusOrder: Record<string, number> = {
   unknown: 2,
   closed: 3,
 };
-
-function subscribeToLocation() {
-  return () => {};
-}
-
-function getLocationSearch() {
-  return window.location.search;
-}
-
-function getServerLocationSearch() {
-  return "";
-}
 
 function translateOpportunityStatus(status: string) {
   const map: Record<string, string> = {
@@ -95,53 +82,12 @@ export default function OpportunitiesPage() {
   const [minAmount, setMinAmount] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [sector, setSector] = useState("");
-  const [closingWindow, setClosingWindow] = useState("");
-  const [sortBy, setSortBy] = useState("");
-  const [onlyAmount, setOnlyAmount] = useState(false);
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [semanticMode, setSemanticMode] = useState(false);
-  const [compareItems, setCompareItems] = useState<OpportunityCompareItem[] | null>(null);
-  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
-  const [qcUrl, setQcUrl] = useState("");
-  const [qcTitle, setQcTitle] = useState("");
-  const [qcEntity, setQcEntity] = useState("");
-  const [qcText, setQcText] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const pageSize = 10;
   const queryClient = useQueryClient();
   const actionLinkClass =
     "inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-900 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800";
-
-  const locationSearch = useSyncExternalStore(
-    subscribeToLocation,
-    getLocationSearch,
-    getServerLocationSearch,
-  );
-  const [appliedLocationSearch, setAppliedLocationSearch] = useState("");
-  if (locationSearch !== appliedLocationSearch) {
-    // Deep-link seeds are applied during render by comparing against the last
-    // applied query string (React's "storing information from previous
-    // renders" pattern). useSyncExternalStore keeps the browser-only value out
-    // of the effect phase and out of the hydration render: SSR and hydration
-    // use the "" server snapshot, the real query string lands in the render
-    // right after hydration, exactly when the previous effect used to run.
-    setAppliedLocationSearch(locationSearch);
-    const sp = new URLSearchParams(locationSearch);
-    const sem = sp.get("semantic");
-    if (sem) {
-      setSearch(sem);
-      setSemanticMode(true);
-    }
-    const qUrl = sp.get("quick_capture_url");
-    const qTitle = sp.get("quick_capture_title");
-    if (qUrl || qTitle) {
-      if (qUrl) setQcUrl(qUrl);
-      if (qTitle) setQcTitle(qTitle);
-      setQuickCaptureOpen(true);
-    }
-  }
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -152,11 +98,6 @@ export default function OpportunitiesPage() {
     if (category) params.set("category", category);
     if (faculty) params.set("faculty", faculty);
     if (axis) params.set("axis", axis);
-    if (sector) params.set("sector", sector);
-    if (closingWindow) params.set("closing_within_days", closingWindow);
-    if (onlyAmount) params.set("only_with_amount", "true");
-    if (onlyFavorites) params.set("only_favorites", "true");
-    if (sortBy) params.set("sort_by", sortBy);
     if (closeDateFrom) params.set("close_date_from", closeDateFrom);
     if (closeDateTo) params.set("close_date_to", closeDateTo);
     if (minAmount) params.set("min_amount", minAmount);
@@ -164,45 +105,10 @@ export default function OpportunitiesPage() {
     params.set("page", String(page));
     params.set("page_size", String(pageSize));
     return params.toString() ? `?${params.toString()}` : "";
-  }, [search, status, country, category, faculty, axis, sector, closingWindow, onlyAmount, onlyFavorites, sortBy, closeDateFrom, closeDateTo, minAmount, maxAmount, page, verifiedOnly]);
+  }, [search, status, country, category, faculty, axis, closeDateFrom, closeDateTo, minAmount, maxAmount, page, verifiedOnly]);
 
-  const opportunities = useQuery({
-    queryKey: ["opportunities", query],
-    queryFn: () => api.opportunities(query),
-    enabled: !(semanticMode && search.trim().length >= 2),
-  });
-  const semanticResults = useQuery({
-    queryKey: ["opportunities-semantic", search],
-    queryFn: () => api.semanticSearch(search.trim(), 20),
-    enabled: semanticMode && search.trim().length >= 2,
-  });
-
-  const compareMutation = useMutation({
-    mutationFn: () => api.compareOpportunities(Array.from(selected).slice(0, 4)),
-    onSuccess: (res) => setCompareItems(res),
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Error comparando convocatorias"),
-  });
-
-  const quickCaptureMutation = useMutation({
-    mutationFn: () =>
-      api.quickCaptureOpportunity({
-        url: qcUrl.trim() || undefined,
-        title: qcTitle.trim() || undefined,
-        entity: qcEntity.trim() || undefined,
-        raw_text: qcText.trim() || undefined,
-      }),
-    onSuccess: (created) => {
-      toast.success(`Convocatoria capturada: ${created.title}`);
-      setQuickCaptureOpen(false);
-      setQcUrl("");
-      setQcTitle("");
-      setQcEntity("");
-      setQcText("");
-      queryClient.invalidateQueries({ queryKey: ["opportunities"] });
-      void invalidateDashboardQueries(queryClient);
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo capturar la convocatoria"),
-  });
+  const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources });
+  const opportunities = useQuery({ queryKey: ["opportunities", query], queryFn: () => api.opportunities(query) });
 
   const favorite = useMutation({
     mutationFn: api.favorite,
@@ -216,12 +122,7 @@ export default function OpportunitiesPage() {
       );
       return { total: selected.size, done: results.filter((r) => r.status === "fulfilled").length };
     },
-    onSuccess: (r) => {
-      toast.success(`${r.done} de ${r.total} actualizadas`);
-      setSelected(new Set());
-      queryClient.invalidateQueries({ queryKey: ["opportunities"] });
-      void invalidateDashboardQueries(queryClient);
-    },
+    onSuccess: (r) => { toast.success(`${r.done} de ${r.total} actualizadas`); setSelected(new Set()); queryClient.invalidateQueries({ queryKey: ["opportunities"] }); },
     onError: () => toast.error("Error al actualizar"),
   });
 
@@ -239,57 +140,17 @@ export default function OpportunitiesPage() {
     },
   });
 
-  const similarityById = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const s of semanticResults.data?.items ?? []) {
-      m.set(s.opportunity.id, s.similarity);
-    }
-    return m;
-  }, [semanticResults.data?.items]);
-
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const items = useMemo(() => {
-    if (semanticMode && search.trim().length >= 2) {
-      return (semanticResults.data?.items ?? []).map((x) => x.opportunity);
-    }
-    const raw = opportunities.data?.items ?? [];
-    return sortBy ? raw : sortItems(raw);
-  }, [semanticMode, search, semanticResults.data?.items, opportunities.data?.items, sortBy]);
-  const total = semanticMode && search.trim().length >= 2 ? items.length : (opportunities.data?.total ?? 0);
-  const totalPages = semanticMode && search.trim().length >= 2 ? 1 : Math.max(Math.ceil(total / pageSize), 1);
+  const items = useMemo(() => sortItems(opportunities.data?.items ?? []), [opportunities.data?.items]);
+  const total = opportunities.data?.total ?? 0;
+  const totalPages = Math.max(Math.ceil(total / pageSize), 1);
 
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">Convocatorias</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-            {total} oportunidades detectadas {semanticMode && search.trim().length >= 2 ? "· Modo búsqueda semántica IA" : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => setQuickCaptureOpen(true)}
-          >
-            <Plus className="h-4 w-4" /> Captura rápida
-          </Button>
-          <Button
-            variant={semanticMode ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSemanticMode((v) => !v)}
-          >
-            <Sparkles className="h-4 w-4" />
-            {semanticMode ? "Búsqueda semántica activa" : "Activar búsqueda semántica IA"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => downloadFromApi(`/opportunities/calendar.ics${country ? `?country=${encodeURIComponent(country)}` : ""}`, "convocaradar-cierres.ics")}
-          >
-            <Calendar className="h-4 w-4" /> Exportar .ics
-          </Button>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-400">{total} oportunidades detectadas</p>
         </div>
       </div>
 
@@ -326,41 +187,15 @@ export default function OpportunitiesPage() {
             <option value="innovacion">Innovación</option>
           </Select>
         </CardContent>
-        <CardContent className="flex flex-wrap gap-3 border-t border-slate-200 p-4 dark:border-slate-700">
+        <CardContent className="flex gap-3 border-t border-slate-200 p-4 dark:border-slate-700">
           <Input placeholder="Categoría" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="max-w-xs" />
-          <Select className="max-w-[180px]" value={closingWindow} onChange={(e) => { setClosingWindow(e.target.value); setPage(1); }}>
-            <option value="">Cualquier cierre</option>
-            <option value="7">Cierre ≤ 7 días</option>
-            <option value="15">Cierre ≤ 15 días</option>
-            <option value="30">Cierre ≤ 30 días</option>
-            <option value="60">Cierre ≤ 60 días</option>
-          </Select>
-          <Select className="max-w-[180px]" value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1); }}>
-            <option value="">Orden: cierre próximo</option>
-            <option value="amount_desc">Mayor monto</option>
-            <option value="close_desc">Cierre más lejano</option>
-            <option value="title_asc">Título A–Z</option>
-            <option value="recent">Más recientes</option>
-          </Select>
-          <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-cyan-600" checked={onlyAmount} onChange={(e) => { setOnlyAmount(e.target.checked); setPage(1); }} />
-            Con monto
-          </label>
-          <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-cyan-600" checked={onlyFavorites} onChange={(e) => { setOnlyFavorites(e.target.checked); setPage(1); }} />
-            Favoritas
-          </label>
           <Button variant="outline" onClick={() => setShowAdvanced(!showAdvanced)}>
             {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             Filtros avanzados
           </Button>
         </CardContent>
         {showAdvanced && (
-          <CardContent className="grid gap-3 border-t border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-5 dark:border-slate-700">
-            <div>
-              <label className="text-xs text-slate-500 dark:text-slate-400">Sector</label>
-              <Input placeholder="Ej: ciencia, salud, turismo" value={sector} onChange={(e) => { setSector(e.target.value); setPage(1); }} />
-            </div>
+          <CardContent className="grid gap-3 border-t border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-4 dark:border-slate-700">
             <div>
               <label className="text-xs text-slate-500 dark:text-slate-400">Cierre desde</label>
               <Input type="date" value={closeDateFrom} onChange={(e) => { setCloseDateFrom(e.target.value); setPage(1); }} />
@@ -392,11 +227,6 @@ export default function OpportunitiesPage() {
             <Button size="sm" variant="outline" onClick={() => exportSelected.mutate()}>
               <Download className="h-3.5 w-3.5" /> Exportar selección
             </Button>
-            {selected.size >= 2 && selected.size <= 4 && (
-              <Button size="sm" onClick={() => compareMutation.mutate()} disabled={compareMutation.isPending}>
-                <Columns className="h-3.5 w-3.5" /> Comparar ({selected.size})
-              </Button>
-            )}
             <Button size="sm" variant="outline" onClick={() => setSelected(new Set())}>
               <Trash2 className="h-3.5 w-3.5" /> Limpiar
             </Button>
@@ -404,13 +234,13 @@ export default function OpportunitiesPage() {
         </Card>
       )}
 
-      {(opportunities.isLoading || (semanticMode && semanticResults.isLoading)) ? <LoadingState label="Cargando" /> : null}
-      {(opportunities.error || semanticResults.error) ? <ErrorState message={(opportunities.error ?? semanticResults.error)?.message ?? "Error"} /> : null}
-      {(opportunities.data || semanticResults.data) && items.length === 0 ? (
+      {opportunities.isLoading ? <LoadingState label="Cargando" /> : null}
+      {opportunities.error ? <ErrorState message={opportunities.error.message} /> : null}
+      {opportunities.data && items.length === 0 ? (
         <EmptyState title="Sin resultados" detail="Probá con otros filtros." />
       ) : null}
 
-      {(opportunities.data || semanticResults.data) && items.length > 0 ? (
+      {opportunities.data && items.length > 0 ? (
         <Card>
           <CardContent className="space-y-4 overflow-x-auto p-0">
             <Table>
@@ -465,11 +295,6 @@ export default function OpportunitiesPage() {
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1">
                         <Badge tone={displayStatus}>{translateOpportunityStatus(displayStatus)}</Badge>
-                        {similarityById.has(item.id) && (
-                          <Badge tone="high">
-                            Similitud {Math.round((similarityById.get(item.id) ?? 0) * 100)}%
-                          </Badge>
-                        )}
                         {!item.close_date || (item.confidence_score ?? 1) <= 0.3 ? (
                           <Badge tone="unknown">Sin verificar</Badge>
                         ) : null}
@@ -502,162 +327,6 @@ export default function OpportunitiesPage() {
           </CardContent>
         </Card>
       ) : null}
-
-      {compareItems && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="max-h-[88vh] w-full max-w-5xl overflow-y-auto">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-700">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Columns className="h-5 w-5" /> Comparador lado a lado ({compareItems.length})
-              </CardTitle>
-              <Button variant="ghost" size="icon" onClick={() => setCompareItems(null)}>
-                <X className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-4 overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-36">Criterio</TableHead>
-                    {compareItems.map((c) => (
-                      <TableHead key={c.opportunity.id} className="min-w-52">
-                        <Link href={`/opportunities/${c.opportunity.id}`} className="underline">
-                          {decodeVisibleText(c.opportunity.title, "Sin título")}
-                        </Link>
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell className="font-medium">Entidad / País</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id}>{c.opportunity.entity} · {c.opportunity.country}</TableCell>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Cierre</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id}>
-                        {c.opportunity.close_date ? c.opportunity.close_date.slice(0, 10) : "Sin fecha"}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Monto</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id}>{formatAmount(c.opportunity.funding_amount_raw)}</TableCell>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Puntaje perfil</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id}>
-                        {c.latest_score ? `${Math.round(c.latest_score.score)}/100 (${c.latest_score.priority})` : "Sin calcular"}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Facultades afines</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id} className="text-xs">
-                        {c.matches.slice(0, 3).map((m) => `${m.faculty_name} (${Math.round(m.final_score * 100)}%)`).join(", ") || "Sin matches aún"}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Elegibilidad / Requisitos</TableCell>
-                    {compareItems.map((c) => (
-                      <TableCell key={c.opportunity.id} className="text-xs">
-                        {(c.opportunity.eligible_applicants ?? []).slice(0, 2).join(" · ") || (c.opportunity.requirements ?? []).slice(0, 2).join(" · ") || "Por validar"}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {quickCaptureOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-xl">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-700">
-              <CardTitle>Captura rápida de convocatoria externa</CardTitle>
-              <Button variant="ghost" size="icon" onClick={() => setQuickCaptureOpen(false)}>
-                <X className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-4">
-              <form
-                className="space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  quickCaptureMutation.mutate();
-                }}
-              >
-                <Input
-                  placeholder="URL pública de la convocatoria (https://...)"
-                  value={qcUrl}
-                  onChange={(e) => setQcUrl(e.target.value)}
-                />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Input
-                    placeholder="Título (opcional)"
-                    value={qcTitle}
-                    onChange={(e) => setQcTitle(e.target.value)}
-                  />
-                  <Input
-                    placeholder="Entidad financiadora (opcional)"
-                    value={qcEntity}
-                    onChange={(e) => setQcEntity(e.target.value)}
-                  />
-                </div>
-                <textarea
-                  className="min-h-28 w-full rounded-md border border-slate-300 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-                  placeholder="O pegá acá el texto/resumen/bases de la convocatoria..."
-                  value={qcText}
-                  onChange={(e) => setQcText(e.target.value)}
-                />
-                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900/50">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-300">
-                      Bookmarklet de 1 clic (guardá desde cualquier portal en tu barra de marcadores)
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const base = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : "";
-                        const snippet = `javascript:(function(){window.open('${base}?quick_capture_url='+encodeURIComponent(location.href)+'&quick_capture_title='+encodeURIComponent(document.title),'_blank');})();`;
-                        if (typeof navigator !== "undefined" && navigator.clipboard) {
-                          void navigator.clipboard.writeText(snippet);
-                          toast.success("Código bookmarklet copiado al portapapeles");
-                        }
-                      }}
-                    >
-                      Copiar bookmarklet
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setQuickCaptureOpen(false)}>
-                    Cancelar
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={quickCaptureMutation.isPending || (!qcUrl.trim() && !qcText.trim())}
-                  >
-                    {quickCaptureMutation.isPending ? "Analizando y guardando..." : "Capturar e indexar"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-      )}
     </section>
   );
 }

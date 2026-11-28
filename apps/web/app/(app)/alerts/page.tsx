@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellOff, BookmarkPlus, CalendarClock, Pause, Play, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Bell, BellOff, Pause, Play, Send, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -126,60 +126,7 @@ function AlertCard({ alert }: { alert: Alert }) {
 export default function AlertsPage() {
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [newChannel, setNewChannel] = useState("email");
-  const [subName, setSubName] = useState("");
-  const [subKeyword, setSubKeyword] = useState("");
-  const [subChannel, setSubChannel] = useState("email");
-  const [subTarget, setSubTarget] = useState("");
   const alerts = useQuery({ queryKey: ["alerts"], queryFn: () => api.alerts() });
-  const savedSearches = useQuery({ queryKey: ["saved-searches"], queryFn: api.savedSearches });
-  const generateDeadlines = useMutation({
-    mutationFn: api.generateDeadlineAlerts,
-    onSuccess: (items) => {
-      toast.success(items.length ? `${items.length} alertas T-15/7/3 creadas` : "Sin vencimientos nuevos por alertar");
-      queryClient.invalidateQueries({ queryKey: ["alerts"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Error generando alertas de cierre"),
-  });
-  const retryFailed = useMutation({
-    mutationFn: api.retryFailedAlerts,
-    onSuccess: (r) => {
-      toast.success(`Reintentadas: ${r.retried} · Enviadas: ${r.sent} · Fallidas: ${r.failed}`);
-      queryClient.invalidateQueries({ queryKey: ["alerts"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudieron reintentar"),
-  });
-  const createSavedSearch = useMutation({
-    mutationFn: (e: FormEvent) => {
-      e.preventDefault();
-      return api.createSavedSearch({
-        name: subName,
-        channel: subChannel,
-        filters: subKeyword ? { search: subKeyword } : {},
-        recipient: subChannel === "email" ? subTarget || null : null,
-        webhook_url: subChannel !== "email" ? subTarget || null : null,
-      });
-    },
-    onSuccess: () => {
-      toast.success("Suscripción creada");
-      setSubName("");
-      setSubKeyword("");
-      setSubTarget("");
-      queryClient.invalidateQueries({ queryKey: ["saved-searches"] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Error creando suscripción"),
-  });
-  const runSaved = useMutation({
-    mutationFn: api.runSavedSearch,
-    onSuccess: (res) => {
-      toast.success(`${res.length} alerta(s) generadas desde la búsqueda guardada`);
-      queryClient.invalidateQueries({ queryKey: ["alerts"] });
-    },
-  });
-  const deleteSaved = useMutation({
-    mutationFn: api.deleteSavedSearch,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-searches"] }),
-  });
   const createAlert = useMutation({
     mutationFn: api.createAlert,
     onSuccess: () => {
@@ -219,7 +166,7 @@ export default function AlertsPage() {
     const form = new FormData(event.currentTarget);
     createAlert.mutate({
       alert_type: String(form.get("alert_type")),
-      channel: newChannel,
+      channel: "email",
       recipient: String(form.get("recipient")),
       subject: String(form.get("subject")),
       message: String(form.get("message")),
@@ -244,18 +191,10 @@ export default function AlertsPage() {
             Correos auditables para novedades, cierres próximos y oportunidades de alta compatibilidad.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
           <Button variant="outline" disabled={generateAlerts.isPending} onClick={() => generateAlerts.mutate()}>
             <Bell className="h-4 w-4" />
             Generar sugeridas
-          </Button>
-          <Button variant="outline" disabled={generateDeadlines.isPending} onClick={() => generateDeadlines.mutate()}>
-            <CalendarClock className="h-4 w-4" />
-            Alertas cierre T-15/7/3
-          </Button>
-          <Button variant="outline" disabled={retryFailed.isPending} onClick={() => retryFailed.mutate()}>
-            <RefreshCw className="h-4 w-4" />
-            Reintentar fallidas
           </Button>
           <Button
             variant="destructive"
@@ -283,18 +222,7 @@ export default function AlertsPage() {
                   </option>
                 ))}
               </Select>
-              <Select value={newChannel} onChange={(e) => setNewChannel(e.target.value)}>
-                <option value="email">Canal: Correo electrónico</option>
-                <option value="teams">Canal: Microsoft Teams (Webhook)</option>
-                <option value="slack">Canal: Slack (Webhook)</option>
-                <option value="webhook">Canal: Webhook HTTP</option>
-              </Select>
-              <Input
-                name="recipient"
-                type={newChannel === "email" ? "email" : "url"}
-                placeholder={newChannel === "email" ? "usuario@organizacion.com" : "https://hooks..."}
-                required
-              />
+              <Input name="recipient" type="email" placeholder="usuario@organizacion.com" required />
               <Input name="subject" placeholder="Asunto" required />
               <Input name="scheduled_at" type="datetime-local" />
               <Input name="message" placeholder="Mensaje para auditoría" className="md:col-span-2" required />
@@ -324,57 +252,6 @@ export default function AlertsPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader className="border-b border-slate-200 dark:border-slate-700 pb-4">
-          <CardTitle className="flex items-center gap-2 text-slate-950 dark:text-white">
-            <BookmarkPlus className="h-4 w-4" /> Búsquedas guardadas y suscripciones
-          </CardTitle>
-          <CardDescription>Recibe avisos automáticos por correo, Teams, Slack o Webhook cuando aparezcan convocatorias afines.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-5">
-          <form onSubmit={(e) => createSavedSearch.mutate(e)} className="grid gap-3 md:grid-cols-4">
-            <Input required placeholder="Nombre (ej: Biotecnología UE)" value={subName} onChange={(e) => setSubName(e.target.value)} />
-            <Input placeholder="Palabra clave (ej: salud)" value={subKeyword} onChange={(e) => setSubKeyword(e.target.value)} />
-            <Select value={subChannel} onChange={(e) => setSubChannel(e.target.value)}>
-              <option value="email">Correo</option>
-              <option value="teams">Teams Webhook</option>
-              <option value="slack">Slack Webhook</option>
-              <option value="webhook">Webhook JSON</option>
-            </Select>
-            <Input
-              placeholder={subChannel === "email" ? "destinatario@colmayor.edu.co" : "https://..."}
-              value={subTarget}
-              onChange={(e) => setSubTarget(e.target.value)}
-            />
-            <div className="md:col-span-4 flex justify-end">
-              <Button type="submit" size="sm" disabled={createSavedSearch.isPending || !subName.trim()}>
-                Guardar suscripción
-              </Button>
-            </div>
-          </form>
-          <div className="space-y-2">
-            {(savedSearches.data ?? []).map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
-                <div>
-                  <p className="font-semibold">{s.name}</p>
-                  <p className="text-xs text-slate-500">
-                    Canal: {s.channel} · Filtro: {JSON.stringify(s.filters)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => runSaved.mutate(s.id)}>
-                    Ejecutar ahora
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={() => deleteSaved.mutate(s.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
       {alerts.isLoading ? <LoadingState label="Cargando alertas" /> : null}
       {alerts.error ? <ErrorState message={alerts.error.message} /> : null}
