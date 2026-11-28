@@ -14,7 +14,8 @@ import { Select } from "@/components/ui/select";
 import { ErrorState, LoadingState } from "@/components/ui/state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, isAbortError, RUN_ALL_ABORT_MESSAGE, RUN_SOURCE_ABORT_MESSAGE } from "@/lib/api";
-import type { SourceHealth } from "@/lib/types";
+import { invalidateDashboardQueries } from "@/lib/dashboard-refresh";
+import type { SelectorDiagnostic, SourceHealth } from "@/lib/types";
 
 function translateSourceStatus(status: string) {
   const map: Record<string, string> = {
@@ -64,7 +65,29 @@ export default function SourcesPage() {
   const [sourceType, setSourceType] = useState("html");
   const [runningSourceId, setRunningSourceId] = useState<string | null>(null);
   const [sweepTaskId, setSweepTaskId] = useState<string | null>(null);
+  const [quarantineView, setQuarantineView] = useState<{ sourceName: string; items: Array<Record<string, unknown>> } | null>(null);
+  const [diagView, setDiagView] = useState<{ sourceName: string; data: SelectorDiagnostic } | null>(null);
+  const diagnoseMutation = useMutation({
+    mutationFn: ({ id, apply }: { id: string; name: string; apply?: boolean }) =>
+      api.diagnoseSourceSelectors(id, { apply: Boolean(apply) }),
+    onSuccess: (data, vars) => {
+      setDiagView({ sourceName: vars.name, data });
+      if (data.applied) {
+        toast.success("Selector CSS aplicado a la configuración de la fuente");
+        queryClient.invalidateQueries({ queryKey: ["sources"] });
+      }
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo diagnosticar la fuente"),
+  });
   const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources });
+  const quarantineMutation = useMutation({
+    mutationFn: async (src: { id: string; name: string }) => {
+      const rep = await api.sourceQuarantine(src.id);
+      return { sourceName: src.name, items: rep.items };
+    },
+    onSuccess: (res) => setQuarantineView(res),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Error cargando cuarentena"),
+  });
   const sourceHealth = useQuery({ queryKey: ["source-health"], queryFn: api.sourceHealth });
   const tasks = useQuery({
     queryKey: ["tasks"],
@@ -144,6 +167,7 @@ export default function SourcesPage() {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
       queryClient.invalidateQueries({ queryKey: ["admin-metrics"] });
       queryClient.invalidateQueries({ queryKey: ["source-runs-overview"] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo crear la fuente"),
   });
@@ -159,6 +183,7 @@ export default function SourcesPage() {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
       queryClient.invalidateQueries({ queryKey: ["admin-metrics"] });
       queryClient.invalidateQueries({ queryKey: ["source-runs-overview"] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => {
       // A client-side abort does NOT mean the run failed — the scrape may
@@ -186,6 +211,7 @@ export default function SourcesPage() {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
       queryClient.invalidateQueries({ queryKey: ["admin-metrics"] });
       queryClient.invalidateQueries({ queryKey: ["source-runs-overview"] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => {
       // T1: a client-side abort does NOT mean the sweep failed — the server
@@ -207,6 +233,7 @@ export default function SourcesPage() {
     void queryClient.invalidateQueries({ queryKey: ["source-health"] });
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     void queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+    void invalidateDashboardQueries(queryClient);
   }, [queryClient, sweepTask.data?.status]);
 
   const sweepResult = sweepTask.data?.result ?? {};
@@ -435,6 +462,23 @@ export default function SourcesPage() {
                       <Link href={`/sources/${source.id}/runs`} className={`ml-2 ${actionLinkClass}`}>
                         Ejecuciones
                       </Link>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-1"
+                        onClick={() => quarantineMutation.mutate({ id: source.id, name: source.name })}
+                      >
+                        Cuarentena
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-1"
+                        onClick={() => diagnoseMutation.mutate({ id: source.id, name: source.name })}
+                        disabled={diagnoseMutation.isPending}
+                      >
+                        Diagnosticar
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -528,6 +572,89 @@ export default function SourcesPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      {quarantineView && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[80vh] w-full max-w-2xl overflow-y-auto">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-700">
+              <CardTitle>Cuarentena · {quarantineView.sourceName}</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => setQuarantineView(null)}>
+                Cerrar
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-2 text-xs">
+              {quarantineView.items.length === 0 ? (
+                <p className="text-slate-500">Sin ítems rechazados o en cuarentena para esta fuente.</p>
+              ) : (
+                quarantineView.items.map((it, i) => (
+                  <pre key={i} className="overflow-x-auto rounded bg-slate-100 p-2 dark:bg-slate-900">
+                    {JSON.stringify(it, null, 2)}
+                  </pre>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {diagView && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[85vh] w-full max-w-3xl overflow-y-auto">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-700">
+              <div>
+                <CardTitle>Diagnóstico de Selectores · {diagView.sourceName}</CardTitle>
+                <CardDescription>{diagView.data.tested_url}</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setDiagView(null)}>
+                Cerrar
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-4 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={diagView.data.reachable ? "healthy" : "failing"}>
+                  HTTP {diagView.data.http_status ?? "N/A"}
+                </Badge>
+                {diagView.data.waf_suspected ? <Badge tone="closing_soon">Posible WAF / Captcha</Badge> : null}
+                {diagView.data.applied ? <Badge tone="open">Aplicado</Badge> : null}
+              </div>
+              <p className="text-sm text-slate-700 dark:text-slate-300">{diagView.data.diagnosis}</p>
+              {diagView.data.candidates.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold uppercase text-slate-500">Selectores candidatos</p>
+                    <Button
+                      size="sm"
+                      disabled={diagnoseMutation.isPending}
+                      onClick={() =>
+                        diagnoseMutation.mutate({
+                          id: diagView.data.source_id,
+                          name: diagView.sourceName,
+                          apply: true,
+                        })
+                      }
+                    >
+                      Aplicar mejor selector
+                    </Button>
+                  </div>
+                  {diagView.data.candidates.map((cand) => (
+                    <div key={cand.selector} className="rounded border border-slate-200 p-3 text-xs dark:border-slate-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <code className="font-mono font-semibold text-[#005652] dark:text-[#8ce5e2]">{cand.selector}</code>
+                        <span>
+                          Confianza {Math.round(cand.confidence * 100)}% · {cand.match_count} nodos · {cand.link_count} enlaces
+                        </span>
+                      </div>
+                      {cand.sample_titles.length > 0 && (
+                        <p className="mt-1 text-slate-500">Muestras: {cand.sample_titles.join(" | ")}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </section>
   );
 }

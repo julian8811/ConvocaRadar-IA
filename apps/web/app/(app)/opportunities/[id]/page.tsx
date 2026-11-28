@@ -2,33 +2,41 @@
 
 import {
   ArrowLeft,
+  Calendar,
+  CheckCircle2,
   Download,
   ExternalLink,
   FileCheck,
+  FileText,
   Gauge,
   Paperclip,
+  Pencil,
+  RefreshCw,
   ShieldAlert,
   Sparkles,
   Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ElementType, FormEvent } from "react";
+import { useState, type ElementType, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { OpportunityNarrativeFields } from "@/components/opportunities/OpportunityNarrativeFields";
+import { OpportunityWorkspacePanels } from "@/components/opportunities/OpportunityWorkspacePanels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingState } from "@/components/ui/state";
-import { api, downloadOpportunityDocument, uploadOpportunityDocument } from "@/lib/api";
+import { api, downloadFromApi, downloadOpportunityDocument, uploadOpportunityDocument } from "@/lib/api";
+import { invalidateDashboardQueries } from "@/lib/dashboard-refresh";
 import { decodeVisibleText } from "@/lib/text";
 import { liveOpportunityStatus } from "@/lib/opportunity-status";
-import type { OpportunityDocument } from "@/lib/types";
+import type { OpportunityDocument, TdrAnalysis } from "@/lib/types";
 
 const workflowStatuses = ["review", "apply", "discarded", "submitted", "won", "lost"];
 const workflowLabels: Record<string, string> = {
@@ -89,13 +97,79 @@ export default function OpportunityDetailPage() {
     queryKey: ["opportunity", params.id],
     queryFn: () => api.opportunity(params.id),
   });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const isCurator = me.data?.role === "admin" || me.data?.role === "manager";
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editEntity, setEditEntity] = useState("");
+  const [editCountry, setEditCountry] = useState("");
+  const [editCloseDate, setEditCloseDate] = useState("");
+  const [editAmountVal, setEditAmountVal] = useState("");
+  const [editAmountRaw, setEditAmountRaw] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editSummary, setEditSummary] = useState("");
+
+  const curateMutation = useMutation({
+    mutationFn: (e: FormEvent) => {
+      e.preventDefault();
+      return api.updateOpportunity(params.id, {
+        title: editTitle.trim(),
+        entity: editEntity.trim(),
+        country: editCountry.trim(),
+        close_date: editCloseDate ? `${editCloseDate}T23:59:59` : null,
+        funding_amount_value: editAmountVal ? Number(editAmountVal) : null,
+        funding_amount_raw: editAmountRaw.trim() || null,
+        official_url: editUrl.trim() || null,
+        summary: editSummary.trim(),
+      });
+    },
+    onSuccess: () => {
+      toast.success("Ficha curada y actualizada");
+      setEditOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["opportunity", params.id] });
+      queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      void invalidateDashboardQueries(queryClient);
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo actualizar la ficha"),
+  });
   const scores = useQuery({
     queryKey: ["opportunity-scores", params.id],
     queryFn: () => api.scores(params.id),
   });
+  const [tdrAnalysis, setTdrAnalysis] = useState<TdrAnalysis | null>(null);
   const documents = useQuery({
     queryKey: ["opportunity-documents", params.id],
     queryFn: () => api.opportunityDocuments(params.id),
+  });
+
+  const reanalyze = useMutation({
+    mutationFn: () => api.reanalyzeOpportunity(params.id, true),
+    onSuccess: () => {
+      toast.success("Convocatoria reanalizada con IA");
+      queryClient.invalidateQueries({ queryKey: ["opportunity", params.id] });
+      queryClient.invalidateQueries({ queryKey: ["opportunity-scores", params.id] });
+      void invalidateDashboardQueries(queryClient);
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo reanalizar"),
+  });
+
+  const checkUrls = useMutation({
+    mutationFn: () => api.checkOpportunityUrls(params.id),
+    onSuccess: (res) => {
+      toast.success(
+        `URL oficial: ${res.official_url ? "accesible" : "no disponible"} · Postulación: ${res.application_url ? "accesible" : "N/D"}`,
+      );
+    },
+    onError: () => toast.error("No se pudieron verificar los enlaces"),
+  });
+
+  const analyzeDoc = useMutation({
+    mutationFn: (docId: string) => api.analyzeDocument(params.id, docId),
+    onSuccess: (res) => {
+      setTdrAnalysis(res);
+      toast.success("Documento TdR analizado");
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo analizar el documento"),
   });
 
   const calculateScore = useMutation({
@@ -103,6 +177,7 @@ export default function OpportunityDetailPage() {
     onSuccess: () => {
       toast.success("Compatibilidad recalculada");
       queryClient.invalidateQueries({ queryKey: ["opportunity-scores", params.id] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo calcular la compatibilidad"),
   });
@@ -113,6 +188,7 @@ export default function OpportunityDetailPage() {
       toast.success("Estado actualizado");
       queryClient.invalidateQueries({ queryKey: ["opportunity", params.id] });
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo actualizar el estado"),
   });
@@ -126,6 +202,7 @@ export default function OpportunityDetailPage() {
       toast.success("Seguimiento actualizado");
       queryClient.invalidateQueries({ queryKey: ["opportunity", params.id] });
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      void invalidateDashboardQueries(queryClient);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo actualizar el seguimiento"),
   });
@@ -210,6 +287,46 @@ export default function OpportunityDetailPage() {
             <Gauge className="h-4 w-4" />
             {calculateScore.isPending ? "Calculando..." : "Calcular compatibilidad"}
           </Button>
+          <Button variant="outline" onClick={() => reanalyze.mutate()} disabled={reanalyze.isPending}>
+            <RefreshCw className={`h-4 w-4 ${reanalyze.isPending ? "animate-spin" : ""}`} />
+            Reanalizar IA
+          </Button>
+          <Button variant="outline" onClick={() => checkUrls.mutate()} disabled={checkUrls.isPending}>
+            <CheckCircle2 className="h-4 w-4" />
+            Verificar enlaces
+          </Button>
+          {isCurator && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditTitle(item.title);
+                setEditEntity(item.entity);
+                setEditCountry(item.country);
+                setEditCloseDate(item.close_date ? item.close_date.slice(0, 10) : "");
+                setEditAmountVal(item.funding_amount_value !== null ? String(item.funding_amount_value) : "");
+                setEditAmountRaw(item.funding_amount_raw ?? "");
+                setEditUrl(item.official_url ?? "");
+                setEditSummary(item.summary ?? "");
+                setEditOpen(true);
+              }}
+            >
+              <Pencil className="h-4 w-4" /> Editar ficha
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => downloadFromApi(`/opportunities/${item.id}/calendar.ics`, `convocatoria-${item.id.slice(0, 8)}.ics`)}
+          >
+            <Calendar className="h-4 w-4" />
+            .ics
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => downloadFromApi(`/opportunities/${item.id}/brief?format=html`, `ficha-${item.id.slice(0, 8)}.html`)}
+          >
+            <FileText className="h-4 w-4" />
+            Ficha ejecutiva
+          </Button>
           {officialUrl ? (
             <Button variant="outline" onClick={() => window.open(officialUrl, "_blank", "noopener,noreferrer")}>
               <ExternalLink className="h-4 w-4" />
@@ -260,10 +377,15 @@ export default function OpportunityDetailPage() {
             onSubmit={submitDocument}
             onDownload={(document) => downloadDocument.mutate(document)}
             onDelete={(documentId) => deleteDocument.mutate(documentId)}
+            onAnalyze={(documentId) => analyzeDoc.mutate(documentId)}
+            tdrAnalysis={tdrAnalysis}
             isUploading={uploadDocument.isPending}
             isDeleting={deleteDocument.isPending}
             isDownloading={downloadDocument.isPending}
+            isAnalyzing={analyzeDoc.isPending}
           />
+
+          <OpportunityWorkspacePanels opportunity={item} />
         </div>
 
         <div className="space-y-4">
@@ -335,6 +457,46 @@ export default function OpportunityDetailPage() {
           <InfoList title="Riesgos" icon={ShieldAlert} items={item.risk_flags} empty="No se detectaron riesgos." />
         </div>
       </div>
+
+      {editOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-2xl overflow-y-auto">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-700">
+              <CardTitle>Curación manual de ficha</CardTitle>
+              <Button variant="ghost" size="icon" onClick={() => setEditOpen(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <form className="space-y-3" onSubmit={(e) => curateMutation.mutate(e)}>
+                <Input placeholder="Título *" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input placeholder="Entidad *" value={editEntity} onChange={(e) => setEditEntity(e.target.value)} required />
+                  <Input placeholder="País *" value={editCountry} onChange={(e) => setEditCountry(e.target.value)} required />
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input type="date" value={editCloseDate} onChange={(e) => setEditCloseDate(e.target.value)} />
+                  <Input type="number" step="any" placeholder="Monto numérico" value={editAmountVal} onChange={(e) => setEditAmountVal(e.target.value)} />
+                  <Input placeholder="Monto texto (ej. COP 150M)" value={editAmountRaw} onChange={(e) => setEditAmountRaw(e.target.value)} />
+                </div>
+                <Input placeholder="URL oficial (https://...)" value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
+                <textarea
+                  className="min-h-24 w-full rounded-md border border-slate-300 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  placeholder="Resumen institucional en español..."
+                  value={editSummary}
+                  onChange={(e) => setEditSummary(e.target.value)}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={curateMutation.isPending}>
+                    {curateMutation.isPending ? "Guardando..." : "Guardar cambios"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </section>
   );
 }
@@ -345,18 +507,24 @@ function DocumentsCard({
   onSubmit,
   onDownload,
   onDelete,
+  onAnalyze,
+  tdrAnalysis,
   isUploading,
   isDeleting,
   isDownloading,
+  isAnalyzing,
 }: {
   documents: OpportunityDocument[];
   isLoading: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDownload: (document: OpportunityDocument) => void;
   onDelete: (documentId: string) => void;
+  onAnalyze: (documentId: string) => void;
+  tdrAnalysis: TdrAnalysis | null;
   isUploading: boolean;
   isDeleting: boolean;
   isDownloading: boolean;
+  isAnalyzing: boolean;
 }) {
   return (
     <Card>
@@ -386,6 +554,9 @@ function DocumentsCard({
                 </p>
               </div>
               <div className="flex gap-2">
+                <Button variant="outline" size="sm" title="Analizar TdR" disabled={isAnalyzing} onClick={() => onAnalyze(document.id)}>
+                  <Sparkles className="h-3.5 w-3.5" /> Analizar TdR
+                </Button>
                 <Button variant="outline" size="icon" title="Descargar" disabled={isDownloading} onClick={() => onDownload(document)}>
                   <Download className="h-4 w-4" />
                 </Button>
@@ -396,6 +567,15 @@ function DocumentsCard({
             </div>
           ))}
         </div>
+        {tdrAnalysis && (
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50/40 p-3 text-xs space-y-2 dark:border-cyan-800 dark:bg-cyan-950/30">
+            <p className="font-semibold">Análisis TdR: {tdrAnalysis.file_name}</p>
+            <p>{tdrAnalysis.summary}</p>
+            {tdrAnalysis.cofinancing_required && <p><strong>Contrapartida:</strong> {tdrAnalysis.cofinancing_required}</p>}
+            {tdrAnalysis.eligible_expenses.length > 0 && <p><strong>Rubros:</strong> {tdrAnalysis.eligible_expenses.slice(0, 3).join(" · ")}</p>}
+            {tdrAnalysis.incompatibilities.length > 0 && <p><strong>Restricciones:</strong> {tdrAnalysis.incompatibilities.slice(0, 3).join(" · ")}</p>}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
