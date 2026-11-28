@@ -326,6 +326,7 @@ def seed_default_sources(
         {
             "key": "unwomen-innovate",
             "name": "UN Women Innovation Calls",
+            "enabled": False,
             "base_url": "https://www.unwomen.org/en/how-we-work/innovation-and-technology",
             "country": "International",
             "region": "Global",
@@ -978,7 +979,7 @@ def seed_default_sources(
         {
             "key": "idb-calls-proposals",
             "name": "IDB Calls for Proposals",
-            "enabled": True,
+            "enabled": False,
             "base_url": "https://www.iadb.org/en/how-we-can-work-together/calls-proposals",
             "country": "International",
             "region": "LatAm",
@@ -1677,6 +1678,7 @@ def seed_default_sources(
         {
             "key": "ascun-convocatorias",
             "name": "ASCUN Colombia — Convocatorias",
+            "enabled": False,
             "base_url": "https://ascun.org.co/wp-json/wp/v2/posts",
             "country": "Colombia",
             "region": "LatAm",
@@ -3924,7 +3926,7 @@ def seed_default_sources(
         {
             "key": "sicon-bogota-estimulos",
             "name": "CultuRed Bogotá — Convocatorias y estímulos (ex SICON)",
-            "enabled": True,
+            "enabled": False,
             # SICON dejó de ser el canal oficial: su portada es un aviso que
             # redirige a CultuRed. La API pública de CultuRed se descubrió en el
             # bundle de la SPA y se midió desde producción el 2026-11-22
