@@ -600,13 +600,15 @@ def export_csv(opportunities: list[Opportunity]) -> str:
     for item in opportunities:
         strengths, kws = _match_colmayor_strengths(item)
         raw_status = getattr(item, "status", "") or ""
+        opened = getattr(item, "open_date", None)
+        closing = getattr(item, "close_date", None)
         writer.writerow([
             _clean_plain_text(getattr(item, "title", "") or ""),
             _clean_plain_text(getattr(item, "entity", "") or ""),
             _localize_country_es(getattr(item, "country", "") or ""),
             _BADGE_LABEL_ES.get(raw_status, raw_status),
-            item.open_date.date().isoformat() if getattr(item, "open_date", None) else "",
-            item.close_date.date().isoformat() if getattr(item, "close_date", None) else "",
+            opened.date().isoformat() if opened else "",
+            closing.date().isoformat() if closing else "",
             _localize_amount_es(getattr(item, "funding_amount_raw", None) or ""),
             item.funding_amount_value if getattr(item, "funding_amount_value", None) is not None else "",
             _clean_summary_text(item, max_len=1200),
@@ -624,9 +626,10 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
     from openpyxl.utils import get_column_letter
     import openpyxl.worksheet.properties
 
-    NAVY, TEAL, MUTED = "172139", "108181", "52617A"
+    NAVY, TEAL, MUTED = "172139", "018383", "52617A"
     workbook = Workbook()
     sheet = workbook.active
+    assert sheet is not None
     sheet.title = "Convocatorias"
     sheet.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(fitToPage=True)
     sheet.page_setup.orientation = "landscape"
@@ -714,11 +717,11 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
 # ── Institutional brand: Colegio Mayor de Antioquia ────────────────────
 # Tokens Manual de Identidad V7 (IU Colegio Mayor de Antioquia).
 
-_BRAND_PRIMARY = "#108181"
+_BRAND_PRIMARY = "#018383"
 _BRAND_SECONDARY = "#00AEAC"
-_BRAND_ACCENT = "#195855"
+_BRAND_ACCENT = "#015b5c"
 _BRAND_DARK = "#172139"
-_BRAND_GOLD = "#FBBB28"
+_BRAND_GOLD = "#fea101"
 _BRAND_ORANGE = "#E9901E"
 _BRAND_LIME = "#B4C42C"
 _BRAND_BG = "#E8EEED"
@@ -734,7 +737,7 @@ def _load_brand_logo() -> tuple[str, str]:
         from pathlib import Path
 
         brand_dir = Path(__file__).resolve().parent.parent / "assets" / "brand" / "colmayor"
-        for filename in ("logo_horizontal.png", "escudo.png"):
+        for filename in ("favicon.png", "escudo.png"):
             logo_path = brand_dir / filename
             if logo_path.is_file():
                 return base64.b64encode(logo_path.read_bytes()).decode("ascii"), "image/png"
@@ -748,7 +751,7 @@ _LOGO_B64, _LOGO_MIME = _load_brand_logo()
 _LOGO_IMG = (
     f'<img src="data:{_LOGO_MIME};base64,{_LOGO_B64}" '
     f'alt="Colegio Mayor de Antioquia" '
-    f'style="height:56px;width:auto;max-width:230px;object-fit:contain;" />'
+    f'style="height:48px;width:auto;max-width:230px;object-fit:contain;" />'
 )
 
 
