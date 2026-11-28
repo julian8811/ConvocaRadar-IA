@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InstitutionalBrand } from "@/components/institutional-brand";
 import { API_URL, api, setToken } from "@/lib/api";
+import type { SsoConfig } from "@/lib/types";
 
 export default function LoginPage() {
   // Env vars are read at render-time so tests can stub them via vi.stubEnv
@@ -23,6 +24,17 @@ export default function LoginPage() {
   const [email, setEmail] = useState(isDev ? localEmail : "");
   const [password, setPassword] = useState(isDev ? localPassword : "");
   const [error, setError] = useState<string | null>(null);
+  const [ssoConfig, setSsoConfig] = useState<SsoConfig | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.ssoConfig().then((cfg) => {
+      if (active) setSsoConfig(cfg);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,6 +109,18 @@ export default function LoginPage() {
               {isDev && (
                 <Button className="w-full" disabled={loading} type="button" variant="outline" onClick={() => signIn(localEmail, localPassword)}>
                   Entrar con cuenta local
+                </Button>
+              )}
+              {ssoConfig?.enabled && ssoConfig.login_url && (
+                <Button
+                  className="w-full"
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    window.location.href = `${API_URL}${ssoConfig.login_url!.replace(/^\/api\/v1/, "")}`;
+                  }}
+                >
+                  Ingresar con SSO Institucional ({ssoConfig.provider.toUpperCase()})
                 </Button>
               )}
               {API_URL?.includes("onrender") && (

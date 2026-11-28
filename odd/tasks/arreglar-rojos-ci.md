@@ -37,3 +37,21 @@ Objetivo: dejar el PR #63 (`prod-produccion` → `main`) con el job `test` en ve
 **L2** — Lista autoritativa de rojos, obtenida del job `test` del run 46177818943 en `origin/prod-produccion@d03e1e9f`: 71 fallos únicos. Guardada en `/tmp/ci-reds.txt`.
 
 **L3** — `docker` y `server-smoke` fallan con `pull access denied for minio/minio:RELEASE.2025-04-22T22-12-26Z`. El servidor de producción usa y bajó esa imagen, así que el tag existía: es un problema del runner, no del repo. Fuera de alcance por S6.
+
+## Estado final
+
+Todos los clusters cerrados. `main` = `prod-produccion` = `ee60ee9f`, fast-forward sin force. El job `test` del CI pasó en limpio (4m44s) sobre el commit final.
+
+**Los 71 rojos del CI no eran un sistema roto.** Desglose real:
+- Mayoría: tests desactualizados contra políticas ya entregadas (T3, T7, T8, parte de T4). Producción tenía razón.
+- Varios: fechas absolutas podridas en fixtures (T2, T8) — tests que envejecen solos.
+- Varios: fixtures incompletos o apuntando a la red real (`test_grants_gov_forecast` mockeaba el módulo equivocado).
+- Algunos: artefactos del `.env` local (`COOKIE_SECURE=false`), verdes en CI.
+- **4 defectos reales de producción**: branch `appears_closed` muerto en el runner; `detail_enrichment` nunca cableado en `_wordpress_connector`; los 404 definitivos resucitados por el fallback de curl_cffi; `DISABLED_SOURCE_KEYS` desincronizado del seed.
+
+**Lección de método**: cinco rojos solo aparecían en la suite completa, porque cada archivo pasaba solo y se envenenaban entre sí por la base SQLite compartida en `/tmp` (`test_dom_refresh` commiteaba `dom_hash` en todas las fuentes; `test_039` se apropiaba el catálogo y borraba la org). Los números de la suite solo son comparables en worktree limpio.
+
+**Pendiente**:
+1. MinIO: imagen re-alojada en `ghcr.io/julian8811/convocaradar-minio:RELEASE.2025-04-22T22-12-26Z`, capas verificadas idénticas (10/10). Falta hacer el paquete público (la API no lo permite para container packages a nivel usuario). Hasta entonces `docker` y `server-smoke` siguen rojos.
+2. Paneles del web: rama `web-workspace-panels` (f82efeda), 5 errores `react-hooks/set-state-in-effect`.
+3. Redeploy del servidor: alinea su git y expone `/collaboration`, `/decision-ai`, `/network`, `/post-award`. Decisión de producto.
