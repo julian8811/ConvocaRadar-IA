@@ -43,6 +43,31 @@ from app.services import (
 )  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _stub_url_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep fixture official_url values; never reach the network from this file.
+
+    ``app.services.opportunity.create_opportunity`` drops ``official_url`` when
+    ``async_url_is_reachable`` reports the link dead (and only the source keys
+    declared in ``URL_CHECK_UNTRUSTED_SOURCE_KEYS`` opt out). The URLs this
+    file uses are synthetic fixtures (e.g.
+    ``https://www.grants.gov/search-results-detail/fixture-grants-2026``), so a
+    correct probe verdict is "404 / not reachable" and the row is stored with
+    ``official_url = NULL`` — which ``build_opportunity_query`` then hides from
+    ``GET /opportunities`` (``exclude_no_url=True`` by default).
+
+    The dead-link policy is covered by tests/test_url_check.py, which stubs the
+    same function. Here the probe is pure external nondeterminism, so the
+    fixture declares its URLs reachable and every assertion stays as it was.
+    """
+
+    async def _reachable(_url: str) -> bool:
+        return True
+
+    monkeypatch.setattr("app.services.opportunity.async_url_is_reachable", _reachable)
+    monkeypatch.setattr("app.services.validation.async_url_is_reachable", _reachable)
+
+
 def client() -> TestClient:
     seed()
     # seed() no longer creates users (SEC-1.2). Create the test admin so
@@ -82,6 +107,15 @@ def token(c: TestClient) -> str:
         json={"email": "admin@convocaradar.io", "password": "ConvocaRadarLocal123!"},
     )
     assert response.status_code == 200
+    # /auth/login sets the convocaradar_token cookie, and _extract_token
+    # (app/api/deps.py) prefers the cookie over the Authorization header. Drop
+    # it so every request authenticates with the Bearer token the caller passes
+    # explicitly; that also keeps requests exempt from verify_csrf, which
+    # rejects any state-changing request carrying the cookie without an
+    # X-CSRF-Protection header (a legacy Bearer client never sends one).
+    # Same fix as tests/test_institutional_intelligence_suite.py:90 and
+    # tests/test_platform_complement_suite.py:96.
+    c.cookies.clear()
     return response.json()["access_token"]
 
 
@@ -441,7 +475,16 @@ async def test_report_creation() -> None:
     assert "btn" in html
     assert "Observatorio de Convocatorias" in html
     assert 'href="https://www.grants.gov/search-results-detail/fixture-grants-2026"' in html
-    assert "Formato listo para lectura ejecutiva" in html
+    # The title block's old "Formato listo para lectura ejecutiva, exportación e
+    # impresión." subtitle was replaced when the report was redesigned (commit
+    # d03e1e9f, "feat(api): commit the remaining API working-tree state"); the
+    # shipped title block now leads with this sentence instead
+    # (app/services/export.py, _hero_lead), and tests/test_reporte_operativo.py
+    # pins the redesigned layout (print-cover, op-bar, hero lead).
+    assert (
+        "Consolidado oficial de fondos, subvenciones y oportunidades competitivas vigentes para"
+        in html
+    )
 
 
 def test_ai_structured_extraction_and_scoring() -> None:
@@ -1476,8 +1519,11 @@ def test_settings_fails_without_jwt_secret() -> None:
 
     from app.core.config import Settings
 
+    # The sibling required field is passed a valid value so the raised
+    # ValidationError is attributable to the empty jwt_secret, not to a
+    # missing internal_api_key (both are required by Settings).
     with pytest.raises(ValidationError):
-        Settings(jwt_secret="")
+        Settings(jwt_secret="", internal_api_key="a" * 64)
 
 
 def test_settings_fails_without_internal_api_key() -> None:
@@ -1485,8 +1531,9 @@ def test_settings_fails_without_internal_api_key() -> None:
 
     from app.core.config import Settings
 
+    # Same shape as above: only the field under test is invalid.
     with pytest.raises(ValidationError):
-        Settings(internal_api_key="")
+        Settings(jwt_secret="a" * 64, internal_api_key="")
 
 
 # ── SEC-1.5: JWT cookie migration (dual-support) ─────────────────────────────
