@@ -36,7 +36,7 @@ Objetivo: dejar el PR #63 (`prod-produccion` → `main`) con el job `test` en ve
 
 **L2** — Lista autoritativa de rojos, obtenida del job `test` del run 46177818943 en `origin/prod-produccion@d03e1e9f`: 71 fallos únicos. Guardada en `/tmp/ci-reds.txt`.
 
-**L3** — `docker` y `server-smoke` fallan con `pull access denied for minio/minio:RELEASE.2025-04-22T22-12-26Z`. El servidor de producción usa y bajó esa imagen, así que el tag existía: es un problema del runner, no del repo. Fuera de alcance por S6.
+**L3** — `docker` y `server-smoke` fallaban con `pull access denied`. Diagnóstico inicial equivocado: no era el runner. `minio/minio` da 404 en Docker Hub y tampoco está en Quay: MinIO retiró la distribución pública de imágenes, y el servidor funciona porque la tenía cacheada. Resuelto re-alojando la misma imagen en ghcr.io/julian8811/convocaradar-minio (capas verificadas idénticas) y apuntando ambos compose ahí.
 
 ## Estado final
 
