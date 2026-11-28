@@ -55,10 +55,25 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#137333",
         "border": "#A8DAB5",
         "stems": (
-            "biotecnolog", "biocienc", "microbiolog", "bacteriolog", "genom",
-            "bioquim", "molecular", "biolog", "fitosanidad", "control biolog",
-            "bioinsum", "ferment", "biosensor", "microorgan", "biotech",
-            "bioscience", "microbiome", "genetic", "cellular",
+            "biotecnolog",
+            "biocienc",
+            "microbiolog",
+            "bacteriolog",
+            "genom",
+            "bioquim",
+            "molecular",
+            "biolog",
+            "fitosanidad",
+            "control biolog",
+            "bioinsum",
+            "ferment",
+            "biosensor",
+            "microorgan",
+            "biotech",
+            "bioscience",
+            "microbiome",
+            "genetic",
+            "cellular",
         ),
         "words": ("life science", "life sciences", "cembio", "ufcb"),
     },
@@ -70,10 +85,27 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#B3261E",
         "border": "#F5B7B1",
         "stems": (
-            "salud", "clinica", "clinic", "epidemiol", "hematolog", "sanitar",
-            "seguridad y salud", "enfermedad", "diagnost", "vacun", "mental",
-            "nutric", "alimentar", "public health", "healthcare", "medical",
-            "disease", "pathogen", "cancer", "aged care", "disability",
+            "salud",
+            "clinica",
+            "clinic",
+            "epidemiol",
+            "hematolog",
+            "sanitar",
+            "seguridad y salud",
+            "enfermedad",
+            "diagnost",
+            "vacun",
+            "mental",
+            "nutric",
+            "alimentar",
+            "public health",
+            "healthcare",
+            "medical",
+            "disease",
+            "pathogen",
+            "cancer",
+            "aged care",
+            "disability",
         ),
         "words": ("sst", "oms", "ops", "nih", "mental health"),
     },
@@ -85,10 +117,28 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#0F5E59",
         "border": "#9AD4CE",
         "stems": (
-            "ambient", "sostenib", "ecolog", "biodivers", "climat", "energia",
-            "renovable", "hidric", "residuo", "circular", "carbon", "descarbon",
-            "agua", "sustainab", "environment", "climate", "clean energy",
-            "green energy", "ecosystem", "ocean", "forest", "pollution",
+            "ambient",
+            "sostenib",
+            "ecolog",
+            "biodivers",
+            "climat",
+            "energia",
+            "renovable",
+            "hidric",
+            "residuo",
+            "circular",
+            "carbon",
+            "descarbon",
+            "agua",
+            "sustainab",
+            "environment",
+            "climate",
+            "clean energy",
+            "green energy",
+            "ecosystem",
+            "ocean",
+            "forest",
+            "pollution",
         ),
         "words": ("agua", "solar", "pbot", "ods", "sdg"),
     },
@@ -100,10 +150,25 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#5E35B1",
         "border": "#C5B3E6",
         "stems": (
-            "arquitect", "urbanis", "construcc", "edific", "vivienda",
-            "infraestruct", "catastr", "territori", "geomati", "patolog",
-            "movilidad urbana", "habitat", "urban", "building", "housing",
-            "infrastructure", "civil engineering", "smart city", "cities",
+            "arquitect",
+            "urbanis",
+            "construcc",
+            "edific",
+            "vivienda",
+            "infraestruct",
+            "catastr",
+            "territori",
+            "geomati",
+            "patolog",
+            "movilidad urbana",
+            "habitat",
+            "urban",
+            "building",
+            "housing",
+            "infrastructure",
+            "civil engineering",
+            "smart city",
+            "cities",
         ),
         "words": ("sig", "gis", "bim"),
     },
@@ -115,10 +180,27 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#B05A00",
         "border": "#FAD09E",
         "stems": (
-            "turism", "gastronom", "culinari", "hoteler", "hospital",
-            "patrimon", "cultur", "empresar", "mipym", "pyme", "comercial",
-            "alimento", "food", "tourism", "hospitality", "heritage",
-            "creative", "cultural", "enterprise", "sme", "business",
+            "turism",
+            "gastronom",
+            "culinari",
+            "hoteler",
+            "hospital",
+            "patrimon",
+            "cultur",
+            "empresar",
+            "mipym",
+            "pyme",
+            "comercial",
+            "alimento",
+            "food",
+            "tourism",
+            "hospitality",
+            "heritage",
+            "creative",
+            "cultural",
+            "enterprise",
+            "sme",
+            "business",
         ),
         "words": ("conexia", "agroalimentario"),
     },
@@ -130,10 +212,28 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#174EA6",
         "border": "#AECBFA",
         "stems": (
-            "educac", "pedagog", "docen", "formacion", "social", "comunit",
-            "genero", "inclusi", "juventud", "infanc", "desarrollo local",
-            "comunicac", "intercultur", "education", "community", "social",
-            "gender", "equity", "indigenous", "youth", "learning", "teaching",
+            "educac",
+            "pedagog",
+            "docen",
+            "formacion",
+            "social",
+            "comunit",
+            "genero",
+            "inclusi",
+            "juventud",
+            "infanc",
+            "desarrollo local",
+            "comunicac",
+            "intercultur",
+            "education",
+            "community",
+            "social",
+            "gender",
+            "equity",
+            "indigenous",
+            "youth",
+            "learning",
+            "teaching",
         ),
         "words": ("paz", "derechos humanos", "human rights", "clacso"),
     },
@@ -145,11 +245,27 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#4D5D0A",
         "border": "#C8D675",
         "stems": (
-            "innovac", "investigac", "tecnolog", "inteligencia artificial",
-            "digital", "emprendim", "transferenc", "propiedad intelectual",
-            "patente", "prototip", "data science", "machine learning", "quantum",
-            "innovation", "research", "technology", "startup", "hardware",
-            "robotics", "instrumentation", "scientific",
+            "innovac",
+            "investigac",
+            "tecnolog",
+            "inteligencia artificial",
+            "digital",
+            "emprendim",
+            "transferenc",
+            "propiedad intelectual",
+            "patente",
+            "prototip",
+            "data science",
+            "machine learning",
+            "quantum",
+            "innovation",
+            "research",
+            "technology",
+            "startup",
+            "hardware",
+            "robotics",
+            "instrumentation",
+            "scientific",
         ),
         "words": ("ia", "ai", "i+d+i", "ctei", "r&d", "stem", "ceitto", "fablab"),
     },
@@ -161,10 +277,26 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
         "fg": "#006064",
         "border": "#80DEEA",
         "stems": (
-            "internacional", "movilidad", "beca", "pasantia", "estancia",
-            "posgrado", "doctorad", "maestria", "cooperacion", "intercamb",
-            "fellowship", "scholarship", "postdoc", "mobility", "phd",
-            "exchange", "international", "erasmus", "horizon", "fulbright",
+            "internacional",
+            "movilidad",
+            "beca",
+            "pasantia",
+            "estancia",
+            "posgrado",
+            "doctorad",
+            "maestria",
+            "cooperacion",
+            "intercamb",
+            "fellowship",
+            "scholarship",
+            "postdoc",
+            "mobility",
+            "phd",
+            "exchange",
+            "international",
+            "erasmus",
+            "horizon",
+            "fulbright",
         ),
         "words": ("bolsa", "doutorado", "masters", "placement"),
     },
@@ -173,69 +305,172 @@ _COLMAYOR_STRENGTHS: tuple[dict[str, object], ...] = (
 
 _STEM_DISPLAY: dict[str, str] = {
     # Biotecnología y Biociencias
-    "biotec": "biotecnología", "biotecnol": "biotecnología", "biotecnolog": "biotecnología",
-    "biotech": "biotecnología", "biocienc": "biociencias", "bioscience": "biociencias",
-    "microbi": "microbiología", "microbiolog": "microbiología", "microbiome": "microbioma",
-    "bacteriolog": "bacteriología", "genom": "genómica", "genetic": "genética",
-    "bioquim": "bioquímica", "biomolec": "biomolecular", "biolog": "biología",
-    "control biolog": "control biológico", "bioinsum": "bioinsumos", "ferment": "fermentación",
-    "microorgan": "microorganismos", "cellular": "biología celular",
-    "life science": "ciencias de la vida", "life sciences": "ciencias de la vida",
+    "biotec": "biotecnología",
+    "biotecnol": "biotecnología",
+    "biotecnolog": "biotecnología",
+    "biotech": "biotecnología",
+    "biocienc": "biociencias",
+    "bioscience": "biociencias",
+    "microbi": "microbiología",
+    "microbiolog": "microbiología",
+    "microbiome": "microbioma",
+    "bacteriolog": "bacteriología",
+    "genom": "genómica",
+    "genetic": "genética",
+    "bioquim": "bioquímica",
+    "biomolec": "biomolecular",
+    "biolog": "biología",
+    "control biolog": "control biológico",
+    "bioinsum": "bioinsumos",
+    "ferment": "fermentación",
+    "microorgan": "microorganismos",
+    "cellular": "biología celular",
+    "life science": "ciencias de la vida",
+    "life sciences": "ciencias de la vida",
     # Salud Pública y SST
-    "farmac": "farmacología", "laborat": "laboratorio", "inmunol": "inmunología",
-    "clinica": "clínica", "clinic": "clínica", "epidemiol": "epidemiología",
-    "hematolog": "hematología", "sanitar": "sanitario", "diagnost": "diagnóstico",
-    "vacun": "vacunas", "nutric": "nutrición", "alimentar": "alimentación",
-    "public health": "salud pública", "healthcare": "atención en salud", "medical": "salud médica",
-    "disease": "enfermedades", "pathogen": "patógenos", "cancer": "cáncer",
-    "aged care": "cuidado adulto mayor", "disability": "discapacidad", "mental health": "salud mental",
+    "farmac": "farmacología",
+    "laborat": "laboratorio",
+    "inmunol": "inmunología",
+    "clinica": "clínica",
+    "clinic": "clínica",
+    "epidemiol": "epidemiología",
+    "hematolog": "hematología",
+    "sanitar": "sanitario",
+    "diagnost": "diagnóstico",
+    "vacun": "vacunas",
+    "nutric": "nutrición",
+    "alimentar": "alimentación",
+    "public health": "salud pública",
+    "healthcare": "atención en salud",
+    "medical": "salud médica",
+    "disease": "enfermedades",
+    "pathogen": "patógenos",
+    "cancer": "cáncer",
+    "aged care": "cuidado adulto mayor",
+    "disability": "discapacidad",
+    "mental health": "salud mental",
     # Ambiente y Sostenibilidad
-    "ambient": "ambiente", "environment": "ambiente", "sostenib": "sostenibilidad",
-    "sustainab": "sostenibilidad", "ecolog": "ecología", "biodivers": "biodiversidad",
-    "climat": "clima", "climate": "cambio climático", "energia": "energía",
-    "renovable": "energía renovable", "clean energy": "energía limpia", "green energy": "energía verde",
-    "hidric": "recurso hídrico", "residuo": "residuos", "descarbon": "descarbonización",
-    "carbon": "carbono", "ecosystem": "ecosistemas", "ocean": "océanos",
-    "forest": "bosques", "pollution": "contaminación",
+    "ambient": "ambiente",
+    "environment": "ambiente",
+    "sostenib": "sostenibilidad",
+    "sustainab": "sostenibilidad",
+    "ecolog": "ecología",
+    "biodivers": "biodiversidad",
+    "climat": "clima",
+    "climate": "cambio climático",
+    "energia": "energía",
+    "renovable": "energía renovable",
+    "clean energy": "energía limpia",
+    "green energy": "energía verde",
+    "hidric": "recurso hídrico",
+    "residuo": "residuos",
+    "descarbon": "descarbonización",
+    "carbon": "carbono",
+    "ecosystem": "ecosistemas",
+    "ocean": "océanos",
+    "forest": "bosques",
+    "pollution": "contaminación",
     # Arquitectura, Urbanismo y Hábitat
-    "arquitect": "arquitectura", "urbanis": "urbanismo", "urban": "desarrollo urbano",
-    "construcc": "construcción", "edific": "edificación", "building": "edificación",
-    "housing": "vivienda", "infraestruct": "infraestructura", "infrastructure": "infraestructura",
-    "civil engineering": "ingeniería civil", "smart city": "ciudad inteligente", "cities": "ciudades",
-    "catastr": "catastro", "territori": "territorio", "geomati": "geomática", "patolog": "patología",
-    "habitat": "hábitat", "gis": "sig",
+    "arquitect": "arquitectura",
+    "urbanis": "urbanismo",
+    "urban": "desarrollo urbano",
+    "construcc": "construcción",
+    "edific": "edificación",
+    "building": "edificación",
+    "housing": "vivienda",
+    "infraestruct": "infraestructura",
+    "infrastructure": "infraestructura",
+    "civil engineering": "ingeniería civil",
+    "smart city": "ciudad inteligente",
+    "cities": "ciudades",
+    "catastr": "catastro",
+    "territori": "territorio",
+    "geomati": "geomática",
+    "patolog": "patología",
+    "habitat": "hábitat",
+    "gis": "sig",
     # Turismo, Gastronomía y Gestión
-    "turism": "turismo", "tourism": "turismo", "gastronom": "gastronomía",
-    "culinari": "culinaria", "hoteler": "hotelería", "hospital": "hospitalidad",
-    "hospitality": "hospitalidad", "patrimon": "patrimonio", "heritage": "patrimonio",
-    "cultur": "cultura", "cultural": "cultura", "creative": "industrias creativas",
-    "empresar": "empresarial", "enterprise": "empresas", "business": "empresas",
-    "mipym": "mipymes", "pyme": "pymes", "sme": "pymes", "comercial": "comercial",
-    "alimento": "alimentos", "food": "alimentación",
+    "turism": "turismo",
+    "tourism": "turismo",
+    "gastronom": "gastronomía",
+    "culinari": "culinaria",
+    "hoteler": "hotelería",
+    "hospital": "hospitalidad",
+    "hospitality": "hospitalidad",
+    "patrimon": "patrimonio",
+    "heritage": "patrimonio",
+    "cultur": "cultura",
+    "cultural": "cultura",
+    "creative": "industrias creativas",
+    "empresar": "empresarial",
+    "enterprise": "empresas",
+    "business": "empresas",
+    "mipym": "mipymes",
+    "pyme": "pymes",
+    "sme": "pymes",
+    "comercial": "comercial",
+    "alimento": "alimentos",
+    "food": "alimentación",
     # Desarrollo Social y Educación
-    "educac": "educación", "education": "educación", "pedagog": "pedagogía",
-    "docen": "docencia", "formacion": "formación", "learning": "aprendizaje",
-    "teaching": "enseñanza", "comunit": "comunitario", "community": "comunidad",
-    "genero": "género", "gender": "género", "inclusi": "inclusión",
-    "equity": "equidad", "indigenous": "pueblos indígenas", "youth": "juventud",
-    "infanc": "infancia", "comunicac": "comunicación", "intercultur": "intercultural",
+    "educac": "educación",
+    "education": "educación",
+    "pedagog": "pedagogía",
+    "docen": "docencia",
+    "formacion": "formación",
+    "learning": "aprendizaje",
+    "teaching": "enseñanza",
+    "comunit": "comunitario",
+    "community": "comunidad",
+    "genero": "género",
+    "gender": "género",
+    "inclusi": "inclusión",
+    "equity": "equidad",
+    "indigenous": "pueblos indígenas",
+    "youth": "juventud",
+    "infanc": "infancia",
+    "comunicac": "comunicación",
+    "intercultur": "intercultural",
     "human rights": "derechos humanos",
     # CTeI, Innovación y CEITTO
-    "innovac": "innovación", "innovation": "innovación", "investigac": "investigación",
-    "research": "investigación", "tecnolog": "tecnología", "technology": "tecnología",
-    "inteligencia artificial": "inteligencia artificial", "ai": "ia",
-    "machine learning": "aprendizaje automático", "data science": "ciencia de datos",
-    "quantum": "cuántica", "emprendim": "emprendimiento", "startup": "emprendimiento",
-    "transferenc": "transferencia", "prototip": "prototipado", "robotics": "robótica",
-    "instrumentation": "instrumentación", "scientific": "científico", "r&d": "i+d",
+    "innovac": "innovación",
+    "innovation": "innovación",
+    "investigac": "investigación",
+    "research": "investigación",
+    "tecnolog": "tecnología",
+    "technology": "tecnología",
+    "inteligencia artificial": "inteligencia artificial",
+    "ai": "ia",
+    "machine learning": "aprendizaje automático",
+    "data science": "ciencia de datos",
+    "quantum": "cuántica",
+    "emprendim": "emprendimiento",
+    "startup": "emprendimiento",
+    "transferenc": "transferencia",
+    "prototip": "prototipado",
+    "robotics": "robótica",
+    "instrumentation": "instrumentación",
+    "scientific": "científico",
+    "r&d": "i+d",
     # Internacionalización y Movilidad
-    "internacional": "internacional", "international": "internacional",
-    "cooperacion": "cooperación", "intercamb": "intercambio", "exchange": "intercambio",
-    "movilidad": "movilidad", "mobility": "movilidad", "doctorad": "doctorado",
-    "phd": "doctorado", "doutorado": "doctorado", "maestria": "maestría",
-    "masters": "maestría", "pasantia": "pasantía", "placement": "pasantía",
-    "fellowship": "becas", "scholarship": "becas", "bolsa": "beca",
-    "beca": "becas", "postdoc": "posdoctorado",
+    "internacional": "internacional",
+    "international": "internacional",
+    "cooperacion": "cooperación",
+    "intercamb": "intercambio",
+    "exchange": "intercambio",
+    "movilidad": "movilidad",
+    "mobility": "movilidad",
+    "doctorad": "doctorado",
+    "phd": "doctorado",
+    "doutorado": "doctorado",
+    "maestria": "maestría",
+    "masters": "maestría",
+    "pasantia": "pasantía",
+    "placement": "pasantía",
+    "fellowship": "becas",
+    "scholarship": "becas",
+    "bolsa": "beca",
+    "beca": "becas",
+    "postdoc": "posdoctorado",
 }
 
 _COUNTRY_ES: dict[str, str] = {
@@ -396,8 +631,15 @@ def _localize_amount_es(raw: str | None) -> str:
         s,
         flags=_re.IGNORECASE,
     )
-    s = _re.sub(r"^(?:the\s+)?amount\s+for\s+this\s+contract\s+package\s+is\s+", "", s, flags=_re.IGNORECASE)
-    s = _re.sub(r"^(?:total\s+funding|maximum\s+award|award\s+ceiling)\s*[:\-]?\s*", "", s, flags=_re.IGNORECASE)
+    s = _re.sub(
+        r"^(?:the\s+)?amount\s+for\s+this\s+contract\s+package\s+is\s+", "", s, flags=_re.IGNORECASE
+    )
+    s = _re.sub(
+        r"^(?:total\s+funding|maximum\s+award|award\s+ceiling)\s*[:\-]?\s*",
+        "",
+        s,
+        flags=_re.IGNORECASE,
+    )
     s = _re.sub(r"\s*\.+$", "", s).strip()
     for pat, rep in (
         (r"\bup\s+to\b", "Hasta"),
@@ -540,11 +782,21 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
         text = repair_mojibake(str(raw))
         text = _re.sub(r"<style[\s\S]*?</style>", " ", text, flags=_re.IGNORECASE)
         text = _re.sub(r"<script[\s\S]*?</script>", " ", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"\.[a-z0-9_-]+(?:\s*\.[a-z0-9_-]+|\s*:not\([^)]*\))*\s*\{[^}]*\}", " ", text, flags=_re.IGNORECASE)
+        text = _re.sub(
+            r"\.[a-z0-9_-]+(?:\s*\.[a-z0-9_-]+|\s*:not\([^)]*\))*\s*\{[^}]*\}",
+            " ",
+            text,
+            flags=_re.IGNORECASE,
+        )
         text = _re.sub(r",null,\{[\s\S]*$", "", text)
         text = _re.sub(r'\{"className":[\s\S]*$', "", text)
         text = _re.sub(r'\\?"children\\?":[\s\S]*$', "", text)
-        text = _re.sub(r"^[\s\S]*?You(?:'ll| will) be redirected back here to continue your work\.\s*", "", text, flags=_re.IGNORECASE)
+        text = _re.sub(
+            r"^[\s\S]*?You(?:'ll| will) be redirected back here to continue your work\.\s*",
+            "",
+            text,
+            flags=_re.IGNORECASE,
+        )
         text = _re.sub(r"^[\s\S]*?Oportunidades encerradas\s*", "", text, flags=_re.IGNORECASE)
         text = _re.sub(r"^[\s\S]*?Help Center\s+Opens new tab\s*", "", text, flags=_re.IGNORECASE)
         text = _re.sub(r"<[^>]+>", " ", text)
@@ -552,8 +804,15 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
         text = _re.sub(r"\bOpportunity status\s*:.*$", "", text, flags=_re.IGNORECASE)
         text = _re.sub(r"\bFunders?\s*:.*$", "", text, flags=_re.IGNORECASE)
         text = _re.sub(r"^\[Cierre desconocido[^\]]*\]\s*", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"\s*Resumen pendiente de contenido suficiente\.?\s*", " ", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"\s*(?:Sin embargo,?\s*)?No se (?:proporcionan|especifican|detallan|incluyen) detalles[^.]*\.?", " ", text, flags=_re.IGNORECASE)
+        text = _re.sub(
+            r"\s*Resumen pendiente de contenido suficiente\.?\s*", " ", text, flags=_re.IGNORECASE
+        )
+        text = _re.sub(
+            r"\s*(?:Sin embargo,?\s*)?No se (?:proporcionan|especifican|detallan|incluyen) detalles[^.]*\.?",
+            " ",
+            text,
+            flags=_re.IGNORECASE,
+        )
         text = _re.sub(r"\s+", " ", text).strip()[:2500]
         if not text or _is_noisy_summary_text(text):
             continue
@@ -574,7 +833,9 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
         longest = max(cleaned_options, key=len)
         if raw_sum_clean and len(primary) >= 40 and not primary.endswith(("…", "...")):
             chosen = primary
-        elif (len(primary) < 120 or primary.endswith(("…", "..."))) and len(longest) > len(primary) + 40:
+        elif (len(primary) < 120 or primary.endswith(("…", "..."))) and len(longest) > len(
+            primary
+        ) + 40:
             chosen = longest
         else:
             chosen = primary
@@ -602,21 +863,25 @@ def export_csv(opportunities: list[Opportunity]) -> str:
         raw_status = getattr(item, "status", "") or ""
         opened = getattr(item, "open_date", None)
         closing = getattr(item, "close_date", None)
-        writer.writerow([
-            _clean_plain_text(getattr(item, "title", "") or ""),
-            _clean_plain_text(getattr(item, "entity", "") or ""),
-            _localize_country_es(getattr(item, "country", "") or ""),
-            _BADGE_LABEL_ES.get(raw_status, raw_status),
-            opened.date().isoformat() if opened else "",
-            closing.date().isoformat() if closing else "",
-            _localize_amount_es(getattr(item, "funding_amount_raw", None) or ""),
-            item.funding_amount_value if getattr(item, "funding_amount_value", None) is not None else "",
-            _clean_summary_text(item, max_len=1200),
-            " | ".join(str(s["label"]) for s in strengths),
-            ", ".join(kws),
-            getattr(item, "official_url", None) or "",
-            getattr(item, "sector", None) or "",
-        ])
+        writer.writerow(
+            [
+                _clean_plain_text(getattr(item, "title", "") or ""),
+                _clean_plain_text(getattr(item, "entity", "") or ""),
+                _localize_country_es(getattr(item, "country", "") or ""),
+                _BADGE_LABEL_ES.get(raw_status, raw_status),
+                opened.date().isoformat() if opened else "",
+                closing.date().isoformat() if closing else "",
+                _localize_amount_es(getattr(item, "funding_amount_raw", None) or ""),
+                item.funding_amount_value
+                if getattr(item, "funding_amount_value", None) is not None
+                else "",
+                _clean_summary_text(item, max_len=1200),
+                " | ".join(str(s["label"]) for s in strengths),
+                ", ".join(kws),
+                getattr(item, "official_url", None) or "",
+                getattr(item, "sector", None) or "",
+            ]
+        )
     return "\ufeff" + output.getvalue()
 
 
@@ -631,11 +896,15 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
     sheet = workbook.active
     assert sheet is not None
     sheet.title = "Convocatorias"
-    sheet.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(fitToPage=True)
+    sheet.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(
+        fitToPage=True
+    )
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToWidth = 1
     sheet.page_setup.fitToHeight = 0
-    sheet.oddFooter.center.text = "Observatorio de Convocatorias \u00b7 IU Colegio Mayor de Antioquia"
+    sheet.oddFooter.center.text = (
+        "Observatorio de Convocatorias \u00b7 IU Colegio Mayor de Antioquia"
+    )
     sheet.oddFooter.right.text = "P\u00e1gina &P de &N"
     last_col = get_column_letter(len(CSV_HEADERS))
     sheet.merge_cells(f"A1:{last_col}1")
@@ -678,21 +947,23 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
             amount_text, amount_val = _localize_amount_es(raw), (val if val is not None else "")
         strengths, kws = _match_colmayor_strengths(item)
         raw_status = getattr(item, "status", "") or ""
-        sheet.append([
-            _clean_plain_text(getattr(item, "title", "") or ""),
-            _clean_plain_text(getattr(item, "entity", "") or ""),
-            _localize_country_es(getattr(item, "country", "") or ""),
-            _BADGE_LABEL_ES.get(raw_status, raw_status),
-            item.open_date.date().isoformat() if getattr(item, "open_date", None) else "",
-            item.close_date.date().isoformat() if getattr(item, "close_date", None) else "",
-            amount_text,
-            amount_val,
-            _clean_summary_text(item, max_len=1200),
-            " | ".join(str(s["label"]) for s in strengths),
-            ", ".join(kws),
-            getattr(item, "official_url", None) or "",
-            getattr(item, "sector", None) or "",
-        ])
+        sheet.append(
+            [
+                _clean_plain_text(getattr(item, "title", "") or ""),
+                _clean_plain_text(getattr(item, "entity", "") or ""),
+                _localize_country_es(getattr(item, "country", "") or ""),
+                _BADGE_LABEL_ES.get(raw_status, raw_status),
+                item.open_date.date().isoformat() if getattr(item, "open_date", None) else "",
+                item.close_date.date().isoformat() if getattr(item, "close_date", None) else "",
+                amount_text,
+                amount_val,
+                _clean_summary_text(item, max_len=1200),
+                " | ".join(str(s["label"]) for s in strengths),
+                ", ".join(kws),
+                getattr(item, "official_url", None) or "",
+                getattr(item, "sector", None) or "",
+            ]
+        )
         row_idx = sheet.max_row
         row_fill = fills.get(getattr(item, "status", ""))
         for cell in sheet[row_idx]:
@@ -729,6 +1000,7 @@ _BRAND_BAR = "#172139"
 _BRAND_FONT = '"Montserrat", "Calibri", "Segoe UI", system-ui, sans-serif'
 
 _LOGO_B64 = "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"
+
 
 def _load_brand_logo() -> tuple[str, str]:
     """Load the transparent Colmayor horizontal lockup (or shield fallback) for the membrete."""
@@ -943,7 +1215,7 @@ def _dense_table_html(items: list) -> str:
     return (
         '<div class="dense-wrap"><table class="dense-table">'
         "<thead><tr><th>Convocatoria</th><th>Pa&iacute;s</th><th>Cierre</th><th>Monto</th></tr></thead>"
-        f"<tbody>{rows or '<tr><td colspan=\"4\">Sin registros.</td></tr>'}</tbody></table>{note}</div>"
+        f"<tbody>{rows or '<tr><td colspan="4">Sin registros.</td></tr>'}</tbody></table>{note}</div>"
     )
 
 
@@ -953,6 +1225,7 @@ def _op_backlog_html(unvalidated: list) -> str:
         return ""
     from collections import Counter as _Counter
     from urllib.parse import urlparse as _up2
+
     def _short_link(u: str) -> str:
         try:
             parts = _up2(u)
@@ -964,6 +1237,7 @@ def _op_backlog_html(unvalidated: list) -> str:
             return f"{net}/…/{tail}" if tail else net
         except Exception:
             return "enlace"
+
     top = _Counter(
         repair_mojibake(getattr(i, "entity", "") or "Sin entidad") for i in unvalidated
     ).most_common(5)
@@ -987,7 +1261,7 @@ def _op_backlog_html(unvalidated: list) -> str:
         f'<span class="count">{len(unvalidated)} registros</span></h2>'
         f'<p class="section__subtitle" style="margin:0 0 12px;color:var(--muted);font-size:12px;">Top fuentes: {top_txt}</p>'
         f'<div class="dense-wrap"><table class="annex-table editorial-table">'
-        f"<thead><tr><th style=\"width:52%;\">Convocatoria</th><th style=\"width:28%;\">Entidad</th><th style=\"width:20%;\">Enlace</th></tr></thead>"
+        f'<thead><tr><th style="width:52%;">Convocatoria</th><th style="width:28%;">Entidad</th><th style="width:20%;">Enlace</th></tr></thead>'
         f"<tbody>{rows}</tbody></table></div></section>"
     )
 
@@ -1207,7 +1481,9 @@ table.editorial-table tr:hover td { background: #EFF6F6; }
 @media print{.print-cover{display:block;page-break-after:always}.print-cover .cover-inner{background:var(--brandbar);color:#fff;border-radius:16px;padding:56px 40px;text-align:center}.print-url{display:block;font-size:.7rem;color:#52617a;margin-top:6px;word-break:break-all}.toc{grid-template-columns:1fr}}"""
 
 
-def generate_report_html_by_sector(title: str, organization: object, opportunities: list[Opportunity]) -> str:
+def generate_report_html_by_sector(
+    title: str, organization: object, opportunities: list[Opportunity]
+) -> str:
     """Alias of :func:`generate_report_html` (sector grouping is built in)."""
     return generate_report_html(title, organization, opportunities)
 
@@ -1228,7 +1504,14 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             k_close = opp.close_date.date().isoformat() if getattr(opp, "close_date", None) else ""
             key = (k_title, k_entity, k_close)
             richness = (
-                (4 if (getattr(opp, "funding_amount_raw", None) or getattr(opp, "funding_amount_value", None) is not None) else 0)
+                (
+                    4
+                    if (
+                        getattr(opp, "funding_amount_raw", None)
+                        or getattr(opp, "funding_amount_value", None) is not None
+                    )
+                    else 0
+                )
                 + (2 if getattr(opp, "open_date", None) else 0)
                 + (1 if getattr(opp, "sector", None) else 0)
                 + min(len((getattr(opp, "summary", "") or "").strip()), 200) // 50
@@ -1242,17 +1525,31 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
 
     total = len(opportunities)
     open_count = sum(1 for item in opportunities if item.status == OpportunityStatus.open.value)
-    closing_soon_count = sum(1 for item in opportunities if item.status == OpportunityStatus.closing_soon.value)
+    closing_soon_count = sum(
+        1 for item in opportunities if item.status == OpportunityStatus.closing_soon.value
+    )
     closed_count = sum(1 for item in opportunities if item.status == OpportunityStatus.closed.value)
-    unknown_count = sum(1 for item in opportunities if item.status == OpportunityStatus.unknown.value)
+    unknown_count = sum(
+        1 for item in opportunities if item.status == OpportunityStatus.unknown.value
+    )
     with_source = sum(1 for item in opportunities if item.source_id)
-    with_summary = sum(1 for item in opportunities if (item.summary or "").strip() or (item.description or "").strip())
+    with_summary = sum(
+        1
+        for item in opportunities
+        if (item.summary or "").strip() or (item.description or "").strip()
+    )
     with_amount = sum(
         1
         for item in opportunities
         if (
-            (_localize_amount_es(getattr(item, "funding_amount_raw", None)) and len(_localize_amount_es(getattr(item, "funding_amount_raw", None))) <= 60)
-            or (getattr(item, "funding_amount_value", None) is not None and float(item.funding_amount_value) > 0)
+            (
+                _localize_amount_es(getattr(item, "funding_amount_raw", None))
+                and len(_localize_amount_es(getattr(item, "funding_amount_raw", None))) <= 60
+            )
+            or (
+                getattr(item, "funding_amount_value", None) is not None
+                and float(item.funding_amount_value) > 0
+            )
         )
     )
     with_date = sum(1 for item in opportunities if item.close_date)
@@ -1275,16 +1572,47 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
     _urgent, _rest, _unvalidated = _partition_operational(opportunities, _op_today_val)
     _is_compact = total > _OP_COMPACT_THRESHOLD
     if _is_compact:
+
         def _relevance_key(item: Opportunity):
             strengths, _ = _match_colmayor_strengths(item)
-            has_amt = 1 if ((getattr(item, "funding_amount_raw", None) or "").strip() or getattr(item, "funding_amount_value", None) is not None) else 0
+            has_amt = (
+                1
+                if (
+                    (getattr(item, "funding_amount_raw", None) or "").strip()
+                    or getattr(item, "funding_amount_value", None) is not None
+                )
+                else 0
+            )
             has_open = 1 if getattr(item, "open_date", None) else 0
             low_title = (getattr(item, "title", "") or "").lower()
             low_sum = (getattr(item, "summary", "") or "").lower()
-            is_proc = 1 if ("eu procurement notice" in low_sum or any(w in low_title for w in ("rfq", "invitation to bid", "request for quotation", "request for eoi"))) else 0
+            is_proc = (
+                1
+                if (
+                    "eu procurement notice" in low_sum
+                    or any(
+                        w in low_title
+                        for w in (
+                            "rfq",
+                            "invitation to bid",
+                            "request for quotation",
+                            "request for eoi",
+                        )
+                    )
+                )
+                else 0
+            )
             days = _days_to_close(item, _op_today_val)
             day_rank = days if (days is not None and days >= 0) else 10_000
-            return (is_proc, 0 if strengths else 1, -has_amt, -has_open, day_rank, str(getattr(item, "title", "")))
+            return (
+                is_proc,
+                0 if strengths else 1,
+                -has_amt,
+                -has_open,
+                day_rank,
+                str(getattr(item, "title", "")),
+            )
+
         _urgent.sort(key=_relevance_key)
         _rest.sort(key=_relevance_key)
     _op_bar = _op_bar_html(len(_urgent), total - len(_unvalidated), len(_unvalidated), total)
@@ -1325,7 +1653,9 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
     def _link_for(item: Opportunity) -> str:
         return item.official_url or item.application_url or "#"
 
-    from app.services.validation import is_public_http_url  # lazy: avoid heavy import at module level
+    from app.services.validation import (
+        is_public_http_url,
+    )  # lazy: avoid heavy import at module level
 
     def _rich_summary(item: Opportunity) -> str:
         """Return complete clean summary text using the shared cleaner."""
@@ -1368,37 +1698,42 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         body_text = _rich_summary(item)
         has_summary = bool(body_text)
         has_close = bool(item.close_date)
-        entity_str = safe_escape(repair_mojibake(item.entity or ''))
-        domain_str = ''
+        entity_str = safe_escape(repair_mojibake(item.entity or ""))
+        domain_str = ""
         url = _link_for(item)
-        if url and url != '#':
+        if url and url != "#":
             try:
                 from urllib.parse import urlparse as _up
-                domain_str = _up(url).netloc.replace('www.', '')
+
+                domain_str = _up(url).netloc.replace("www.", "")
             except Exception:
                 pass
         chips, _ = _strength_tags_html(item)
-        show_domain = (not has_summary) and domain_str and (not entity_str or entity_str in ('Findeter', 'Universidad de los Andes'))
-        _status_key = item.status or 'unknown'
-        _badge_label = _BADGE_LABEL_ES.get(_status_key, _status_key.replace('_', ' '))
-        _title_esc = safe_escape(repair_mojibake(item.title or 'Sin t\u00edtulo'))
-        _title_attr = _title_esc.replace('"', '&quot;')
-        _body_attr = safe_escape(body_text).replace('"', '&quot;') if has_summary else ''
-        _close_txt = item.close_date.date().isoformat() if has_close else '\u2014'
-        _amount_txt = _display_amount(item) or 'No disponible'
+        show_domain = (
+            (not has_summary)
+            and domain_str
+            and (not entity_str or entity_str in ("Findeter", "Universidad de los Andes"))
+        )
+        _status_key = item.status or "unknown"
+        _badge_label = _BADGE_LABEL_ES.get(_status_key, _status_key.replace("_", " "))
+        _title_esc = safe_escape(repair_mojibake(item.title or "Sin t\u00edtulo"))
+        _title_attr = _title_esc.replace('"', "&quot;")
+        _body_attr = safe_escape(body_text).replace('"', "&quot;") if has_summary else ""
+        _close_txt = item.close_date.date().isoformat() if has_close else "\u2014"
+        _amount_txt = _display_amount(item) or "No disponible"
         return f"""
-        <article class="story-card{' story-card--compact' if not has_summary else ''}">
+        <article class="story-card{" story-card--compact" if not has_summary else ""}">
           <div class="story-card__top">
             <span class="badge badge--{safe_escape(_status_key)}">{safe_escape(_badge_label)}</span>
-            <span class="story-card__country">{safe_escape(_localize_country_es(item.country or ''))}</span>
+            <span class="story-card__country">{safe_escape(_localize_country_es(item.country or ""))}</span>
           </div>
-          <h3 class="story-card__title" title="{_title_attr}">{f'<a href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">{_title_esc}</a>' if url != '#' else _title_esc}</h3>
-          {f'<p class="story-card__body" title="{_body_attr}">{safe_escape(body_text)}</p>' if has_summary else ''}
+          <h3 class="story-card__title" title="{_title_attr}">{f'<a href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">{_title_esc}</a>' if url != "#" else _title_esc}</h3>
+          {f'<p class="story-card__body" title="{_body_attr}">{safe_escape(body_text)}</p>' if has_summary else ""}
           {chips}
           <div class="story-card__foot">
           <div class="story-card__meta-grid">
             <div class="story-card__metaitem" title="{entity_str}">
-              <span class="story-card__label">{'Fuente' if show_domain else 'Entidad'}</span>
+              <span class="story-card__label">{"Fuente" if show_domain else "Entidad"}</span>
               <span class="story-card__value">{entity_str if not show_domain else domain_str}</span>
             </div>
             <div class="story-card__metaitem" title="{safe_escape(_close_txt)}">
@@ -1411,10 +1746,10 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             </div>
           </div>
           <div class="story-card__actions">
-            {f'<a class="btn" href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">Ver convocatoria</a>' if url != '#' else ''}
-            {f'<a class="btn btn--outline" href="{safe_escape(item.application_url)}" target="_blank" rel="noopener noreferrer">Postular</a>' if item.application_url and is_public_http_url(item.application_url) and item.application_url != url else ''}
+            {f'<a class="btn" href="{safe_escape(url)}" target="_blank" rel="noopener noreferrer">Ver convocatoria</a>' if url != "#" else ""}
+            {f'<a class="btn btn--outline" href="{safe_escape(item.application_url)}" target="_blank" rel="noopener noreferrer">Postular</a>' if item.application_url and is_public_http_url(item.application_url) and item.application_url != url else ""}
           </div>
-          {f'<div class="print-url"><strong>Enlace oficial:</strong> {safe_escape(url)}</div>' if url != '#' else ''}
+          {f'<div class="print-url"><strong>Enlace oficial:</strong> {safe_escape(url)}</div>' if url != "#" else ""}
           </div>
         </article>
         """
@@ -1424,7 +1759,9 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         cards_html: list[str] = []
         for _card_idx, item in enumerate(items):
             url = _link_for(item)
-            _entity_plain = _clean_plain_text(getattr(item, "entity", "") or "") or "Entidad no identificada"
+            _entity_plain = (
+                _clean_plain_text(getattr(item, "entity", "") or "") or "Entidad no identificada"
+            )
             _country_plain = _localize_country_es(getattr(item, "country", "") or "Global")
             entity_str = safe_escape(_entity_plain)
             country_str = safe_escape(_country_plain)
@@ -1447,14 +1784,21 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             _open = getattr(item, "open_date", None)
             _open_txt = _open.strftime("%d/%m/%Y") if _open else "Según publicación oficial"
             _close = getattr(item, "close_date", None)
-            _close_txt = _close.strftime("%d/%m/%Y") if _close else "Ventanilla abierta / consultar enlace"
+            _close_txt = (
+                _close.strftime("%d/%m/%Y") if _close else "Ventanilla abierta / consultar enlace"
+            )
             _amount_val = _display_amount(item)
-            _raw_amt_low = _clean_plain_text(getattr(item, "funding_amount_raw", None) or "").lower()
+            _raw_amt_low = _clean_plain_text(
+                getattr(item, "funding_amount_raw", None) or ""
+            ).lower()
             _title_low = _clean_plain_text(_title_raw).lower()
             _ent_low = _clean_plain_text(getattr(item, "entity", "") or "").lower()
             if _amount_val:
                 _amount_txt = _amount_val
-            elif "$0" in _raw_amt_low or any(w in _title_low for w in ("hackathon", "curso", "course", "certificat", "sparkathon", "challenge")):
+            elif "$0" in _raw_amt_low or any(
+                w in _title_low
+                for w in ("hackathon", "curso", "course", "certificat", "sparkathon", "challenge")
+            ):
                 _amount_txt = "No monetario / Reconocimiento"
             elif "fapesp" in _ent_low:
                 _amount_txt = "Según tabla oficial FAPESP"
@@ -1470,7 +1814,11 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             _days_val = str(_days_raw) if _days_raw is not None else "999999"
             _raw_fval = getattr(item, "funding_amount_value", None)
             try:
-                _amt_sort_val = float(_raw_fval) if (_raw_fval is not None and float(_raw_fval) > 0) else (1.0 if _amount_val else 0.0)
+                _amt_sort_val = (
+                    float(_raw_fval)
+                    if (_raw_fval is not None and float(_raw_fval) > 0)
+                    else (1.0 if _amount_val else 0.0)
+                )
             except (TypeError, ValueError):
                 _amt_sort_val = 1.0 if _amount_val else 0.0
             _elig_list = [
@@ -1481,14 +1829,24 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             _req_list = [
                 _clean_plain_text(str(x))
                 for x in (getattr(item, "requirements", None) or [])
-                if _clean_plain_text(str(x)) and _clean_plain_text(str(x)).lower() not in ("mandatory requirements", "requirements", "requisitos")
+                if _clean_plain_text(str(x))
+                and _clean_plain_text(str(x)).lower()
+                not in ("mandatory requirements", "requirements", "requisitos")
             ]
             _detail_parts: list[str] = []
             if _elig_list:
-                _detail_parts.append(f'<div><strong>Elegibilidad:</strong> {safe_escape("; ".join(_elig_list[:2]))}</div>')
+                _detail_parts.append(
+                    f"<div><strong>Elegibilidad:</strong> {safe_escape('; '.join(_elig_list[:2]))}</div>"
+                )
             if _req_list:
-                _detail_parts.append(f'<div><strong>Requisitos:</strong> {safe_escape("; ".join(_req_list[:2]))}</div>')
-            _details_html = f'<div class="opp-card__details">{"".join(_detail_parts)}</div>' if _detail_parts else ""
+                _detail_parts.append(
+                    f"<div><strong>Requisitos:</strong> {safe_escape('; '.join(_req_list[:2]))}</div>"
+                )
+            _details_html = (
+                f'<div class="opp-card__details">{"".join(_detail_parts)}</div>'
+                if _detail_parts
+                else ""
+            )
             _actions = []
             if url != "#":
                 _actions.append(
@@ -1505,14 +1863,16 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
                 if url != "#"
                 else ""
             )
-            _topics_blob = " ".join(_clean_plain_text(str(t)) for t in (getattr(item, "topics", None) or []))
+            _topics_blob = " ".join(
+                _clean_plain_text(str(t)) for t in (getattr(item, "topics", None) or [])
+            )
             _search_blob = _fold_accents(
                 f"{_clean_plain_text(_title_raw)} {_entity_plain} {_country_plain} "
                 f"{body_text} {_sector_txt} {' '.join(_elig_list)} {' '.join(_req_list)} {_topics_blob}"
             )[:900]
             _title_fold = _fold_accents(_clean_plain_text(_title_raw))[:140]
             cards_html.append(
-                f"""<div class="opp-card opp-row{' opp-card--urgent' if _is_urgent_card else ''}" data-strengths="{safe_escape(' '.join(_strength_keys))}" data-has-amount="{_has_amount}" data-has-close="{_has_close}" data-country="{safe_escape(_country_plain)}" data-sector="{safe_escape(_sector_key)}" data-entity="{safe_escape(_entity_plain)}" data-status="{safe_escape(_status_key)}" data-urgent="{'1' if _is_urgent_card else '0'}" data-days="{_days_val}" data-amount-val="{_amt_sort_val:.2f}" data-title="{safe_escape(_title_fold)}" data-orig-idx="{_card_idx}" data-search="{safe_escape(_search_blob).replace(chr(34), '&quot;')}">
+                f"""<div class="opp-card opp-row{" opp-card--urgent" if _is_urgent_card else ""}" data-strengths="{safe_escape(" ".join(_strength_keys))}" data-has-amount="{_has_amount}" data-has-close="{_has_close}" data-country="{safe_escape(_country_plain)}" data-sector="{safe_escape(_sector_key)}" data-entity="{safe_escape(_entity_plain)}" data-status="{safe_escape(_status_key)}" data-urgent="{"1" if _is_urgent_card else "0"}" data-days="{_days_val}" data-amount-val="{_amt_sort_val:.2f}" data-title="{safe_escape(_title_fold)}" data-orig-idx="{_card_idx}" data-search="{safe_escape(_search_blob).replace(chr(34), "&quot;")}">
           <div class="opp-card__header">
             <div class="opp-card__heading">
               <span class="opp-title">{_title_link}</span>
@@ -1575,7 +1935,11 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             summary_bits.append("Top montos: " + ", ".join(safe_escape(a) for a in top_amounts))
         if dates:
             summary_bits.append("Pr\u00f3ximos cierres: " + ", ".join(dates))
-        summary = f'<p class="sector-group__meta">{" &middot; ".join(summary_bits)}</p>' if summary_bits else ""
+        summary = (
+            f'<p class="sector-group__meta">{" &middot; ".join(summary_bits)}</p>'
+            if summary_bits
+            else ""
+        )
         if _is_compact:
             return f"""<section class="sector-group" data-sector="{safe_escape(sector)}">
       <h2 class="section-title">
@@ -1606,7 +1970,9 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         if _is_compact:
             _dense_groups: dict[str, list[Opportunity]] = {}
             for item in _rest:
-                _dense_groups.setdefault(_canonical_sector(_sector_of(item) or "otros"), []).append(item)
+                _dense_groups.setdefault(_canonical_sector(_sector_of(item) or "otros"), []).append(
+                    item
+                )
             _dense_sections = []
             for _sec in sorted(_dense_groups, key=_sector_order_key):
                 _items = _dense_groups[_sec]
@@ -1660,7 +2026,9 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             f"{len(_rest)} clasificadas y {len(_unvalidated)} sin validar en anexo."
         )
         _dest_title = "Priorizadas \u2014 acci\u00f3n inmediata"
-        _dest_sub = "Convocatorias con cierre pr\u00f3ximo o prioridad operativa en formato editorial."
+        _dest_sub = (
+            "Convocatorias con cierre pr\u00f3ximo o prioridad operativa en formato editorial."
+        )
         _todas_sub = f"{len(_rest)} validadas en tabla institucional"
         _featured_grid = _editorial_table_html(featured)
     else:
@@ -1687,8 +2055,14 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         f"Consolidado oficial de fondos, subvenciones y oportunidades competitivas vigentes para {safe_escape(org_name)}. "
         f"Generado: {cover_date} (hora de Bogot&aacute;) &middot; {total} oportunidades identificadas.{_hero_extra}"
     )
-    country_rows = "\n".join(f"<tr><td>{safe_escape(country)}</td><td><strong>{count}</strong></td></tr>" for country, count in top_countries)
-    category_rows = "\n".join(f"<tr><td>{safe_escape(category)}</td><td><strong>{count}</strong></td></tr>" for category, count in top_categories)
+    country_rows = "\n".join(
+        f"<tr><td>{safe_escape(country)}</td><td><strong>{count}</strong></td></tr>"
+        for country, count in top_countries
+    )
+    category_rows = "\n".join(
+        f"<tr><td>{safe_escape(category)}</td><td><strong>{count}</strong></td></tr>"
+        for category, count in top_categories
+    )
     _strength_counts: dict[str, int] = {str(s["key"]): 0 for s in _COLMAYOR_STRENGTHS}
     for _item in opportunities:
         _ms, _ = _match_colmayor_strengths(_item)
@@ -1698,7 +2072,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
     _strength_rows = "\n".join(
         f'<tr><td><span class="cm-tag" style="background:{s["bg"]};color:{s["fg"]};border-color:{s["border"]};">{safe_escape(str(s["label"]))}</span>'
         f' <span style="font-size:11px;color:#64748b;">({safe_escape(str(s["faculty"]))})</span></td>'
-        f'<td><strong>{_strength_counts.get(str(s["key"]), 0)}</strong></td></tr>'
+        f"<td><strong>{_strength_counts.get(str(s['key']), 0)}</strong></td></tr>"
         for s in _COLMAYOR_STRENGTHS
     )
     if _is_compact:
@@ -1736,7 +2110,9 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         )
         _sector_opts = "".join(
             f'<option value="{safe_escape(sec)}">{safe_escape(sec.capitalize())} ({cnt})</option>'
-            for sec, cnt in sorted(_all_sector_counts.items(), key=lambda x: _sector_order_key(x[0]))
+            for sec, cnt in sorted(
+                _all_sector_counts.items(), key=lambda x: _sector_order_key(x[0])
+            )
         )
         _entity_opts = "".join(
             f'<option value="{safe_escape(ent)}">{safe_escape(ent)} ({cnt})</option>'
@@ -1744,7 +2120,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         )
         _strength_pills = "".join(
             f'<button type="button" class="filter-btn" data-filter="strength:{s["key"]}">'
-            f'{safe_escape(str(s["label"]))} ({_strength_counts.get(str(s["key"]), 0)})</button>'
+            f"{safe_escape(str(s['label']))} ({_strength_counts.get(str(s['key']), 0)})</button>"
             for s in _COLMAYOR_STRENGTHS
             if _strength_counts.get(str(s["key"]), 0) > 0
         )
@@ -1755,7 +2131,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             f'<input type="search" id="cm-filter-search" class="filter-bar__search" placeholder="Buscar por t\u00edtulo, entidad, pa\u00eds, tema, elegibilidad o requisito..." aria-label="Buscar convocatorias" />'
             f'<span class="filter-bar__count" id="cm-filter-count">Mostrando todas ({total})</span>'
             f'<button type="button" id="cm-filter-reset" class="filter-reset-btn is-hidden">Limpiar filtros</button>'
-            f'</div>'
+            f"</div>"
             f'<div class="filter-bar__controls">'
             f'<div class="filter-field"><label for="cm-filter-country">Pa\u00eds</label>'
             f'<select id="cm-filter-country" class="filter-select"><option value="">Todos los pa\u00edses ({total})</option>{_country_opts}</select></div>'
@@ -1770,7 +2146,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             f'<option value="days60">Cierra en &le; 60 d\u00edas ({_cnt_days60})</option>'
             f'<option value="gt15">Abiertas (&gt; 15 d\u00edas) ({_cnt_gt15})</option>'
             f'<option value="nodate">Ventanilla abierta / Sin fecha fija ({_cnt_nodate})</option>'
-            f'</select></div>'
+            f"</select></div>"
             f'<div class="filter-field"><label for="cm-filter-entity">Entidad convocante</label>'
             f'<select id="cm-filter-entity" class="filter-select"><option value="">Todas las entidades ({len(_all_entity_counts)})</option>{_entity_opts}</select></div>'
             f'<div class="filter-field"><label for="cm-filter-sort">Ordenar por</label>'
@@ -1780,23 +2156,23 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             f'<option value="close_desc">Cierre m\u00e1s lejano</option>'
             f'<option value="amount_desc">Mayor monto registrado</option>'
             f'<option value="title_asc">T\u00edtulo (A\u2013Z)</option>'
-            f'</select></div>'
-            f'</div>'
+            f"</select></div>"
+            f"</div>"
             f'<div class="filter-bar__pills">'
             f'<button type="button" class="filter-btn is-active" data-filter="all">Todas ({total})</button>'
             f'<button type="button" class="filter-btn" data-filter="urgent">Urgentes &le;15d ({len(_urgent)})</button>'
             f'<button type="button" class="filter-btn" data-filter="amount">Con monto ({with_amount})</button>'
             f'<button type="button" class="filter-btn" data-filter="close">Con cierre ({with_date})</button>'
-            f'{_strength_pills}'
-            f'</div>'
+            f"{_strength_pills}"
+            f"</div>"
             f'<div class="filter-bar__active is-hidden" id="cm-active-filters" aria-live="polite"></div>'
-            f'</div>'
+            f"</div>"
         )
         _empty_state = (
             '<div id="cm-empty-state" class="empty-filter-state is-hidden" role="status">'
-            '<p>No se encontraron convocatorias que coincidan con los filtros seleccionados.</p>'
+            "<p>No se encontraron convocatorias que coincidan con los filtros seleccionados.</p>"
             '<button type="button" id="cm-empty-reset" class="btn btn--primary">Restablecer todos los filtros</button>'
-            '</div>'
+            "</div>"
         )
     else:
         _filter_bar = ""
@@ -2536,11 +2912,11 @@ async def _render_pdf_with_playwright(html: str) -> bytes:
                 format="A4",
                 print_background=True,
                 display_header_footer=True,
-                header_template='<span></span>',
+                header_template="<span></span>",
                 footer_template=(
                     '<div style="width:100%;font-size:8px;font-family:Montserrat,Calibri,sans-serif;'
                     'color:#52617a;padding:0 14mm;display:flex;justify-content:space-between;">'
-                    '<span>Observatorio de Convocatorias &middot; IU Colegio Mayor de Antioquia</span>'
+                    "<span>Observatorio de Convocatorias &middot; IU Colegio Mayor de Antioquia</span>"
                     '<span>P&aacute;gina <span class="pageNumber"></span> de <span class="totalPages"></span></span>'
                     "</div>"
                 ),
@@ -2572,7 +2948,10 @@ def export_pdf(title: str, organization: object, opportunities: list[Opportunity
         Paragraph(f"Generado: {format_bogota(now_bogota())} (hora de Bogotá)", styles["Normal"]),
         Spacer(1, 16),
         Paragraph("Resumen ejecutivo", styles["Heading2"]),
-        Paragraph(f"Se identificaron {len(opportunities)} oportunidades para revisión institucional.", styles["BodyText"]),
+        Paragraph(
+            f"Se identificaron {len(opportunities)} oportunidades para revisión institucional.",
+            styles["BodyText"],
+        ),
         Spacer(1, 12),
         Paragraph("Convocatorias", styles["Heading2"]),
     ]
@@ -2586,7 +2965,9 @@ def export_pdf(title: str, organization: object, opportunities: list[Opportunity
         if _clean_sum:
             _detail_lines.append(f"Resumen: {safe_escape(repair_mojibake(_clean_sum))}")
         if _tags_txt or _kw_txt:
-            _detail_lines.append(f"<i>{safe_escape(' · '.join(p for p in [_tags_txt, _kw_txt] if p))}</i>")
+            _detail_lines.append(
+                f"<i>{safe_escape(' · '.join(p for p in [_tags_txt, _kw_txt] if p))}</i>"
+            )
         _open_str = item.open_date.date().isoformat() if item.open_date else "No especificada"
         _close_str = item.close_date.date().isoformat() if item.close_date else "Sin fecha"
         _amt_str = _localize_amount_es(item.funding_amount_raw or "") or (

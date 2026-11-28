@@ -903,15 +903,27 @@ AXIS_ENUM = {"docencia", "investigacion", "extension", "internacionalizacion", "
 # ── Faculty LLM rerank LRU cache (T6) ─────────────────────────────────────
 _FACULTY_LLM_CACHE: dict[str, dict] = {}
 _FACULTY_LLM_ORDER: list[str] = []
+_FACULTY_LLM_COOLDOWN: dict[tuple[str, str], float] = {}
+
+GROQ_FACULTY_FALLBACK_MODELS: tuple[str, ...] = (
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+)
 
 
 def _faculty_llm_cache_key(text: str) -> str:
     return hashlib.sha256(text[:8000].encode("utf-8")).hexdigest()
 
 
+def clear_faculty_llm_cooldowns() -> None:
+    _FACULTY_LLM_COOLDOWN.clear()
+
+
 def clear_faculty_llm_cache() -> None:
     _FACULTY_LLM_CACHE.clear()
     _FACULTY_LLM_ORDER.clear()
+    clear_faculty_llm_cooldowns()
 
 
 def _faculty_llm_cache_get(key: str) -> dict | None:
@@ -1024,7 +1036,15 @@ async def _call_faculty_llm(text: str) -> dict | None:
         endpoints.append((settings.gemini_api_base, gemini_key, "gemini-3.5-flash-lite"))
     provider = effective_llm_provider(settings.llm_provider)
     if provider != "local" and settings.llm_api_key:
-        endpoints.append((settings.llm_api_base, settings.llm_api_key, settings.chat_model or settings.llm_model))
+        primary_model = settings.chat_model or settings.llm_model
+        seen_models: set[str] = set()
+        candidate_models = [primary_model]
+        if provider == "groq":
+            candidate_models.extend(GROQ_FACULTY_FALLBACK_MODELS)
+        for m in candidate_models:
+            if m and m not in seen_models:
+                seen_models.add(m)
+                endpoints.append((settings.llm_api_base, settings.llm_api_key, m))
     if not endpoints:
         return None
 
@@ -1046,17 +1066,22 @@ async def _call_faculty_llm(text: str) -> dict | None:
     )
     client = await http_client()
     for api_base, api_key, model_name in endpoints:
-        payload = {
-            "model": model_name,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": text[:1800]},
-            ],
-            "temperature": 0.1,
-            "max_tokens": 256,
-            "response_format": {"type": "json_object"},
-        }
-        for attempt in range(1, 4):
+        cooldown_key = (api_base, model_name)
+        if _FACULTY_LLM_COOLDOWN.get(cooldown_key, 0.0) > time.monotonic():
+            continue
+        use_json_format = True
+        for attempt in range(1, 3):
+            payload: dict[str, Any] = {
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": text[:1800]},
+                ],
+                "temperature": 0.1,
+                "max_tokens": 256,
+            }
+            if use_json_format:
+                payload["response_format"] = {"type": "json_object"}
             try:
                 response = await client.post(
                     f"{api_base.rstrip('/')}/chat/completions",
@@ -1066,14 +1091,31 @@ async def _call_faculty_llm(text: str) -> dict | None:
                 )
             except httpx.HTTPError:
                 break
-            if getattr(response, "status_code", None) == 429 and attempt < 3:
-                retry_after = response.headers.get("retry-after")
-                try:
-                    delay = float(retry_after) if retry_after else float(2 * attempt)
-                except ValueError:
-                    delay = float(2 * attempt)
-                await asyncio.sleep(max(1.0, min(delay, 10.0)))
+            status_code = getattr(response, "status_code", None)
+            try:
+                body_lower = (getattr(response, "text", "") or "").lower()
+            except Exception:
+                body_lower = ""
+            if status_code == 400 and use_json_format and "response_format" in body_lower and attempt == 1:
+                use_json_format = False
                 continue
+            if status_code == 429:
+                if any(
+                    marker in body_lower
+                    for marker in ("quota", "tokens per day", "tpd", "exceeded your current quota")
+                ):
+                    _FACULTY_LLM_COOLDOWN[cooldown_key] = time.monotonic() + 600.0
+                    break
+                if attempt == 1:
+                    retry_after = response.headers.get("retry-after")
+                    try:
+                        delay = float(retry_after) if retry_after else 2.0
+                    except ValueError:
+                        delay = 2.0
+                    await asyncio.sleep(max(0.5, min(delay, 5.0)))
+                    continue
+                _FACULTY_LLM_COOLDOWN[cooldown_key] = time.monotonic() + 60.0
+                break
             try:
                 response.raise_for_status()
             except httpx.HTTPError:

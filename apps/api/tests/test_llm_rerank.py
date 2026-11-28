@@ -417,3 +417,319 @@ async def test_faculty_llm_result_coerces_string_reasons():
         res = await classify_faculty_llm("Convocatoria de educacion superior unica en string")
     assert res is not None
     assert res["reasons"] == ["Red de educacion superior"]
+
+
+@pytest.mark.asyncio
+async def test_llm_rerank_rescues_confirmed_borderline_grant_while_rejecting_procurement(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """P1>=0.52 + LLM confirmed fit (0.48) is accepted; procurement (0.15) is still rejected."""
+    from app.core.config import get_settings
+    from app.models import Faculty, OpportunityAxisMatch, OpportunityEmbedding
+    from app.services.matching import match_opportunity
+
+    _org_id()
+    monkeypatch.setenv("LLM_CLASSIFICATION_ENABLED", "true")
+    monkeypatch.setenv("AXIS_MATCH_THRESHOLD", "0.52")
+    get_settings.cache_clear()
+
+    db = _get_db()
+    saved_profiles: list[tuple[str, object, float | None]] = []
+    try:
+        f2 = db.scalar(select(Faculty).where(Faculty.key == "F2"))
+        assert f2 is not None
+        profiles = list(db.scalars(select(FacultyProfile)))
+        f2_prof = next(p for p in profiles if p.faculty_id == f2.id)
+
+        dims = len(f2_prof.embedding or []) or 1024
+        opp_vec = [0.0] * dims
+        opp_vec[0] = 1.0
+        prof_vec = [0.0] * dims
+        prof_vec[0] = 0.53
+        prof_vec[1] = 0.847998
+
+        for p in profiles:
+            saved_profiles.append((p.id, p.embedding, p.threshold))
+            p.threshold = 0.52
+            if p.id == f2_prof.id:
+                p.embedding = prof_vec
+            else:
+                other = [0.0] * dims
+                other[2] = 1.0
+                p.embedding = other
+
+        grant_opp = Opportunity(
+            organization_id=_org_id(),
+            title="UKRI International Placement Scheme",
+            entity="UKRI",
+            country="United Kingdom",
+            categories=["research"],
+            topics=["climate"],
+            description="Research mobility fellowship for universities",
+            summary="Academic research fellowship",
+            raw_text="research fellowship university",
+            slug="test-llm-rescue-borderline-grant",
+        )
+        proc_opp = Opportunity(
+            organization_id=_org_id(),
+            title="Municipal construction equipment tender",
+            entity="TED",
+            country="Spain",
+            categories=["procurement"],
+            topics=["construction"],
+            description="Public tender for heavy machinery supply contract",
+            summary="Commercial tender",
+            raw_text="procurement supply contract",
+            slug="test-llm-reject-low-procurement-015",
+        )
+        db.add_all([grant_opp, proc_opp])
+        db.flush()
+        db.add_all(
+            [
+                OpportunityEmbedding(
+                    opportunity_id=grant_opp.id,
+                    organization_id=grant_opp.organization_id,
+                    source_text="academic research fellowship",
+                    embedding=opp_vec,
+                    model_version="test-rescue-grant",
+                ),
+                OpportunityEmbedding(
+                    opportunity_id=proc_opp.id,
+                    organization_id=proc_opp.organization_id,
+                    source_text="commercial procurement tender",
+                    embedding=opp_vec,
+                    model_version="test-reject-proc-015",
+                ),
+            ]
+        )
+        db.commit()
+
+        with patch(
+            "app.core.ai.classify_faculty_llm",
+            new=AsyncMock(
+                return_value={
+                    "faculty": "F2",
+                    "axis": "internacionalizacion",
+                    "llm_score": 0.48,
+                    "reasons": ["international academic fellowship"],
+                }
+            ),
+        ):
+            grant_matches = await match_opportunity(db, grant_opp.id)
+            db.commit()
+
+        assert len(grant_matches) == 1
+        assert grant_matches[0].faculty_id == f2.id
+        assert abs(grant_matches[0].final_score - round(0.5 * 0.53 + 0.5 * 0.48, 4)) < 0.001
+
+        with patch(
+            "app.core.ai.classify_faculty_llm",
+            new=AsyncMock(
+                return_value={
+                    "faculty": "F2",
+                    "axis": "extension",
+                    "llm_score": 0.15,
+                    "reasons": ["licitacion comercial"],
+                }
+            ),
+        ):
+            proc_matches = await match_opportunity(db, proc_opp.id)
+            db.commit()
+
+        assert proc_matches == []
+        persisted_proc = db.scalar(
+            select(OpportunityAxisMatch).where(OpportunityAxisMatch.opportunity_id == proc_opp.id)
+        )
+        assert persisted_proc is None
+    finally:
+        for pid, emb, thr in saved_profiles:
+            prof = db.get(FacultyProfile, pid)
+            if prof is not None:
+                prof.embedding = emb
+                prof.threshold = thr
+        db.commit()
+        db.close()
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_procurement_guard_blocks_tenders_when_llm_unavailable_or_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """When LLM returns None (429) or skip_llm=True, procurement is rejected while grants pass."""
+    from app.core.config import get_settings
+    from app.models import Faculty, OpportunityAxisMatch, OpportunityEmbedding, Source
+    from app.services.matching import match_opportunity
+
+    _org_id()
+    monkeypatch.setenv("LLM_CLASSIFICATION_ENABLED", "true")
+    monkeypatch.setenv("AXIS_MATCH_THRESHOLD", "0.52")
+    get_settings.cache_clear()
+
+    db = _get_db()
+    saved_profiles: list[tuple[str, object, float | None]] = []
+    try:
+        f2 = db.scalar(select(Faculty).where(Faculty.key == "F2"))
+        assert f2 is not None
+        profiles = list(db.scalars(select(FacultyProfile)))
+        f2_prof = next(p for p in profiles if p.faculty_id == f2.id)
+
+        dims = len(f2_prof.embedding or []) or 1024
+        opp_vec = [0.0] * dims
+        opp_vec[0] = 1.0
+        prof_vec = [0.0] * dims
+        prof_vec[0] = 0.55
+        prof_vec[1] = 0.835165
+
+        for p in profiles:
+            saved_profiles.append((p.id, p.embedding, p.threshold))
+            p.threshold = 0.52
+            if p.id == f2_prof.id:
+                p.embedding = prof_vec
+            else:
+                other = [0.0] * dims
+                other[2] = 1.0
+                p.embedding = other
+
+        ted_src = db.scalar(select(Source).where(Source.key == "test-ted-guard-src"))
+        if ted_src is None:
+            ted_src = Source(
+                organization_id=_org_id(),
+                name="TED — Tenders Electronic Daily",
+                key="test-ted-guard-src",
+                base_url="https://ted.europa.eu",
+                source_type="api",
+                enabled=True,
+            )
+            db.add(ted_src)
+            db.flush()
+
+        tender_opp = Opportunity(
+            organization_id=_org_id(),
+            source_id=ted_src.id,
+            title="Spain - Maintenance of office HVAC systems",
+            entity="City Council",
+            country="Spain",
+            categories=["procurement"],
+            topics=["hvac"],
+            description="Municipal supply contract for HVAC equipment maintenance",
+            summary="HVAC maintenance contract",
+            raw_text="supply contract invitation to bid",
+            slug="test-procurement-guard-ted-1",
+        )
+        grant_opp = Opportunity(
+            organization_id=_org_id(),
+            title="Horizon Europe Sustainable Energy Research Grant",
+            entity="European Commission",
+            country="Belgium",
+            categories=["research"],
+            topics=["energy"],
+            description="Research grant for university engineering consortia",
+            summary="University clean energy research grant",
+            raw_text="research grant university engineering",
+            slug="test-procurement-guard-grant-1",
+        )
+        db.add_all([tender_opp, grant_opp])
+        db.flush()
+        db.add_all(
+            [
+                OpportunityEmbedding(
+                    opportunity_id=tender_opp.id,
+                    organization_id=tender_opp.organization_id,
+                    source_text="hvac contract",
+                    embedding=opp_vec,
+                    model_version="test-guard-ted",
+                ),
+                OpportunityEmbedding(
+                    opportunity_id=grant_opp.id,
+                    organization_id=grant_opp.organization_id,
+                    source_text="university research grant",
+                    embedding=opp_vec,
+                    model_version="test-guard-grant",
+                ),
+            ]
+        )
+        db.commit()
+
+        with patch("app.core.ai.classify_faculty_llm", new=AsyncMock(return_value=None)):
+            assert await match_opportunity(db, tender_opp.id) == []
+            grant_matches = await match_opportunity(db, grant_opp.id)
+            assert len(grant_matches) == 1
+            db.commit()
+
+        assert await match_opportunity(db, tender_opp.id, skip_llm=True) == []
+        persisted_tender = db.scalar(
+            select(OpportunityAxisMatch).where(OpportunityAxisMatch.opportunity_id == tender_opp.id)
+        )
+        assert persisted_tender is None
+    finally:
+        for pid, emb, thr in saved_profiles:
+            prof = db.get(FacultyProfile, pid)
+            if prof is not None:
+                prof.embedding = emb
+                prof.threshold = thr
+        db.commit()
+        db.close()
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_faculty_llm_rotates_groq_models_and_skips_cooled_down_endpoints(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Daily 429 on Gemini + openai/gpt-oss-20b fails over to qwen/qwen3.8-27b and caches cooldown."""
+    import httpx
+    from app.core.ai import _call_faculty_llm, clear_faculty_llm_cache
+    from app.core.config import get_settings
+
+    clear_faculty_llm_cache()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gem-key")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_API_KEY", "test-groq-key")
+    monkeypatch.setenv("CHAT_MODEL", "openai/gpt-oss-20b")
+    get_settings.cache_clear()
+
+    seen_models: list[str] = []
+
+    class FakeClient:
+        async def post(self, url, *, headers=None, json=None, timeout=None):
+            model = (json or {}).get("model", "")
+            seen_models.append(model)
+            req = httpx.Request("POST", url)
+            if model in {"gemini-3.5-flash-lite", "openai/gpt-oss-20b"}:
+                return httpx.Response(
+                    429,
+                    text='{"error":{"message":"Rate limit reached on tokens per day (TPD)"}}',
+                    request=req,
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": '{"faculty":"F3","axis":"investigacion","llm_score":0.84,"reasons":["salud publica"]}'
+                            }
+                        }
+                    ]
+                },
+                request=req,
+            )
+
+    try:
+        with patch("app.core.ai.http_client", new=AsyncMock(return_value=FakeClient())):
+            res1 = await _call_faculty_llm("Biotechnology and public health university grant")
+            assert res1 is not None
+            assert res1["faculty"] == "F3"
+            assert seen_models == ["gemini-3.5-flash-lite", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+
+            seen_models.clear()
+            res2 = await _call_faculty_llm("Second biotech call should skip cooled down models")
+            assert res2 is not None
+            assert seen_models == ["qwen/qwen3.8-27b"]
+    finally:
+        clear_faculty_llm_cache()
+        monkeypatch.undo()
+        get_settings.cache_clear()
