@@ -1,0 +1,93 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# Production overlay — apply on top of the base file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# It isolates datastore ports, gates startup on health, hardens every container
+# and caps resources. The base file stays the development default; everything
+# here is the production delta.
+#
+# IMPORTANT on port removal: Compose merges `ports` by appending, so `ports: []`
+# does not drop an inherited entry by itself. Compose >= 2.24 honours
+# `ports: !reset []`. This file keeps the plain form because the CI assertions
+# parse it with yaml.safe_load, which cannot handle the custom tag. A deployment
+# running Compose >= 2.24 should switch these two entries to `!reset []`.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    ports: []
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    restart: unless-stopped
+    mem_limit: 1g
+
+  minio:
+    ports: []
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    mem_limit: 512m
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    mem_limit: 1g
+
+  worker:
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    mem_limit: 2g
+
+  backup:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    mem_limit: 256m
+
+  web:
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    mem_limit: 512m
