@@ -345,9 +345,16 @@ async def _scrape_candidates(
                 )
             continue
         validation = await connector.validate(candidate)
+        # A candidate the connector itself declares closed is kept on purpose
+        # (see the ``appears_closed`` branch below). The vigencia gate cannot
+        # re-reject it: a closed convocatoria *always* carries a past
+        # ``close_date``, so the gate silently killed the branch and no closed
+        # item could ever reach the DB as closed.
+        declared_closed = False
         if not validation.ok:
             reason = (validation.reason or "").lower()
             appears_closed = "closed" in reason or "cerrad" in reason
+            declared_closed = appears_closed
             if not appears_closed:
                 validation_rejected += 1
                 _qreason = classify_validation_reason(validation.reason)
@@ -365,7 +372,7 @@ async def _scrape_candidates(
                     )
                 continue
         vigencia_reason = apply_vigencia_policy(candidate)
-        if vigencia_reason is not None:
+        if vigencia_reason is not None and not declared_closed:
             # Solo fechas vencidas: la ausencia de fecha ya no descarta.
             vigencia_rejected += 1
             quarantine_counts[classify_validation_reason(vigencia_reason)] += 1

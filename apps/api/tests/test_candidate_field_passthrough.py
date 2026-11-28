@@ -9,15 +9,48 @@ stayed empty for every row. These tests pin the contract end to end.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.connectors.base import OpportunityCandidate, RawSourceResult, ValidationResult
+from app.schemas import OpportunityCreate
 from app.scraper.runner import _scrape_candidates
 
-OPEN = datetime(2026, 3, 1)
-CLOSE = datetime(2026, 9, 30)
+
+def _future_date(days: int) -> datetime:
+    """Fixture dates are relative to now so this file cannot age into the past.
+
+    ``_scrape_candidates`` runs the vigencia gate, which rejects a candidate
+    whose ``close_date`` is already gone. The previous constants were absolute
+    (written 2026-09-03); once the gate landed (2026-10-18) and 2026-09-30 went
+    by, every candidate in this file was quarantined as ``vencida``.
+    """
+    return datetime.now(UTC).replace(tzinfo=None) + timedelta(days=days)
+
+
+OPEN = _future_date(10)
+CLOSE = _future_date(120)
+
+_ES_MONTHS = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+
+
+def _es_long_date(value: datetime) -> str:
+    """Render a fixture date the way a Spanish list card does."""
+    return f"{value.day} de {_ES_MONTHS[value.month - 1]} de {value.year}"
 
 
 class _RichConnector:
@@ -86,7 +119,7 @@ def scraped(monkeypatch):
     return _Source()
 
 
-async def _run(source) -> object:
+async def _run(source) -> OpportunityCreate:
     items = await _scrape_candidates(source)
     assert len(items) == 1, "the rich candidate must survive noise/validation filters"
     return items[0]
@@ -167,8 +200,8 @@ async def test_runner_fills_dates_and_funding_from_list_card_text(monkeypatch):
         async def parse(self, raw: RawSourceResult) -> list[OpportunityCandidate]:
             text = (
                 "Convocatoria de innovación 2026. "
-                "Apertura: 15 de marzo de 2026. "
-                "Fecha de cierre: 30 de septiembre de 2026. "
+                f"Apertura: {_es_long_date(OPEN)}. "
+                f"Fecha de cierre: {_es_long_date(CLOSE)}. "
                 "Monto: hasta 500 millones de pesos colombianos."
             )
             return [
@@ -189,8 +222,8 @@ async def test_runner_fills_dates_and_funding_from_list_card_text(monkeypatch):
     )
     item = await _run(_Source())
     assert item.close_date is not None
-    assert item.close_date.year == 2026
-    assert item.close_date.month == 9
+    assert item.close_date.year == CLOSE.year
+    assert item.close_date.month == CLOSE.month
     assert item.funding_amount_raw
     assert "500" in item.funding_amount_raw
 
@@ -220,7 +253,8 @@ async def test_runner_persists_candidate_rejected_as_closed(monkeypatch):
         "app.connectors.factory.connector_for",
         lambda *args, **kwargs: _ClosedConnector(),
     )
-    items = await _scrape_candidates(_Source())
+    # _Source is a duck-typed stand-in for the Source ORM row (no DB here).
+    items = await _scrape_candidates(_Source())  # type: ignore[arg-type]
     assert len(items) == 1
     assert items[0].title == "Convocatoria cerrada 2024"
     assert items[0].close_date == datetime(2024, 1, 15)
