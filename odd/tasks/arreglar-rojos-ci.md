@@ -26,8 +26,8 @@ Objetivo: dejar el PR #63 (`prod-produccion` → `main`) con el job `test` en ve
 | T9 | `test_marca_colmayor.py` | 3 | abierto |
 | T10 | `test_informe_sectores.py` | 3 | abierto |
 | T11 | `test_vigencia_gate.py` | 2 | abierto |
-| T12 | `test_seed_unwomen_disable.py` | 2 | abierto |
-| T13 | `test_migrations_chain.py` | 2 | abierto |
+| T12 | `test_seed_unwomen_disable.py` | 2 | hecho — 3/3 |
+| T13 | `test_migrations_chain.py` | 2 | hecho — 6/6 |
 | T14 | `test_wordpress_detail_enrichment.py`, `test_services_split.py`, `test_persist_budget.py`, `test_grants_gov_forecast.py` | 4 | abierto |
 
 ## Log

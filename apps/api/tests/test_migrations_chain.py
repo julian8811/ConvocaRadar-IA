@@ -42,6 +42,11 @@ EXPECTED_CHAIN = [
     "0021_reject_news_full_config",
     "0022_disable_unwomen_innovate",
     "0023_disable_zero_yield_sources",
+    "0024_pending_opportunities",
+    "0025_opportunity_archived_at",
+    "0026_opportunity_revisions",
+    "0027_platform_complement_suite",
+    "0028_institutional_intelligence_suite",
 ]
 
 
@@ -58,7 +63,7 @@ def _function_body(path: Path, name: str) -> str:
 
 
 def test_migration_graph_has_exactly_one_current_head() -> None:
-    assert _script().get_heads() == ["0023_disable_zero_yield_sources"]
+    assert _script().get_heads() == ["0028_institutional_intelligence_suite"]
 
 
 def test_chain_is_linear_from_base_to_head() -> None:
