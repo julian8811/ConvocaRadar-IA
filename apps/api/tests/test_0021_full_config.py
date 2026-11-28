@@ -122,7 +122,12 @@ def test_0021_upgrade_writes_full_config_matching_seed(seeded_db: str) -> None:
     for key in TARGET_KEYS:
         config = _read_config(seeded_db, key)
         assert config is not None, f"{key} sin config tras upgrade"
-        assert config == defs[key]["connector_config"], f"{key} diverge del seed"
+        # Contrato de la migración (ver su docstring): el config COMPLETO del
+        # seed + ``reject_news: true``. El flag no vive en seed.py (0020 lo
+        # mergea y 0021 lo escribe junto al resto), así que se espera la
+        # unión, no el dict del seed a secas.
+        expected = {**defs[key]["connector_config"], "reject_news": True}
+        assert config == expected, f"{key} diverge del seed + flag"
         assert config["reject_news"] is True
     assert _read_config(seeded_db, PROTECTED_KEY) is None
 

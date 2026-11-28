@@ -898,7 +898,8 @@ class TestAlertsModule:
         runs.insert(0, MagicMock(status="failed"))
         runs.insert(0, MagicMock(status="failed"))
         runs.insert(0, MagicMock(status="failed"))
-        assert _source_health_status(runs) == "failing"
+        # MagicMock stand-in: only ``status`` is read.
+        assert _source_health_status(runs) == "failing"  # type: ignore[arg-type]
 
     def test__source_health_status_degraded(self) -> None:
         """_source_health_status returns 'degraded' with 1-2 non-first failures."""
@@ -906,7 +907,7 @@ class TestAlertsModule:
         from unittest.mock import MagicMock
 
         runs = [MagicMock(status="completed"), MagicMock(status="failed")]
-        assert _source_health_status(runs) == "degraded"
+        assert _source_health_status(runs) == "degraded"  # type: ignore[arg-type]
 
     def test_create_source_health_alert_signature(self) -> None:
         """create_source_health_alert is callable with db + source + reason."""
@@ -1117,10 +1118,21 @@ class TestExportModule:
         opp.entity = "Entity"
         opp.country = "Colombia"
         opp.status = "open"
+        opp.open_date = None
         opp.close_date = None
         opp.funding_amount_raw = None
         opp.funding_amount_value = None
         opp.official_url = None
+        # export_csv folds summary/description/sector/categories/topics into the
+        # Colmayor strength matcher. A bare MagicMock returns MagicMock for any
+        # attribute it was not given, and joining those raises TypeError — so
+        # the stand-in has to declare the text fields it really carries.
+        opp.summary = ""
+        opp.description = ""
+        opp.raw_text = ""
+        opp.sector = None
+        opp.categories = []
+        opp.topics = []
         output = export_csv([opp])
         assert "Test" in output
         assert "Entity" in output

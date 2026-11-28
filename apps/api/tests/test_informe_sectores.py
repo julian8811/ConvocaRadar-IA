@@ -20,11 +20,13 @@ from __future__ import annotations
 
 from datetime import datetime
 from types import SimpleNamespace
+from typing import Any
 
 from app.services.export import export_pdf, export_xlsx, generate_report_html
 
 
-def _opp(title, sector=None, **overrides):
+def _opp(title, sector=None, **overrides) -> Any:
+    """Stand-in row: only the attributes the report pipeline reads."""
     base = dict(
         source_id="src-1",
         status="open",
@@ -49,29 +51,53 @@ def _opp(title, sector=None, **overrides):
     return opp
 
 
-def _sectorized():
+def _sectorized() -> list[Any]:
     return [
-        _opp("Salud rural grant", sector="salud",
-             funding_amount_raw="$50.000.000",
-             close_date=datetime(2026, 11, 30)),
-        _opp("Beca docente", sector="educación",
-             funding_amount_raw="$10.000.000",
-             close_date=datetime(2026, 12, 15)),
-        _opp("Hospital equipment fund", sector="salud",
-             funding_amount_raw="$80.000.000",
-             close_date=datetime(2026, 10, 20)),
+        _opp(
+            "Salud rural grant",
+            sector="salud",
+            funding_amount_raw="$50.000.000",
+            close_date=datetime(2026, 11, 30),
+        ),
+        _opp(
+            "Beca docente",
+            sector="educación",
+            funding_amount_raw="$10.000.000",
+            close_date=datetime(2026, 12, 15),
+        ),
+        _opp(
+            "Hospital equipment fund",
+            sector="salud",
+            funding_amount_raw="$80.000.000",
+            close_date=datetime(2026, 10, 20),
+        ),
         _opp("Unclassified call"),
     ]
+
+
+def _sector_group_positions(html: str) -> dict[str, int]:
+    """Offset of each rendered sector band, keyed by its sector label.
+
+    The grouping order lives in the ``<section class="sector-group"
+    data-sector="…">`` band, so that is what the taxonomy-order assertion has
+    to probe. Searching the bare word (``html.find("salud")``) hits the
+    card keyword tags first and says nothing about group order.
+    """
+    import re
+
+    return {
+        match.group(1): match.start()
+        for match in re.finditer(r'<section class="sector-group" data-sector="([^"]+)"', html)
+    }
 
 
 class TestSectorGrouping:
     def test_groups_by_sector_in_taxonomy_order(self):
         html = generate_report_html("Report", SimpleNamespace(name="Org"), _sectorized())
-        edu = html.find("educaci")
-        health = html.find("salud")
-        assert edu >= 0 and health >= 0
-        # SECTOR_TAXONOMY_V1 ranks educacion before salud.
-        assert edu < health
+        groups = _sector_group_positions(html)
+        assert set(groups) == {"educación", "salud", "otros"}
+        # SECTOR_TAXONOMY_V1 ranks educacion before salud, otros last.
+        assert groups["educación"] < groups["salud"] < groups["otros"]
         for title in ("Salud rural grant", "Beca docente", "Hospital equipment fund"):
             assert title in html
 
@@ -112,7 +138,12 @@ class TestSectorCompat:
         html = generate_report_html("Report", SimpleNamespace(name="Org"), opps)
         assert html.find("Call A") < html.find("Call B")
         assert "story-grid" in html
-        assert "data-sector" not in html
+        # The report's own filter script always references the selector
+        # ``section[data-sector]``, so the bare token is present even with no
+        # sectors. What must be absent is any rendered band carrying the
+        # attribute.
+        assert 'data-sector="' not in html
+        assert _sector_group_positions(html) == {}
 
 
 class TestReportPolishStructure:
@@ -159,10 +190,13 @@ class TestSectorXlsx:
         data = export_xlsx(_sectorized())
         workbook = load_workbook(io.BytesIO(data))
         sheet = workbook["Convocatorias"]
-        header = [cell.value for cell in sheet[1]]
+        # Shipped xlsx chrome: row 1 title, row 2 meta, row 3 blank, row 4 the
+        # header the auto-filter and freeze panes are pinned to.
+        header = [cell.value for cell in sheet[4]]
         assert "Sector" in header
         sector_idx = header.index("Sector")
-        values = [row[sector_idx].value for row in sheet.iter_rows(min_row=2)]
+        # Data starts under the header row (freeze_panes = "A5").
+        values = [row[sector_idx].value for row in sheet.iter_rows(min_row=5)]
         assert values == ["salud", "educación", "salud", None]
 
 

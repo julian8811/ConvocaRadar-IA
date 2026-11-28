@@ -116,10 +116,21 @@ def test_seed_entry_matches_connector(source_key: str) -> None:
     assert host in domains, (host, domains)
 
 
-def test_unreachable_source_is_disabled() -> None:
-    """ARC no es verificable en vivo desde esta red: queda apagada."""
+def test_arc_source_enabled_after_measured_bypass() -> None:
+    """ARC quedó habilitada por medición (af0786b3), no por el transporte plano.
+
+    El ReadTimeout histórico era del httpx plano: curl_cffi con fingerprint de
+    Chrome recibe 200 y el parser devuelve 10 rondas con close_date (medido
+    desde el host de producción, 2026-11-22). Como el probe de reachability
+    sigue sin poder decidir sobre el WAF de Akamai, la clave está en
+    ``URL_CHECK_UNTRUSTED_SOURCE_KEYS``: el veredicto del probe no anula sus
+    ``official_url``.
+    """
+    from app.services.validation import URL_CHECK_UNTRUSTED_SOURCE_KEYS
+
     entries = seed_entries()
-    assert entries[ARC_KEY]["enabled"] is False
+    assert entries[ARC_KEY]["enabled"] is True
+    assert ARC_KEY in URL_CHECK_UNTRUSTED_SOURCE_KEYS
 
 
 def test_verified_sources_are_enabled() -> None:

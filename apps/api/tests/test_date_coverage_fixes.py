@@ -139,8 +139,24 @@ def test_count_close_label_hits_separates_card_from_list():
 # ── lundbeck-foundation (heading list) ──────────────────────────────────────
 
 
+class _FrozenNow(datetime):
+    """``datetime`` whose ``now()`` stands still on the fixture's capture day.
+
+    The heading-list connector drops cards whose labelled close date has
+    already passed, so parsing a November-2026 fixture against the real clock
+    silently loses the card once that month ends. The fixture is the real
+    markup captured 2026-11-18: pin it instead of moving the expectation.
+    """
+
+    @classmethod
+    def now(cls, tz=None):  # noqa: ANN206
+        frozen = datetime(2026, 11, 18, 12, 0, 0)
+        return frozen.replace(tzinfo=tz) if tz is not None else frozen
+
+
 @pytest.mark.asyncio
-async def test_lundbeck_card_deadline_becomes_close_date():
+async def test_lundbeck_card_deadline_becomes_close_date(monkeypatch):
+    monkeypatch.setattr("app.connectors.heading_list_html.datetime", _FrozenNow)
     candidates = await _lundbeck().parse(
         _raw("lundbeck-foundation", LUNDBECK_URL, "lundbeck_apply_grants_calls.html")
     )

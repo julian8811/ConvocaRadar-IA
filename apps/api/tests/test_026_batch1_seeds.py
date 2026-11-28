@@ -85,12 +85,21 @@ def _seed_definitions_by_key() -> dict[str, dict]:
 
 
 def test_batch1_keys_present_enabled_with_urls_and_config():
+    from app.db.seed import DISABLED_SOURCE_KEYS
+
     defs = _seed_definitions_by_key()
     for key in BATCH1_KEYS:
         assert key in defs, f"missing seed definition: {key}"
         definition = defs[key]
-        assert definition.get("enabled", True) is True, f"{key} must be enabled=true"
         assert definition["base_url"] == BATCH1_URLS[key], f"{key} base_url mismatch"
+        # Enabled/disabled follows the central policy set: after the batch
+        # landed, the measured zero-yield keys were turned off (9328ce26 /
+        # 0023). The batch keeps its url + config; only the flag follows the
+        # measurement.
+        if key in DISABLED_SOURCE_KEYS:
+            assert definition.get("enabled", True) is False, f"{key} must be disabled"
+        else:
+            assert definition.get("enabled", True) is True, f"{key} must be enabled=true"
         if key == "proinnovate-calendario":
             # T3 fuentes-todas-on: base URL 302s to a PDF calendar; the
             # source is PdfConnector-backed (no HTML connector_config).

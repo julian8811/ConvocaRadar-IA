@@ -149,7 +149,15 @@ def _read_row(db_path: str, key: str) -> tuple[str, list]:
 
 @pytest.fixture
 def seeded_db(monkeypatch, tmp_path):
-    """SQLite desechable con esquema vigente + filas viejas, stamp en 0018."""
+    """SQLite desechable con esquema vigente + filas viejas, stamp en 0018.
+
+    ``create_all`` deja el esquema en el head actual (0028), así que Alembic
+    parte marcado en 0018 y cada test sube **sólo** hasta ``REVISION``. Subir
+    a ``head`` re-ejecutaría las migraciones DDL posteriores (0024 crea
+    ``pending_opportunities``, 0025 añade ``archived_at``…) sobre tablas que
+    ``create_all`` ya creó. Es el mismo patrón de los tests de 0020/0021, que
+    también suben a su propia revisión.
+    """
     from test_seed_canonical_urls import CANONICAL_SEEDS
 
     assert set(CANONICAL_SEEDS) == set(EXPECTED_KEYS)
@@ -207,7 +215,7 @@ def test_0019_registered_in_lineage() -> None:
 def test_0019_upgrade_applies_canonical_urls(seeded_db: str) -> None:
     from test_seed_canonical_urls import CANONICAL_SEEDS
 
-    command.upgrade(_cfg(seeded_db), "head")
+    command.upgrade(_cfg(seeded_db), REVISION)
     for key in EXPECTED_KEYS:
         expected_url, expected_domains = CANONICAL_SEEDS[key]
         url, domains = _read_row(seeded_db, key)
@@ -216,10 +224,10 @@ def test_0019_upgrade_applies_canonical_urls(seeded_db: str) -> None:
 
 
 def test_0019_upgrade_is_idempotent_and_preserves_protected(seeded_db: str) -> None:
-    command.upgrade(_cfg(seeded_db), "head")
+    command.upgrade(_cfg(seeded_db), REVISION)
     snapshot = {k: _read_row(seeded_db, k) for k in EXPECTED_KEYS}
     # Re-correr el upgrade es no-op: nada cambia.
-    command.upgrade(_cfg(seeded_db), "head")
+    command.upgrade(_cfg(seeded_db), REVISION)
     for key in EXPECTED_KEYS:
         assert _read_row(seeded_db, key) == snapshot[key], f"{key} no idempotente"
     for key, (url, domains) in PROTECTED_SEEDS.items():
@@ -227,7 +235,7 @@ def test_0019_upgrade_is_idempotent_and_preserves_protected(seeded_db: str) -> N
 
 
 def test_0019_downgrade_restores_old_urls(seeded_db: str) -> None:
-    command.upgrade(_cfg(seeded_db), "head")
+    command.upgrade(_cfg(seeded_db), REVISION)
     command.downgrade(_cfg(seeded_db), DOWN_REVISION)
     for key, (url, domains) in OLD_SEEDS.items():
         # giz-alemania partía ya-canónica; el downgrade la lleva a la vieja.
@@ -240,9 +248,9 @@ def test_0019_roundtrip_upgrade_downgrade_upgrade(seeded_db: str) -> None:
     from test_seed_canonical_urls import CANONICAL_SEEDS
 
     cfg = _cfg(seeded_db)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISION)
     command.downgrade(cfg, DOWN_REVISION)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISION)
     for key in EXPECTED_KEYS:
         expected_url, expected_domains = CANONICAL_SEEDS[key]
         assert _read_row(seeded_db, key) == (expected_url, expected_domains)

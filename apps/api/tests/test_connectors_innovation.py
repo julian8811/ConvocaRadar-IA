@@ -68,6 +68,20 @@ MEASURED_AT = datetime(2026, 11, 17, 12, 0, 0)
 UNKNOWN_TOPIC = "close-date-unknown"
 
 
+class _FrozenMeasuredAt(datetime):
+    """``datetime`` congelado en ``MEASURED_AT`` para conectores que leen ``now``.
+
+    ``HaloScienceConnector.parse`` (el protocolo genérico, sin parámetro de
+    reloj) descarta los retos cuyo deadline ya pasó: contra el reloj real el
+    fixture del 2026-11-17 se vacía en cuanto pasa noviembre. El protocolo se
+    prueba con el reloj de la medición, no moviendo la expectativa.
+    """
+
+    @classmethod
+    def now(cls, tz=None):  # noqa: ANN206
+        return MEASURED_AT.replace(tzinfo=tz) if tz is not None else MEASURED_AT
+
+
 def _by_url(candidates: list[OpportunityCandidate], needle: str) -> OpportunityCandidate:
     for candidate in candidates:
         if needle in candidate.official_url:
@@ -768,7 +782,11 @@ def test_connectors_are_registered(key: str, cls: type) -> None:
     ],
 )
 @pytest.mark.asyncio
-async def test_async_parse_protocol(key: str, payload: str, content_type: str) -> None:
+async def test_async_parse_protocol(
+    key: str, payload: str, content_type: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if key == HALO_KEY:
+        monkeypatch.setattr("app.connectors.halo.datetime", _FrozenMeasuredAt)
     connector = get_connector(key)
     raw = RawSourceResult(
         source_key=key, url=connector.BASE_URL, content=payload, content_type=content_type

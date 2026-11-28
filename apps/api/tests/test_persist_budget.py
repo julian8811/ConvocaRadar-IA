@@ -11,8 +11,11 @@ failed run with 0 items.
 
 Contract under test (``app/scraper/runner.py::_persist_opportunities``):
 - with a deadline, one item may never consume more than the remaining
-  persist budget; the slow item is recorded as failed and the loop keeps
-  going / stops with a visible ``persist capped`` skip;
+  persist budget; the loop keeps going / stops with a visible ``persist
+  capped`` skip;
+- the clipped item is a transient timeout, not a persistence failure: it is
+  deferred (``Candidate deferred after persist timeout`` + ``deferred_timeouts``
+  in the cap log) for the source's next run, per a78ca372;
 - without a deadline, historical unbounded behavior is preserved.
 Zero network: ``create_opportunity`` and ``_warm_url_cache`` are stubbed.
 """
@@ -74,13 +77,31 @@ async def test_persist_slow_item_cannot_exceed_remaining_budget(monkeypatch):
     deadline = time.monotonic() + 1.0
     started = time.monotonic()
     created, updated, failed = await runner._persist_opportunities(
-        MagicMock(), run, _items(3), None, deadline=deadline
+        MagicMock(),
+        run,
+        _items(3),
+        None,
+        deadline=deadline,  # type: ignore[arg-type]
     )
     wall = time.monotonic() - started
 
     assert wall < 5.0, f"one slow item blocked the loop for {wall:.1f}s"
     assert created == 1, "first fast item must persist"
-    assert failed == 1, "slow item must be recorded as failed, not hang the run"
+    # a78ca372: a budget clip is a transient timeout — the candidate goes back
+    # to the queue for the next run and is logged, never counted as failed.
+    assert failed == 0, "a clipped item is deferred, not a persistence failure"
+    deferred = [
+        log
+        for log in run.logs
+        if isinstance(log, dict)
+        and log.get("message") == "Candidate deferred after persist timeout"
+    ]
+    assert [log.get("title") for log in deferred] == ["Budget item 1"]
+    cap = next(
+        log for log in run.logs if isinstance(log, dict) and log.get("message") == "persist capped"
+    )
+    assert cap["deferred_timeouts"] == 1
+    assert cap["items_persisted"] == 1
 
 
 async def test_persist_no_deadline_keeps_unbounded_behavior(monkeypatch):
@@ -96,7 +117,10 @@ async def test_persist_no_deadline_keeps_unbounded_behavior(monkeypatch):
 
     run = _ns_run()
     created, updated, failed = await runner._persist_opportunities(
-        MagicMock(), run, _items(2), None
+        MagicMock(),
+        run,
+        _items(2),
+        None,  # type: ignore[arg-type]
     )
 
     assert (created, updated, failed) == (2, 0, 0)

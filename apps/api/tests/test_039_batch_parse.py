@@ -2,6 +2,13 @@
 
 NOTE (F1 fuentes-cirugia-mayor): eu-creative-europe-calls migrated to the
 unified F&T v2 connector — see tests/test_ft_search_v2.py.
+
+NOTE (cultured): sicon-bogota-estimulos el SICON ya no es el canal oficial —
+la portada sólo avisa y la API pública de CultuRed es la fuente (seed:
+``source_type: api``, sin ``connector_config``; conector
+``cultured.CulturedBogotaConnector``). Su caso vive en
+tests/test_cultured_connector.py y la política queda fijada abajo en
+``test_sicon_is_api_backed_after_migration``.
 """
 
 from __future__ import annotations
@@ -31,15 +38,6 @@ BATCH = {
 <article><h2><a href="/culture-moves/call-1">Individual Mobility Action 2026</a></h2></article>
 </main></body></html>""",
         "titles": ("Individual Mobility Action 2026",),
-    },
-    "sicon-bogota-estimulos": {
-        "url": "https://sicon.scrd.gov.co/",
-        "entity": "SICON SCRD",
-        "html": """<html><body><main>
-<article><h2><a href="/convocatorias/estimulo-1">Estímulo Arte y Memoria 2026</a></h2></article>
-<article><h2><a href="/convocatorias/estimulo-2">Beca de Creación Bogotá</a></h2></article>
-</main></body></html>""",
-        "titles": ("Estímulo Arte y Memoria 2026", "Beca de Creación Bogotá"),
     },
     "ibermedia-convocatorias": {
         "url": "https://www.programaibermedia.com/convocatorias/",
@@ -76,7 +74,7 @@ BATCH = {
 }
 
 
-def _seed_config(key: str) -> dict:
+def _seed_definition(key: str) -> dict:
     seed_path = Path(__file__).resolve().parents[1] / "app" / "db" / "seed.py"
     tree = ast.parse(seed_path.read_text(encoding="utf-8"))
     for node in tree.body:
@@ -88,8 +86,12 @@ def _seed_config(key: str) -> dict:
             for target in stmt.targets:
                 if isinstance(target, ast.Name) and target.id == "source_definitions":
                     defs = {item["key"]: item for item in ast.literal_eval(stmt.value)}
-                    return defs[key]["connector_config"]
-    raise AssertionError(f"config missing for {key}")
+                    return defs[key]
+    raise AssertionError(f"definition missing for {key}")
+
+
+def _seed_config(key: str) -> dict:
+    return _seed_definition(key)["connector_config"]
 
 
 @pytest.mark.asyncio
@@ -110,6 +112,24 @@ async def test_039_parse_fixture(key: str, monkeypatch: pytest.MonkeyPatch) -> N
     assert len(candidates) >= 1
     titles = {c.title for c in candidates}
     assert any(
-        any(expected.lower() in title.lower() for title in titles)
-        for expected in meta["titles"]
+        any(expected.lower() in title.lower() for title in titles) for expected in meta["titles"]
     ), titles
+
+
+def test_sicon_is_api_backed_after_migration() -> None:
+    """SICON se retiró: la clave vive en la API pública de CultuRed.
+
+    El conector HTML de 039 ya no aplica: el seed apunta a
+    ``fomento.cultured.gov.co`` con ``source_type: api`` y sin
+    ``connector_config``, y la factory resuelve ``CulturedBogotaConnector``
+    (cobertura de parse en tests/test_cultured_connector.py).
+    """
+    from app.connectors.cultured_api import CulturedBogotaConnector
+    from app.connectors.factory import connector_for
+
+    definition = _seed_definition("sicon-bogota-estimulos")
+    assert definition["source_type"] == "api"
+    assert "connector_config" not in definition
+    assert "cultured.gov.co" in definition["base_url"]
+    connector = connector_for("sicon-bogota-estimulos", definition["base_url"], source_type="api")
+    assert isinstance(connector, CulturedBogotaConnector)
