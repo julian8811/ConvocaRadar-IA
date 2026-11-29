@@ -84,3 +84,9 @@ sdd/
 
 # venv temporal para correr la suite (uv + python del sistema)
 .venv-sys/
+
+# ── Artefactos locales de corridas y scripts de arranque ───────────────
+logs/
+reports/*.html
+apps/api/test_storage_*/
+scripts/start_api_local.sh
