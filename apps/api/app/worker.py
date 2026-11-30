@@ -28,7 +28,7 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
         raise
 
     # Generate alerts per qualifying profile (final_score >= threshold)
-    from app.services.alerts import resolve_alert_recipient
+    from app.services.alerts import confirmed_match_filter, resolve_alert_recipient
 
     alerts_created = 0
     for oid in opportunity_ids:
@@ -37,7 +37,15 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
             continue
         recipient_email = resolve_alert_recipient(db, opp.organization_id)
         matches = list(
-            db.scalars(select(OpportunityAxisMatch).where(OpportunityAxisMatch.opportunity_id == oid))
+            db.scalars(
+                select(OpportunityAxisMatch).where(
+                    OpportunityAxisMatch.opportunity_id == oid,
+                    # S1/S4: un Alert es un efecto (puede terminar en un mail a
+                    # la facultad). Un match `suggested` es la propuesta de la
+                    # máquina, no una clasificación, así que no crea ninguno.
+                    confirmed_match_filter(),
+                )
+            )
         )
         for m in matches:
             profile = db.scalar(
@@ -88,14 +96,23 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
     if elapsed > 30:
         logger.warning("faculty_match_sla_breach", elapsed=elapsed, ids=opportunity_ids)
     else:
-        logger.info("faculty_match_completed", elapsed=elapsed, processed=len(opportunity_ids), alerts_created=alerts_created)
+        logger.info(
+            "faculty_match_completed",
+            elapsed=elapsed,
+            processed=len(opportunity_ids),
+            alerts_created=alerts_created,
+        )
     try:
         from app.core.metrics import record_p1_latency
 
         record_p1_latency(elapsed * 1000)
     except Exception:
         pass
-    return {"processed": len(opportunity_ids), "matches": result.get("matches", 0), "alerts_created": alerts_created}
+    return {
+        "processed": len(opportunity_ids),
+        "matches": result.get("matches", 0),
+        "alerts_created": alerts_created,
+    }
 
 
 # arq task wrapper (compatible with arq worker)

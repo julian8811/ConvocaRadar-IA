@@ -37,7 +37,9 @@ class EmbeddingVector(TypeDecorator[list[float]]):
         self.dimensions = dimensions
 
     def load_dialect_impl(self, dialect):
-        if PGVECTOR_AVAILABLE and dialect.name == "postgresql":
+        # ``PGVECTOR_AVAILABLE`` is exactly ``Vector is not None``; testing the
+        # symbol itself is what lets a type checker narrow it before the call.
+        if dialect.name == "postgresql" and Vector is not None:
             return dialect.type_descriptor(Vector(self.dimensions))
         return dialect.type_descriptor(JSON())
 
@@ -232,15 +234,11 @@ class OpportunityRevision(Base):
     __tablename__ = "opportunity_revisions"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
-    opportunity_id: Mapped[str] = mapped_column(
-        ForeignKey("opportunities.id"), index=True
-    )
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), index=True)
     field: Mapped[str] = mapped_column(String, index=True)
     old_value: Mapped[str | None] = mapped_column(String, nullable=True)
     new_value: Mapped[str | None] = mapped_column(String, nullable=True)
-    detected_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), index=True
-    )
+    detected_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
 
 
 class PendingOpportunity(Base):
@@ -452,7 +450,9 @@ class FacultyProfile(Base):
     color: Mapped[str] = mapped_column(String, default="#0e7490")
     version: Mapped[int] = mapped_column(Integer, default=1)
     source_url: Mapped[str | None] = mapped_column(String, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
 
 
 class OpportunityAxisMatch(Base):
@@ -466,6 +466,13 @@ class OpportunityAxisMatch(Base):
     llm_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     final_score: Mapped[float] = mapped_column(Float, default=0.0)
     reasons: Mapped[list | dict] = mapped_column(JSON, default=list)
+    # ``suggested`` = propuesta de la máquina; ``confirmed``/``rejected`` son
+    # decisión humana. Sólo ``confirmed`` cuenta como clasificación para los
+    # consumidores; ``verified_by`` queda como rastro de auditoría de quién
+    # decidió, no como estado.
+    status: Mapped[str] = mapped_column(
+        String, default="suggested", server_default="suggested", nullable=False
+    )
     verified_by: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

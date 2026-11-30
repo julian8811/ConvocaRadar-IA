@@ -291,41 +291,110 @@ def _build_ics_calendar(opportunities: list[Opportunity], *, cal_name: str) -> s
     return "\r\n".join(lines) + "\r\n"
 
 
+def _match_read(
+    match: OpportunityAxisMatch, faculty: Faculty, axis: InstitutionalAxis
+) -> OpportunityMatchRead:
+    return OpportunityMatchRead(
+        id=match.id,
+        opportunity_id=match.opportunity_id,
+        faculty_id=match.faculty_id,
+        faculty_key=faculty.key,
+        faculty_name=faculty.name,
+        faculty_color=faculty.color,
+        axis_id=match.axis_id,
+        axis_key=axis.key,
+        axis_label=axis.label,
+        embedding_score=match.embedding_score,
+        llm_score=match.llm_score,
+        final_score=match.final_score,
+        reasons=match.reasons or [],
+        status=match.status,
+        verified_by=match.verified_by,
+        created_at=match.created_at,
+    )
+
+
 def _load_matches_for_opp(
     db: Session, opportunity_id: str, organization_id: str
 ) -> list[OpportunityMatchRead]:
-    rows = list(
-        db.execute(
-            select(OpportunityAxisMatch, Faculty, InstitutionalAxis)
-            .join(Faculty, Faculty.id == OpportunityAxisMatch.faculty_id)
-            .join(InstitutionalAxis, InstitutionalAxis.id == OpportunityAxisMatch.axis_id)
-            .where(
-                OpportunityAxisMatch.opportunity_id == opportunity_id,
-                OpportunityAxisMatch.organization_id == organization_id,
-            )
-            .order_by(OpportunityAxisMatch.final_score.desc())
-        ).all()
-    )
-    return [
-        OpportunityMatchRead(
-            id=match.id,
-            opportunity_id=match.opportunity_id,
-            faculty_id=match.faculty_id,
-            faculty_key=fac.key,
-            faculty_name=fac.name,
-            faculty_color=fac.color,
-            axis_id=match.axis_id,
-            axis_key=axis.key,
-            axis_label=axis.label,
-            embedding_score=match.embedding_score,
-            llm_score=match.llm_score,
-            final_score=match.final_score,
-            reasons=match.reasons or [],
-            verified_by=match.verified_by,
-            created_at=match.created_at,
+    rows = db.execute(
+        select(OpportunityAxisMatch, Faculty, InstitutionalAxis)
+        .join(Faculty, Faculty.id == OpportunityAxisMatch.faculty_id)
+        .join(InstitutionalAxis, InstitutionalAxis.id == OpportunityAxisMatch.axis_id)
+        .where(
+            OpportunityAxisMatch.opportunity_id == opportunity_id,
+            OpportunityAxisMatch.organization_id == organization_id,
         )
-        for match, fac, axis in rows
-    ]
+        .order_by(OpportunityAxisMatch.final_score.desc())
+    ).all()
+    return [_match_read(match, faculty, axis) for match, faculty, axis in rows]
+
+
+def _get_match_for_org(
+    db: Session, opportunity_id: str, match_id: str, organization: Organization
+) -> tuple[OpportunityAxisMatch, Faculty, InstitutionalAxis]:
+    """Match de esa convocatoria y de la organización del llamante.
+
+    Un match de otra organización, o pegado a otra convocatoria, responde 404
+    igual que un id inventado: el endpoint nunca delata que la fila existe
+    (403 sería una fuga entre tenants, como en los vecinos de este módulo).
+
+    El join es el mismo que usa ``GET /opportunities/{id}/matches`` para que
+    el match devuelto tenga exactamente la misma forma que en el listado.
+    """
+    _get_opportunity_for_org(db, opportunity_id, organization)
+    row = db.execute(
+        select(OpportunityAxisMatch, Faculty, InstitutionalAxis)
+        .join(Faculty, Faculty.id == OpportunityAxisMatch.faculty_id)
+        .join(InstitutionalAxis, InstitutionalAxis.id == OpportunityAxisMatch.axis_id)
+        .where(
+            OpportunityAxisMatch.id == match_id,
+            OpportunityAxisMatch.opportunity_id == opportunity_id,
+            OpportunityAxisMatch.organization_id == organization.id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+    return cast("tuple[OpportunityAxisMatch, Faculty, InstitutionalAxis]", tuple(row))
+
+
+def _decide_match(
+    db: Session,
+    opportunity_id: str,
+    match_id: str,
+    organization: Organization,
+    user: User,
+    *,
+    status: str,
+    audit_action: str,
+) -> OpportunityMatchRead:
+    """Mueve un match a ``status`` y deja rastro de quién decidió.
+
+    Si el match ya está en ese estado es un no-op: se responde igual con el
+    match tal como está, sin reescribir ``verified_by`` ni duplicar la entrada
+    de auditoría (el estado ya estaba decidido por una persona).
+    """
+    match, faculty, axis = _get_match_for_org(db, opportunity_id, match_id, organization)
+    if match.status == status:
+        return _match_read(match, faculty, axis)
+    previous_status = match.status
+    match.status = status
+    match.verified_by = user.id
+    audit(
+        db,
+        audit_action,
+        "opportunity_axis_match",
+        user,
+        match.id,
+        metadata={
+            "opportunity_id": opportunity_id,
+            "previous_status": previous_status,
+            "status": status,
+        },
+    )
+    db.commit()
+    db.refresh(match)
+    return _match_read(match, faculty, axis)
 
 
 @router.get("/opportunities/compare", response_model=list[OpportunityCompareItem])
@@ -407,7 +476,9 @@ async def quick_capture_opportunity(
 
     if clean_url:
         if not is_public_http_url(clean_url):
-            raise HTTPException(status_code=400, detail="Quick capture URL must be a valid public HTTP(S) URL")
+            raise HTTPException(
+                status_code=400, detail="Quick capture URL must be a valid public HTTP(S) URL"
+            )
         if not (payload.raw_text or "").strip():
             try:
                 async with httpx.AsyncClient(
@@ -424,12 +495,16 @@ async def quick_capture_opportunity(
                         tree = HTMLParser(resp.text)
                         title_node = tree.css_first("h1") or tree.css_first("title")
                         if title_node:
-                            fetched_title = _re.sub(r"\s+", " ", title_node.text(strip=True) or "").strip()
+                            fetched_title = _re.sub(
+                                r"\s+", " ", title_node.text(strip=True) or ""
+                            ).strip()
                         for tag in tree.css("script, style, nav, footer, noscript"):
                             tag.decompose()
                         body = tree.css_first("main") or tree.css_first("article") or tree.body
                         if body:
-                            fetched_text = _re.sub(r"\s+", " ", body.text(separator=" ", strip=True) or "").strip()
+                            fetched_text = _re.sub(
+                                r"\s+", " ", body.text(separator=" ", strip=True) or ""
+                            ).strip()
             except Exception as exc:
                 if not (payload.title or "").strip():
                     raise HTTPException(
@@ -446,7 +521,9 @@ async def quick_capture_opportunity(
         raise HTTPException(status_code=400, detail="Provide at least a public URL or call text")
 
     extracted = create_heuristic_extraction(combined_text)
-    inferred_host = urlparse(clean_url).hostname or "Captura manual" if clean_url else "Captura manual"
+    inferred_host = (
+        urlparse(clean_url).hostname or "Captura manual" if clean_url else "Captura manual"
+    )
     resolved_title = (
         (payload.title or "").strip()
         or str(extracted.get("title") or "").strip()
@@ -555,7 +632,9 @@ async def update_opportunity(
     for url_field in ("official_url", "application_url"):
         val = changes.get(url_field)
         if isinstance(val, str) and val.strip() and not is_public_http_url(val.strip()):
-            raise HTTPException(status_code=400, detail=f"{url_field} must be a valid public HTTP(S) URL")
+            raise HTTPException(
+                status_code=400, detail=f"{url_field} must be a valid public HTTP(S) URL"
+            )
 
     for key, value in changes.items():
         setattr(opportunity, key, value)
@@ -667,6 +746,7 @@ async def recompute_matches(
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
     from app.services.matching import match_opportunity
+
     _get_opportunity_for_org(db, opportunity_id, organization)
     matches = await match_opportunity(db, opportunity_id)
     audit(db, "recompute_matches", "opportunity", user, opportunity_id)
@@ -685,11 +765,15 @@ def download_single_opportunity_ics(
     return Response(
         ics,
         media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename=convocatoria-{opportunity.id[:8]}.ics"},
+        headers={
+            "Content-Disposition": f"attachment; filename=convocatoria-{opportunity.id[:8]}.ics"
+        },
     )
 
 
-@router.get("/opportunities/{opportunity_id}/revisions", response_model=list[OpportunityRevisionRead])
+@router.get(
+    "/opportunities/{opportunity_id}/revisions", response_model=list[OpportunityRevisionRead]
+)
 def list_opportunity_revisions(
     opportunity_id: str,
     organization: Organization = Depends(get_current_organization),
@@ -713,6 +797,74 @@ def list_opportunity_matches(
 ) -> list[OpportunityMatchRead]:
     _get_opportunity_for_org(db, opportunity_id, organization)
     return _load_matches_for_opp(db, opportunity_id, organization.id)
+
+
+@router.post(
+    "/opportunities/{opportunity_id}/matches/{match_id}/confirm",
+    response_model=OpportunityMatchRead,
+)
+def confirm_faculty_match(
+    opportunity_id: str,
+    match_id: str,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OpportunityMatchRead:
+    """Confirma una sugerencia de facultad: pasa a ``confirmed`` (S4).
+
+    Devuelve el match actualizado (mismo shape que ``GET
+    /opportunities/{id}/matches``) con ``status="confirmed"`` y
+    ``verified_by`` = id de quien decide, para que el cliente no tenga que
+    volver a consultar. Sólo ``confirmed`` cuenta como clasificación para
+    alertas, boletines, elegibilidad y brief.
+
+    Idempotente: confirmar un match ya confirmado es un no-op que igual
+    responde 200 con el mismo cuerpo, sin reescribir el rastro ni duplicar la
+    entrada de auditoría. Un match de otra organización, o de otra
+    convocatoria, responde 404 (nunca 403: no se delata que existe).
+    """
+    return _decide_match(
+        db,
+        opportunity_id,
+        match_id,
+        organization,
+        user,
+        status="confirmed",
+        audit_action="confirm_faculty_match",
+    )
+
+
+@router.post(
+    "/opportunities/{opportunity_id}/matches/{match_id}/reject",
+    response_model=OpportunityMatchRead,
+)
+def reject_faculty_match(
+    opportunity_id: str,
+    match_id: str,
+    organization: Organization = Depends(get_current_organization),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OpportunityMatchRead:
+    """Rechaza una sugerencia de facultad: pasa a ``rejected`` (S4).
+
+    Devuelve el match actualizado con ``status="rejected"`` y
+    ``verified_by`` = id de quien decide. Rechazar un match ya confirmado
+    está permitido y lo mueve a ``rejected``: la persona cambió de opinión y
+    desde ese momento ningún consumidor lo vuelve a contar como
+    clasificación. Rechazar un match ya rechazado es un no-op idempotente
+    (200 con el mismo cuerpo, sin duplicar la auditoría). Mismas reglas de
+    tenencia que ``confirm``: 404 si el match o la convocatoria no son de la
+    organización del llamante.
+    """
+    return _decide_match(
+        db,
+        opportunity_id,
+        match_id,
+        organization,
+        user,
+        status="rejected",
+        audit_action="reject_faculty_match",
+    )
 
 
 @router.post("/opportunities/reanalyze-all")
@@ -838,9 +990,13 @@ async def check_opportunity_urls(
 
     tasks: dict[str, asyncio.Task[bool]] = {}
     if opportunity.official_url:
-        tasks["official_url"] = asyncio.create_task(async_url_is_reachable(opportunity.official_url))
+        tasks["official_url"] = asyncio.create_task(
+            async_url_is_reachable(opportunity.official_url)
+        )
     if opportunity.application_url:
-        tasks["application_url"] = asyncio.create_task(async_url_is_reachable(opportunity.application_url))
+        tasks["application_url"] = asyncio.create_task(
+            async_url_is_reachable(opportunity.application_url)
+        )
     results: dict[str, bool] = {}
     if tasks:
         vals = await asyncio.gather(*tasks.values())

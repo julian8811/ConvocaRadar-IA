@@ -21,7 +21,9 @@ from app.main import app
 from app.models import (
     Alert,
     Faculty,
+    InstitutionalAxis,
     Opportunity,
+    OpportunityAxisMatch,
     OpportunityStatus,
     Organization,
     ReportShareLink,
@@ -194,7 +196,27 @@ def test_module_a_mentions_notifications_autodispatch_and_weekly_bulletins(ctx):
             finally:
                 get_settings.cache_clear()
 
-        # Weekly faculty bulletins idempotency check
+        # Weekly faculty bulletins idempotency check.
+        # S1/S4: sólo un match confirmado alimenta el boletín semanal. El test
+        # confirma el suyo en lugar de depender de una fila que otra suite dejó
+        # atrás en la base compartida.
+        faculty = db.scalar(select(Faculty).order_by(Faculty.key.asc()))
+        axis = db.scalar(select(InstitutionalAxis).order_by(InstitutionalAxis.key.asc()))
+        assert faculty is not None and axis is not None
+        db.add(
+            OpportunityAxisMatch(
+                organization_id=ctx.org_id,
+                opportunity_id=opp_id,
+                faculty_id=faculty.id,
+                axis_id=axis.id,
+                embedding_score=0.6,
+                final_score=0.8,
+                reasons=["weekly bulletin test"],
+                status="confirmed",
+            )
+        )
+        db.commit()
+
         created_bulletins = run_weekly_faculty_bulletins(db, ctx.org_id, limit=5)
         assert len(created_bulletins) >= 1
         token = created_bulletins[0]["token"]

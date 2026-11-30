@@ -192,7 +192,7 @@ async def backfill_close_dates_ai(
                 opp.updated_at = datetime.now(UTC).replace(tzinfo=None)
                 updated += 1
         except Exception:
-            logger.warning("backfill_close_dates_ai.skip", opportunity_id=opp.id)
+            logger.warning("backfill_close_dates_ai.skip", extra={"opportunity_id": opp.id})
             continue
     db.commit()
     return {"total": len(opportunities), "processed": processed, "updated": updated}
@@ -241,7 +241,7 @@ async def backfill_funding_amounts_ai(
                 opp.updated_at = datetime.now(UTC).replace(tzinfo=None)
                 updated += 1
         except Exception:
-            logger.warning("backfill_funding_amounts_ai.skip", opportunity_id=opp.id)
+            logger.warning("backfill_funding_amounts_ai.skip", extra={"opportunity_id": opp.id})
             continue
     db.commit()
     return {"total": len(opportunities), "processed": processed, "updated": updated}
