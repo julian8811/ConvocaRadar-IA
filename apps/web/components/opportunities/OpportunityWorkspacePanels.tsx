@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2,
   CheckSquare,
   Download,
   FileCheck2,
@@ -21,6 +20,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
+import { FacultyMatchesPanel } from "@/components/opportunities/FacultyMatchesPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -141,10 +141,6 @@ export function OpportunityWorkspacePanels({ opportunity }: { opportunity: Oppor
     onError: (err) => toast.error(err instanceof Error ? err.message : "Error exportando .docx"),
   });
 
-  const matches = useQuery({
-    queryKey: ["opportunity-matches", opportunity.id],
-    queryFn: () => api.opportunityMatches(opportunity.id),
-  });
   const revisions = useQuery({
     queryKey: ["opportunity-revisions", opportunity.id],
     queryFn: () => api.opportunityRevisions(opportunity.id),
@@ -159,16 +155,6 @@ export function OpportunityWorkspacePanels({ opportunity }: { opportunity: Oppor
   });
   const members = useQuery({ queryKey: ["org-members"], queryFn: api.orgMembers });
   const faculties = useQuery({ queryKey: ["faculties"], queryFn: api.faculties });
-
-  const recomputeMatches = useMutation({
-    mutationFn: () => api.recomputeMatches(opportunity.id),
-    onSuccess: (res) => {
-      toast.success(`Afinidad calculada (${res.updated} ejes/facultades)`);
-      void queryClient.invalidateQueries({ queryKey: ["opportunity-matches", opportunity.id] });
-      void invalidateDashboardQueries(queryClient);
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo calcular la afinidad"),
-  });
 
   const runEligibility = useMutation({
     mutationFn: () => api.eligibilityCheck(opportunity.id),
@@ -300,34 +286,8 @@ export function OpportunityWorkspacePanels({ opportunity }: { opportunity: Oppor
         </CardContent>
       </Card>
 
-      {/* Afinidad por facultad */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <CheckCircle2 className="h-4 w-4 text-[#005652]" /> Afinidad por facultad y eje Colmayor
-          </CardTitle>
-          <Button size="sm" variant="outline" onClick={() => recomputeMatches.mutate()} disabled={recomputeMatches.isPending}>
-            Recalcular
-          </Button>
-        </CardHeader>
-        <CardContent className="pt-4 text-sm">
-          {!matches.data || matches.data.length === 0 ? (
-            <p className="text-slate-500">Sin afinidades calculadas aún para esta convocatoria.</p>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {matches.data.map((m) => (
-                <div key={m.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-800">
-                  <div>
-                    <p className="font-semibold">{m.faculty_name}</p>
-                    <p className="text-slate-500">{m.axis_label}</p>
-                  </div>
-                  <Badge tone="high">{Math.round(m.final_score * 100)}%</Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* Afinidad por facultad: sugerencias sin verificar + confirmar/rechazar */}
+      <FacultyMatchesPanel opportunityId={opportunity.id} />
 
       {/* Asignación y flujo colaborativo */}
       <Card>

@@ -438,6 +438,9 @@ export type OpportunityMatch = {
   llm_score: number | null;
   final_score: number;
   reasons: string[] | Record<string, unknown>;
+  // S4: only "confirmed" counts as a classification for consumers; a
+  // "suggested" match is an unverified machine assignment.
+  status: "suggested" | "confirmed" | "rejected";
   verified_by: string | null;
   created_at: string;
 };
