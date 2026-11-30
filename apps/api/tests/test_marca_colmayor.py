@@ -117,6 +117,19 @@ class TestReportCarriesBrand:
         assert "fonts.googleapis.com" not in html
         assert "fonts.gstatic.com" not in html
 
-    def test_logo_b64_decodes_to_png(self):
-        raw = base64.b64decode(export_mod._LOGO_B64)
+    def test_embedded_fallback_matches_the_shipped_lockup(self):
+        # The fallback only renders when the asset is missing, so it must be the
+        # same lockup: a stripped deployment must not show another logo. It is a
+        # downscaled copy to keep the source light, so the aspect ratio is what
+        # proves the identity.
+        raw = base64.b64decode(export_mod._EMBEDDED_LOGO_B64)
         assert raw[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic bytes
+        from PIL import Image
+
+        width = int.from_bytes(raw[16:20], "big")
+        height = int.from_bytes(raw[20:24], "big")
+        lockup = Image.open(BRAND_DIR / "logo_horizontal.png")
+        assert width <= 400, f"fallback is {width}px wide, too heavy to embed"
+        assert abs(width / height - lockup.width / lockup.height) < 0.05, (
+            f"fallback aspect {width}x{height} is not the shipped lockup"
+        )
