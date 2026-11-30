@@ -1,22 +1,23 @@
 """Deleting a report must not leave its share links behind.
 
-Production runs PostgreSQL, which enforces every foreign key; local SQLite
-ignores them unless ``PRAGMA foreign_keys=ON`` is issued. The rest of the suite
-depends on that leniency in its fixtures, so this module opts in locally: it is
-the only place where the real constraint behaviour is exercised, which is what
-made the original bug invisible in CI.
+Production runs PostgreSQL, which enforces every foreign key, so deleting a
+shared report used to fail with a 500. SQLite (dev and CI) ignores foreign keys
+unless asked, which is why the suite never caught it: the delete "succeeded"
+and left orphaned share links behind. These tests assert the orphans are gone,
+which fails on the old behaviour without touching the shared engine -- turning
+the pragma on process-wide broke unrelated fixtures that rely on that leniency.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import event, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fastapi.testclient import TestClient
 
 from app.core.security import hash_password
 from app.db.seed import seed
-from app.db.session import SessionLocal, engine
+from app.db.session import SessionLocal
 from app.main import app
 from app.models import Organization, Report, ReportShareLink, Role, User
 
@@ -25,13 +26,6 @@ PASSWORD = "ConvocaRadarLocal123!"
 ORG_SLUG = "convocaradar-local"
 
 
-@event.listens_for(engine, "connect")
-def _enforce_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
-    dbapi_connection.execute("PRAGMA foreign_keys=ON")
-
-
-# Drop any connection opened before the listener above was registered.
-engine.dispose()
 
 
 def _seed_admin() -> None:
