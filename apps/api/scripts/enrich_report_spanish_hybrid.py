@@ -514,7 +514,8 @@ async def run_phase1(db, opps: list[Opportunity], sources: dict[str, Source], dr
         async with sem:
             if skey in ("grants-gov", "grants-gov-rss") or "grants.gov/search-results-detail/" in (opp.official_url or ""):
                 m = re.search(r"/search-results-detail/(\d+)", opp.official_url or "")
-                oid = int(m.group(1)) if m else (int(opp.external_id) if (opp.external_id or "").isdigit() else None)
+                ext_id = opp.external_id or ""
+                oid = int(m.group(1)) if m else (int(ext_id) if ext_id.isdigit() else None)
                 if oid:
                     gdata = await _fetch_grants_gov_detail(client, oid)
                     if gdata:
@@ -702,19 +703,24 @@ def _parse_allam_lines(content: str, item_id: str) -> dict[str, Any] | None:
         if m:
             head = line.split(":", 1)[0].split("-", 1)[0].strip().lower()
             val = m.group(1).strip()
+            matched_key: str | None = None
             if any(k in head for k in ("titulo", "título", "title")):
-                current_key = "title_es"
+                matched_key = "title_es"
             elif any(k in head for k in ("resumen", "texto", "descrip", "summary")):
-                current_key = "summary_es"
+                matched_key = "summary_es"
             elif "sector" in head:
-                current_key = "sector"
+                matched_key = "sector"
             elif any(k in head for k in ("elegib", "eligib")):
-                current_key = "elig"
+                matched_key = "elig"
             elif any(k in head for k in ("requis", "require")):
-                current_key = "req"
+                matched_key = "req"
             elif any(k in head for k in ("palabra", "keyword")):
-                current_key = "kw"
-            fields[current_key] = val
+                matched_key = "kw"
+            # Only switch fields on a recognised header: an unknown one used to
+            # keep the previous key and append its value to the wrong field.
+            if matched_key is not None:
+                current_key = matched_key
+                fields[current_key] = val
         elif current_key:
             fields[current_key] = (fields.get(current_key, "") + " " + line).strip()
 
