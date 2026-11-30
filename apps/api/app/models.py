@@ -37,7 +37,9 @@ class EmbeddingVector(TypeDecorator[list[float]]):
         self.dimensions = dimensions
 
     def load_dialect_impl(self, dialect):
-        if PGVECTOR_AVAILABLE and dialect.name == "postgresql":
+        # ``PGVECTOR_AVAILABLE`` is exactly ``Vector is not None``; testing the
+        # symbol itself is what lets a type checker narrow it before the call.
+        if dialect.name == "postgresql" and Vector is not None:
             return dialect.type_descriptor(Vector(self.dimensions))
         return dialect.type_descriptor(JSON())
 
