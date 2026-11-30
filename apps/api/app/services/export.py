@@ -12,6 +12,7 @@ import re as _re
 from datetime import UTC, datetime
 from functools import lru_cache as _lru_cache
 from html import unescape as _html_unescape
+from typing import Any, cast
 
 from app.core.text import repair_mojibake, safe_escape
 
@@ -19,7 +20,14 @@ from openpyxl import Workbook
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import (
+    Flowable,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 from app.models import Opportunity, OpportunityStatus
 from app.core.time import format_bogota, now_bogota
@@ -1085,6 +1093,15 @@ def export_csv(opportunities: list[Opportunity]) -> str:
     return "\ufeff" + output.getvalue()
 
 
+def _iso_date(value: datetime | None) -> str:
+    """Return ``YYYY-MM-DD`` for a datetime, or an empty string when absent.
+
+    Call sites used to write ``x.date().isoformat() if getattr(x, ...) else ""``,
+    which a type checker cannot narrow; the guard belongs here.
+    """
+    return value.date().isoformat() if value is not None else ""
+
+
 def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> bytes:
     """Export opportunities as branded XLSX bytes (Manual V7: navy header)."""
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -1102,10 +1119,14 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToWidth = 1
     sheet.page_setup.fitToHeight = 0
-    sheet.oddFooter.center.text = (
-        "Observatorio de Convocatorias \u00b7 IU Colegio Mayor de Antioquia"
-    )
-    sheet.oddFooter.right.text = "P\u00e1gina &P de &N"
+    _footer = sheet.oddFooter
+    if _footer is not None:
+        _center = _footer.center
+        if _center is not None:
+            _center.text = "Observatorio de Convocatorias \u00b7 IU Colegio Mayor de Antioquia"
+        _right = _footer.right
+        if _right is not None:
+            _right.text = "P\u00e1gina &P de &N"
     last_col = get_column_letter(len(CSV_HEADERS))
     sheet.merge_cells(f"A1:{last_col}1")
     title_cell = sheet["A1"]
@@ -1153,8 +1174,8 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
                 _clean_plain_text(getattr(item, "entity", "") or ""),
                 _localize_country_es(getattr(item, "country", "") or ""),
                 _BADGE_LABEL_ES.get(raw_status, raw_status),
-                item.open_date.date().isoformat() if getattr(item, "open_date", None) else "",
-                item.close_date.date().isoformat() if getattr(item, "close_date", None) else "",
+                _iso_date(getattr(item, "open_date", None)),
+                _iso_date(getattr(item, "close_date", None)),
                 amount_text,
                 amount_val,
                 _clean_summary_text(item, max_len=1200),
@@ -1173,7 +1194,9 @@ def export_xlsx(opportunities: list[Opportunity], generated_label: str = "") -> 
             cell.alignment = Alignment(vertical="center", wrap_text=True)
         url_cell = sheet.cell(row=row_idx, column=url_col_idx)
         if getattr(item, "official_url", None):
-            url_cell.hyperlink = item.official_url
+            # openpyxl accepts a plain target string at runtime; its stub only
+            # declares the Hyperlink object.
+            cast(Any, url_cell).hyperlink = item.official_url
             url_cell.font = Font(name="Calibri", size=10, color="0A58A5", underline="single")
     widths = [40, 24, 14, 12, 12, 12, 18, 14, 48, 28, 24, 30, 16]
     for idx, width in enumerate(widths, start=1):
@@ -1371,9 +1394,7 @@ def _op_alert_html(urgent: list, unvalidated_n: int) -> str:
         items = "".join(
             "<li><strong>{}</strong> — cierra {}</li>".format(
                 safe_escape(repair_mojibake(getattr(i, "title", "Sin título"))),
-                safe_escape(getattr(i, "close_date", None).date().isoformat())
-                if getattr(i, "close_date", None)
-                else "pronto",
+                safe_escape(_iso_date(getattr(i, "close_date", None))) or "pronto",
             )
             for i in _shown
         )
@@ -1707,7 +1728,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         for opp in opportunities:
             k_title = repair_mojibake(getattr(opp, "title", "") or "").strip().lower()
             k_entity = repair_mojibake(getattr(opp, "entity", "") or "").strip().lower()
-            k_close = opp.close_date.date().isoformat() if getattr(opp, "close_date", None) else ""
+            k_close = _iso_date(getattr(opp, "close_date", None))
             key = (k_title, k_entity, k_close)
             richness = (
                 (
@@ -1754,7 +1775,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
             )
             or (
                 getattr(item, "funding_amount_value", None) is not None
-                and float(item.funding_amount_value) > 0
+                and float(item.funding_amount_value or 0) > 0
             )
         )
     )
@@ -1923,7 +1944,7 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
         _title_esc = safe_escape(repair_mojibake(item.title or "Sin t\u00edtulo"))
         _title_attr = _title_esc.replace('"', "&quot;")
         _body_attr = safe_escape(body_text).replace('"', "&quot;") if has_summary else ""
-        _close_txt = item.close_date.date().isoformat() if has_close else "\u2014"
+        _close_txt = _iso_date(item.close_date) if has_close else "\u2014"
         _amount_txt = _display_amount(item) or "No disponible"
         return f"""
         <article class="story-card{" story-card--compact" if not has_summary else ""}">
@@ -3146,7 +3167,7 @@ def export_pdf(title: str, organization: object, opportunities: list[Opportunity
     output = io.BytesIO()
     document = SimpleDocTemplate(output, pagesize=A4, title=title, leftMargin=36, rightMargin=36)
     styles = getSampleStyleSheet()
-    story: list[object] = [
+    story: list[Flowable] = [
         Paragraph(title, styles["Title"]),
         Paragraph(f"Organización: {org_name}", styles["Normal"]),
         Paragraph(f"Generado: {format_bogota(now_bogota())} (hora de Bogotá)", styles["Normal"]),
@@ -3159,7 +3180,9 @@ def export_pdf(title: str, organization: object, opportunities: list[Opportunity
         Spacer(1, 12),
         Paragraph("Convocatorias", styles["Heading2"]),
     ]
-    data = [["Convocatoria, Resumen y Fortalezas", "Entidad / País", "Apertura / Cierre", "Monto"]]
+    data: list[list[Any]] = [
+        ["Convocatoria, Resumen y Fortalezas", "Entidad / País", "Apertura / Cierre", "Monto"]
+    ]
     for item in opportunities:
         _ms, _kws = _match_colmayor_strengths(item)
         _clean_sum = _clean_summary_text(item, max_len=450)

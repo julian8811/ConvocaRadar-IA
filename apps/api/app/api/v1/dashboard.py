@@ -510,13 +510,16 @@ def get_dashboard_roi(
     conversion_rate = round((won_count / submitted_count) * 100, 1) if submitted_count else 0.0
 
     faculties = list(db.scalars(select(Faculty).order_by(Faculty.key)))
-    match_counts = dict(
-        db.execute(
+    # Build the mapping explicitly: `dict(rows)` made the value type collapse to
+    # the Row type, so `.get(fac.id, 0)` below looked like a bytes lookup.
+    match_counts: dict[str, int] = {
+        str(faculty_id): int(count)
+        for faculty_id, count in db.execute(
             select(OpportunityAxisMatch.faculty_id, func.count(OpportunityAxisMatch.id))
             .where(OpportunityAxisMatch.organization_id == organization.id)
             .group_by(OpportunityAxisMatch.faculty_id)
         ).all()
-    )
+    }
     by_faculty: list[RoiFacultyBreakdown] = []
     for fac in faculties:
         fac_opps = [o for o in active_opps if o.lead_faculty_id == fac.id]

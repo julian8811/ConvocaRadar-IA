@@ -311,6 +311,10 @@ def _parse_tabular_upload(filename: str, content: bytes) -> list[dict[str, str]]
 
         wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
         ws = wb.active
+        if ws is None:
+            # A workbook with no active sheet has nothing to import; returning
+            # no rows beats raising AttributeError on the upload path.
+            return []
         rows_iter = ws.iter_rows(values_only=True)
         headers = [str(c or "").strip().lower() for c in next(rows_iter, ())]
         parsed: list[dict[str, str]] = []
