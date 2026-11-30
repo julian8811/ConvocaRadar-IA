@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_organization, get_current_user
 from app.core.storage import read_bytes
 from app.db.session import get_db
+from app.services.alerts import confirmed_match_filter
 from app.models import (
     Faculty,
     Opportunity,
@@ -67,6 +68,12 @@ def _get_opp(db: Session, opportunity_id: str, organization: Organization) -> Op
 
 
 def _matched_faculty_names(db: Session, opportunity_id: str, organization_id: str) -> list[str]:
+    """Faculties feeding the eligibility verdict and the executive brief.
+
+    Only ``confirmed`` matches qualify: an unverified machine suggestion must not
+    move a Go/No-Go decision. An empty list is valid and simply means no faculty
+    context is attached.
+    """
     rows = list(
         db.scalars(
             select(Faculty.name)
@@ -74,6 +81,7 @@ def _matched_faculty_names(db: Session, opportunity_id: str, organization_id: st
             .where(
                 OpportunityAxisMatch.opportunity_id == opportunity_id,
                 OpportunityAxisMatch.organization_id == organization_id,
+                confirmed_match_filter(),
             )
             .order_by(OpportunityAxisMatch.final_score.desc())
         )

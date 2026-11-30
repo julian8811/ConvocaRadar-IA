@@ -34,6 +34,7 @@ from app.services import (
     export_xlsx,
     generate_report_html,
 )
+from app.services.alerts import confirmed_match_filter
 
 router = APIRouter()
 public_router = APIRouter()
@@ -304,6 +305,9 @@ def create_faculty_bulletin(
             .where(
                 OpportunityAxisMatch.organization_id == organization.id,
                 OpportunityAxisMatch.faculty_id == faculty.id,
+                # S1/S4: el boletín sólo se arma con matches confirmados; una
+                # sugerencia no es una clasificación.
+                confirmed_match_filter(),
             )
             .order_by(OpportunityAxisMatch.final_score.desc())
             .limit(payload.limit * 2)
@@ -323,11 +327,10 @@ def create_faculty_bulletin(
             )
         )
     else:
-        stmt = build_opportunity_query(
-            organization.id,
-            status=OpportunityStatus.open.value,
-        )
-        opportunities = list(db.scalars(stmt.limit(payload.limit)))
+        # Sin matches confirmados no hay nada que publicar. El antiguo fallback
+        # al catálogo abierto armaba un boletín que ninguna clasificación
+        # respaldaba (S1), así que el boletín sale vacío en lugar de inventado.
+        opportunities = []
 
     title = (payload.title or "").strip() or f"Boletín de Convocatorias — {faculty.name}"
     html_content = generate_report_html(title, organization, opportunities)
@@ -404,7 +407,9 @@ def list_report_share_links(
     return [_serialize_share_link(link) for link in links]
 
 
-@router.post("/reports/{report_id}/share-links", response_model=ReportShareLinkRead, status_code=201)
+@router.post(
+    "/reports/{report_id}/share-links", response_model=ReportShareLinkRead, status_code=201
+)
 def create_report_share_link(
     report_id: str,
     payload: ReportShareLinkCreate | None = None,

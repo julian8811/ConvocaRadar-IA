@@ -43,7 +43,9 @@ def ensure_document_text(document: OpportunityDocument, read_bytes_fn: Any) -> s
         raw = read_bytes_fn(document.storage_path)
     except Exception:
         return ""
-    if (document.file_type or "").lower() == "application/pdf" or document.file_name.lower().endswith(".pdf"):
+    if (
+        document.file_type or ""
+    ).lower() == "application/pdf" or document.file_name.lower().endswith(".pdf"):
         text = extract_pdf_text_bytes(raw)
     else:
         text = raw.decode("utf-8", errors="ignore")
@@ -105,9 +107,15 @@ def analyze_tdr_text(document: OpportunityDocument, text: str) -> dict[str, Any]
     evaluation_rubric = _extract_matching_lines(clean, _RUBRIC_RE, limit=6)
     key_dates = _extract_matching_lines(clean, _DATE_RE, limit=5)
 
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", clean)) if len(s.strip()) > 30]
-    summary = " ".join(sentences[:3])[:700] if sentences else (
-        "Documento sin texto legible extraíble; verifique si es un PDF escaneado."
+    sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", clean))
+        if len(s.strip()) > 30
+    ]
+    summary = (
+        " ".join(sentences[:3])[:700]
+        if sentences
+        else ("Documento sin texto legible extraíble; verifique si es un PDF escaneado.")
     )
 
     return {
@@ -125,10 +133,39 @@ def analyze_tdr_text(document: OpportunityDocument, text: str) -> dict[str, Any]
 
 
 _STOPWORDS = {
-    "como", "para", "sobre", "cual", "cuales", "quien", "quienes", "donde", "cuando",
-    "esta", "este", "estos", "estas", "puede", "pueden", "tiene", "tienen", "sobre",
-    "cierre", "entre", "desde", "hasta", "convocatoria", "the", "and", "for", "with",
-    "what", "when", "does", "that", "this", "from",
+    "como",
+    "para",
+    "sobre",
+    "cual",
+    "cuales",
+    "quien",
+    "quienes",
+    "donde",
+    "cuando",
+    "esta",
+    "este",
+    "estos",
+    "estas",
+    "puede",
+    "pueden",
+    "tiene",
+    "tienen",
+    "sobre",
+    "cierre",
+    "entre",
+    "desde",
+    "hasta",
+    "convocatoria",
+    "the",
+    "and",
+    "for",
+    "with",
+    "what",
+    "when",
+    "does",
+    "that",
+    "this",
+    "from",
 }
 
 
@@ -157,7 +194,9 @@ def answer_opportunity_question(
         ("Texto base", opportunity.raw_text or ""),
     ]
     if opportunity.close_date:
-        named_blocks.append(("Fecha de cierre", f"Cierra el {opportunity.close_date.date().isoformat()}."))
+        named_blocks.append(
+            ("Fecha de cierre", f"Cierra el {opportunity.close_date.date().isoformat()}.")
+        )
     if opportunity.funding_amount_raw:
         named_blocks.append(("Financiación", f"Monto reportado: {opportunity.funding_amount_raw}."))
     for doc in documents:
@@ -213,7 +252,14 @@ def evaluate_eligibility(
     org_profile: OrganizationProfile | None,
     matched_faculties: list[str],
 ) -> dict[str, Any]:
-    """Deterministic Go / Conditional / No-Go eligibility check for the institution."""
+    """Deterministic Go / Conditional / No-Go eligibility check for the institution.
+
+    ``matched_faculties`` must come from **confirmed** matches only (S4): every
+    name adds up to 20 points and changes the verdict, so an unconfirmed
+    ``suggested`` match would move a human decision it never earned. Callers
+    filter ``opportunity_axis_matches.status == 'confirmed'`` before calling
+    and may legitimately pass an empty list.
+    """
     score = 55
     matched_strengths = list(dict.fromkeys(matched_faculties))
     partner_requirements: list[str] = []
@@ -237,26 +283,40 @@ def evaluate_eligibility(
         ]
     ).lower()
 
-    if any(k in combined for k in ("universidad", "ies", "educación superior", "academic", "research", "investig")):
+    if any(
+        k in combined
+        for k in ("universidad", "ies", "educación superior", "academic", "research", "investig")
+    ):
         score += 18
         recommendations.append("Aplica directamente como Institución de Educación Superior (IES).")
 
-    if any(k in combined for k in ("consorcio", "alianza", "empresa", "sector productivo", "partner", "co-applicant")):
-        partner_requirements.append("Se sugiere o exige articulación en alianza/consorcio con empresa o aliado externo.")
+    if any(
+        k in combined
+        for k in ("consorcio", "alianza", "empresa", "sector productivo", "partner", "co-applicant")
+    ):
+        partner_requirements.append(
+            "Se sugiere o exige articulación en alianza/consorcio con empresa o aliado externo."
+        )
         if org_profile and org_profile.has_company_partners:
             score += 5
         else:
             score -= 8
 
-    if any(k in combined for k in ("solo pymes", "exclusivo mipymes", "only smes", "solo startups")):
+    if any(
+        k in combined for k in ("solo pymes", "exclusivo mipymes", "only smes", "solo startups")
+    ):
         if org_profile and org_profile.organization_type not in {"startup", "company"}:
-            partner_requirements.append("Convocatoria enfocada en empresas/MiPymes: evaluar participación como entidad ejecutora o aliada tecnológica.")
+            partner_requirements.append(
+                "Convocatoria enfocada en empresas/MiPymes: evaluar participación como entidad ejecutora o aliada tecnológica."
+            )
             score -= 20
 
     if matched_strengths:
         score += min(20, 7 * len(matched_strengths))
     else:
-        recommendations.append("Ejecutar cálculo de afinidad por facultad/eje para asignar unidad académica líder.")
+        recommendations.append(
+            "Ejecutar cálculo de afinidad por facultad/eje para asignar unidad académica líder."
+        )
 
     if not opportunity.official_url:
         blockers.append("Falta enlace oficial verificado para consultar términos completos.")
@@ -265,7 +325,9 @@ def evaluate_eligibility(
     if opportunity.close_date:
         days_left = (opportunity.close_date - now).days
         if 0 <= days_left <= 5:
-            recommendations.append(f"Cierre inminente en {days_left} días: priorizar trámite de aval y presupuesto de inmediato.")
+            recommendations.append(
+                f"Cierre inminente en {days_left} días: priorizar trámite de aval y presupuesto de inmediato."
+            )
 
     score = max(0, min(100, score))
     if blockers and any("vencido" in b.lower() for b in blockers) or score < 40:
@@ -298,7 +360,13 @@ def generate_executive_brief(
     *,
     fmt: str = "md",
 ) -> tuple[str, str]:
-    """Generate an executive application brief in Markdown or printable HTML."""
+    """Generate an executive application brief in Markdown or printable HTML.
+
+    ``matched_faculties`` feeds the "Facultades y ejes afines" sections and must
+    therefore contain **confirmed** matches only (S4): listing a faculty on the
+    strength of an unconfirmed suggestion would present a guess as a
+    classification. An empty list is valid.
+    """
     close_str = (
         opportunity.close_date.strftime("%Y-%m-%d")
         if opportunity.close_date
@@ -315,13 +383,19 @@ def generate_executive_brief(
             (3, "Carga final de anexos y revisión integral en plataforma"),
             (0, "Cierre oficial y envío definitivo de la postulación"),
         ]:
-            target_date = (opportunity.close_date - timedelta(days=days_before)).strftime("%Y-%m-%d")
+            target_date = (opportunity.close_date - timedelta(days=days_before)).strftime(
+                "%Y-%m-%d"
+            )
             milestones.append((f"T-{days_before} ({target_date})", task_label))
     else:
-        milestones.append(("Por definir", "Confirmar cronograma oficial en los términos de referencia"))
+        milestones.append(
+            ("Por definir", "Confirmar cronograma oficial en los términos de referencia")
+        )
 
-    req_list = [i.label for i in checklist_items] if checklist_items else (
-        list(opportunity.documents_required or []) + list(opportunity.requirements or [])
+    req_list = (
+        [i.label for i in checklist_items]
+        if checklist_items
+        else (list(opportunity.documents_required or []) + list(opportunity.requirements or []))
     )
 
     if fmt == "html":
@@ -334,7 +408,8 @@ def generate_executive_brief(
             for d, t in milestones
         )
         req_html = "".join(
-            f"<li>{safe_escape(r)}</li>" for r in (req_list[:15] or ["Consultar términos de referencia"])
+            f"<li>{safe_escape(r)}</li>"
+            for r in (req_list[:15] or ["Consultar términos de referencia"])
         )
         html = (
             "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
@@ -378,6 +453,11 @@ def generate_executive_brief(
         *(f"- **{d}:** {t}" for d, t in milestones),
         "",
         "### Requisitos y documentos clave",
-        *(f"- [ ] {r}" for r in (req_list[:15] or ["Verificar documentos exigidos en los Términos de Referencia"])),
+        *(
+            f"- [ ] {r}"
+            for r in (
+                req_list[:15] or ["Verificar documentos exigidos en los Términos de Referencia"]
+            )
+        ),
     ]
     return "\n".join(md_lines) + "\n", "text/markdown; charset=utf-8"

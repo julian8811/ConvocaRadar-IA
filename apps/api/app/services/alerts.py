@@ -10,9 +10,40 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.config import get_settings
-from app.models import Alert, AuditLog, Opportunity, OpportunityStatus, Role, SavedSearch, Source, SourceRun, User
+from app.models import (
+    Alert,
+    AuditLog,
+    Opportunity,
+    OpportunityAxisMatch,
+    OpportunityStatus,
+    Role,
+    SavedSearch,
+    Source,
+    SourceRun,
+    User,
+)
+
+# Único estado que cuenta como clasificación (S4). ``suggested`` es la
+# propuesta de la máquina y en producción nace del coseno, que es ruido (L5);
+# ``rejected`` fue descartado por una persona.
+CONFIRMED_MATCH_STATUS = "confirmed"
+
+
+def confirmed_match_filter() -> ColumnElement[bool]:
+    """Predicado SQL: sólo matches confirmados por una persona.
+
+    ``opportunity_axis_matches.status`` separa la propuesta de la máquina
+    (``suggested``) de la decisión humana (``confirmed``/``rejected``). Todo
+    consumidor que *actúe* sobre un match —manda un mail, arma un boletín,
+    alimenta un veredicto de elegibilidad o un brief ejecutivo— debe filtrar
+    con este predicado: una sugerencia no tiene a nadie detrás y no puede
+    disparar un efecto (S1). Sin el filtro se enviaban asignaciones de
+    facultad no verificadas.
+    """
+    return OpportunityAxisMatch.status == CONFIRMED_MATCH_STATUS
 
 
 def audit(
@@ -283,7 +314,9 @@ def dispatch_pending_alerts(
     from app.services.notifications import dispatch_alert
 
     settings = get_settings()
-    email_ready = bool((settings.resend_api_key or "").strip() or (settings.smtp_host or "").strip())
+    email_ready = bool(
+        (settings.resend_api_key or "").strip() or (settings.smtp_host or "").strip()
+    )
 
     pending = list(
         db.scalars(
@@ -332,9 +365,8 @@ def run_weekly_faculty_bulletins(
     """Generate weekly HTML faculty bulletins + 14-day public share links if none recent."""
     import secrets
 
-    from app.models import Faculty, OpportunityAxisMatch, Organization, Report, ReportShareLink
+    from app.models import Faculty, Organization, Report, ReportShareLink
     from app.services.export import generate_report_html
-    from app.services.search import build_opportunity_query
 
     org = db.get(Organization, organization_id)
     if not org:
@@ -363,36 +395,37 @@ def run_weekly_faculty_bulletins(
     for fac in faculties:
         if fac.id in recent_faculty_ids:
             continue
+        # S1/S4: el boletín semanal es un mail que sale de la institución, así
+        # que sólo puede alimentarse de matches confirmados.
         matched_ids = list(
             db.scalars(
                 select(OpportunityAxisMatch.opportunity_id)
                 .where(
                     OpportunityAxisMatch.organization_id == organization_id,
                     OpportunityAxisMatch.faculty_id == fac.id,
+                    confirmed_match_filter(),
                 )
                 .order_by(OpportunityAxisMatch.final_score.desc())
                 .limit(limit * 2)
             )
         )
         unique_ids = list(dict.fromkeys(matched_ids))
-        if unique_ids:
-            opps = list(
-                db.scalars(
-                    select(Opportunity)
-                    .where(
-                        Opportunity.id.in_(unique_ids),
-                        Opportunity.status != OpportunityStatus.closed.value,
-                        Opportunity.status != OpportunityStatus.archived.value,
-                    )
-                    .limit(limit)
+        if not unique_ids:
+            # Sin clasificación confirmada esta facultad no recibe boletín. El
+            # antiguo fallback al catálogo abierto mandaba un boletín que no
+            # respaldaba ningún match confirmado, justo lo que S1 prohíbe.
+            continue
+        opps = list(
+            db.scalars(
+                select(Opportunity)
+                .where(
+                    Opportunity.id.in_(unique_ids),
+                    Opportunity.status != OpportunityStatus.closed.value,
+                    Opportunity.status != OpportunityStatus.archived.value,
                 )
+                .limit(limit)
             )
-        else:
-            opps = list(
-                db.scalars(
-                    build_opportunity_query(organization_id, status=OpportunityStatus.open.value).limit(limit)
-                )
-            )
+        )
         if not opps:
             continue
 
@@ -430,7 +463,9 @@ def run_weekly_faculty_bulletins(
                     status="pending",
                 )
             )
-        generated.append({"faculty_id": fac.id, "report_id": report.id, "token": token, "count": len(opps)})
+        generated.append(
+            {"faculty_id": fac.id, "report_id": report.id, "token": token, "count": len(opps)}
+        )
 
     if generated:
         db.flush()
