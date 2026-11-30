@@ -11,7 +11,9 @@ import base64
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
+from app.models import Opportunity
 from app.services import export as export_mod
 from app.services.export import generate_report_html
 
@@ -20,21 +22,26 @@ BRAND_DIR = Path(export_mod.__file__).resolve().parent.parent / "assets" / "bran
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-def _opp(title="Call A"):
-    return SimpleNamespace(
-        source_id="src-1",
-        status="open",
-        country="Colombia",
-        title=title,
-        entity="Test Entity",
-        summary="Summary",
-        description="",
-        close_date=None,
-        funding_amount_raw="",
-        funding_amount_value=None,
-        categories=[],
-        official_url="",
-        application_url=None,
+def _opp(title="Call A") -> Opportunity:
+    # The generator only reads attributes, so a namespace stands in for a row;
+    # the cast states that intent instead of weakening the real signature.
+    return cast(
+        Opportunity,
+        SimpleNamespace(
+            source_id="src-1",
+            status="open",
+            country="Colombia",
+            title=title,
+            entity="Test Entity",
+            summary="Summary",
+            description="",
+            close_date=None,
+            funding_amount_raw="",
+            funding_amount_value=None,
+            categories=[],
+            official_url="",
+            application_url=None,
+        ),
     )
 
 
@@ -82,16 +89,23 @@ class TestBrandAssets:
 class TestReportCarriesBrand:
     def test_html_embeds_colmayor_logo(self):
         html = generate_report_html("Report", SimpleNamespace(name="Org"), [_opp()])
-        # Brand bar uses the square shield (favicon.png, no baked wordmark),
-        # not the wide logo.jpg lockup whose wordmark collided with the title.
+        # The brand bar carries the institutional horizontal lockup: the 64x64
+        # favicon used to win by being first in the loader and read as a
+        # different shield once scaled to navbar height.
         assert "data:image/png;base64," in html
         assert "Colegio Mayor de Antioquia" in html
 
-    def test_brand_bar_uses_square_shield_not_wide_lockup(self):
+    def test_brand_bar_embeds_the_horizontal_lockup(self):
         html = generate_report_html("Report", SimpleNamespace(name="Org"), [_opp()])
         assert "data:image/jpeg;base64," not in html
+        lockup = base64.b64encode((BRAND_DIR / "logo_horizontal.png").read_bytes()).decode("ascii")
+        assert lockup in html
         assert "height:48px" in html
         assert "Colegio Mayor de Antioquia" in html
+
+    def test_logo_loader_prefers_the_horizontal_lockup(self):
+        lockup = base64.b64encode((BRAND_DIR / "logo_horizontal.png").read_bytes()).decode("ascii")
+        assert export_mod._load_brand_logo() == (lockup, "image/png")
 
     def test_html_uses_brand_colors(self):
         html = generate_report_html("Report", SimpleNamespace(name="Org"), [_opp()])
@@ -103,6 +117,19 @@ class TestReportCarriesBrand:
         assert "fonts.googleapis.com" not in html
         assert "fonts.gstatic.com" not in html
 
-    def test_logo_b64_decodes_to_png(self):
-        raw = base64.b64decode(export_mod._LOGO_B64)
-        assert raw[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic bytes (square shield)
+    def test_embedded_fallback_matches_the_shipped_lockup(self):
+        # The fallback only renders when the asset is missing, so it must be the
+        # same lockup: a stripped deployment must not show another logo. It is a
+        # downscaled copy to keep the source light, so the aspect ratio is what
+        # proves the identity.
+        raw = base64.b64decode(export_mod._EMBEDDED_LOGO_B64)
+        assert raw[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic bytes
+        from PIL import Image
+
+        width = int.from_bytes(raw[16:20], "big")
+        height = int.from_bytes(raw[20:24], "big")
+        lockup = Image.open(BRAND_DIR / "logo_horizontal.png")
+        assert width <= 400, f"fallback is {width}px wide, too heavy to embed"
+        assert abs(width / height - lockup.width / lockup.height) < 0.05, (
+            f"fallback aspect {width}x{height} is not the shipped lockup"
+        )
