@@ -47,6 +47,7 @@ EXPECTED_CHAIN = [
     "0026_opportunity_revisions",
     "0027_platform_complement_suite",
     "0028_institutional_intelligence_suite",
+    "0029_opportunity_match_status",
 ]
 
 
@@ -63,7 +64,7 @@ def _function_body(path: Path, name: str) -> str:
 
 
 def test_migration_graph_has_exactly_one_current_head() -> None:
-    assert _script().get_heads() == ["0028_institutional_intelligence_suite"]
+    assert _script().get_heads() == ["0029_opportunity_match_status"]
 
 
 def test_chain_is_linear_from_base_to_head() -> None:
