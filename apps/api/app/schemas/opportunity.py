@@ -153,6 +153,10 @@ class OpportunityMatchRead(BaseModel):
     llm_score: float | None = None
     final_score: float
     reasons: list[Any] | dict[str, Any] = Field(default_factory=list)
+    # ``suggested`` = propuesta de la máquina; ``confirmed``/``rejected`` son
+    # decisión humana (S4). La UI necesita el estado para etiquetar la
+    # sugerencia y ofrecer confirmar/rechazar.
+    status: str
     verified_by: str | None = None
     created_at: datetime
 
