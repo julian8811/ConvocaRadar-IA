@@ -1003,13 +1003,18 @@ _LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAAUAAAABjCAYAAADq39mGAABZa0lEQVR42u19d3wc1dX
 
 
 def _load_brand_logo() -> tuple[str, str]:
-    """Load the transparent Colmayor horizontal lockup (or shield fallback) for the membrete."""
+    """Load the transparent Colmayor horizontal lockup for the membrete.
+
+    The horizontal lockup is the institutional logo the reports must show. The
+    64x64 favicon stays as a fallback only: scaled to navbar height it reads as
+    a different (wrong) shield, and it used to win simply by being first.
+    """
     try:
         import base64
         from pathlib import Path
 
         brand_dir = Path(__file__).resolve().parent.parent / "assets" / "brand" / "colmayor"
-        for filename in ("favicon.png", "escudo.png"):
+        for filename in ("logo_horizontal.png", "favicon.png", "escudo.png"):
             logo_path = brand_dir / filename
             if logo_path.is_file():
                 return base64.b64encode(logo_path.read_bytes()).decode("ascii"), "image/png"
@@ -1478,7 +1483,7 @@ table.editorial-table tr:hover td { background: #EFF6F6; }
 .annex-table th{background:var(--primary);color:#fff;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.03em;border-bottom:2px solid var(--accent)}
 .annex-table td{border-bottom:1px solid var(--border);padding:8px 12px;vertical-align:top}
 .annex-table td a{color:var(--primary);font-weight:600}
-@media print{.print-cover{display:block;page-break-after:always}.print-cover .cover-inner{background:var(--brandbar);color:#fff;border-radius:16px;padding:56px 40px;text-align:center}.print-url{display:block;font-size:.7rem;color:#52617a;margin-top:6px;word-break:break-all}.toc{grid-template-columns:1fr}}"""
+@media print{.print-cover{display:block;page-break-after:always}.print-cover .cover-inner{background:var(--brandbar);color:#fff;border-radius:16px;padding:56px 40px;text-align:center}.print-cover .cover-logo{display:inline-block;background:#fff;border-radius:12px;padding:10px 18px;margin:0 auto 18px}.print-url{display:block;font-size:.7rem;color:#52617a;margin-top:6px;word-break:break-all}.toc{grid-template-columns:1fr}}"""
 
 
 def generate_report_html_by_sector(
