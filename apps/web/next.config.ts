@@ -5,6 +5,12 @@ let nextConfig: NextConfig = {
   basePath: "/observatorio",
   experimental: {
     agentUpgrade: "security",
+    // Next's rewrite proxy (the /api/v1/* routes to the FastAPI service)
+    // defaults to `proxyTimeout || 30000` and hangs up the upstream socket
+    // after that, so any request slower than 30 s surfaced as a 500 in the
+    // UI. Report generation takes ~24 s and the PDF adds ~22 s of Playwright
+    // rendering, so the previous default cut every PDF download.
+    proxyTimeout: 120_000,
   } as any,
   skipTrailingSlashRedirect: true,
   // Standalone output: produces a self-contained server at .next/standalone with
