@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_organization, get_current_user
-from app.core.storage import delete_object, put_bytes
+from app.core.storage import delete_object, put_bytes, read_bytes
 from app.db.session import get_db
 from app.models import (
     Faculty,
@@ -63,6 +63,15 @@ def _safe_report_name(title: str, *, prefix: str = "reporte-convocatorias") -> s
 
     today = _date.today().strftime("%Y-%m-%d")
     return f"{prefix}-{today}"
+
+
+# Report format -> (media type, file extension) used when serving a download.
+_REPORT_DOWNLOAD_TYPES: dict[str, tuple[str, str]] = {
+    "csv": ("text/csv; charset=utf-8", "csv"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+    "pdf": ("application/pdf", "pdf"),
+    "html": ("text/html; charset=utf-8", "html"),
+}
 
 
 def _store_report_artifact(
@@ -191,6 +200,26 @@ def download_report(
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
     safe_name = _safe_report_name(report.title)
+    media_type, extension = _REPORT_DOWNLOAD_TYPES.get(
+        report.format, _REPORT_DOWNLOAD_TYPES["html"]
+    )
+    # Serve the artifact the report already owns. Regenerating a full-catalogue
+    # PDF costs ~46 s (24 s of HTML plus ~22 s of Playwright rendering) and any
+    # request slower than the proxy timeout died with "socket hang up", while
+    # the stored bytes are exactly what the previous download produced.
+    # ``regenerate_report`` clears ``file_path``, so a stale artifact is never
+    # served after the report content changes.
+    if report.file_path:
+        try:
+            stored = read_bytes(report.file_path)
+        except Exception:
+            stored = b""
+        if stored:
+            return Response(
+                stored,
+                media_type=media_type,
+                headers={"Content-Disposition": f"attachment; filename={safe_name}.{extension}"},
+            )
     if report.format == "csv":
         opportunities = _report_opportunities(db, report)
         content = export_csv(opportunities)
