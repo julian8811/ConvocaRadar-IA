@@ -12,9 +12,11 @@ behaves exactly as before.
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import ai as ai_core
@@ -30,6 +32,7 @@ from app.models import (
     OpportunityEmbedding,
     Source,
 )
+from app.services.alerts import CONFIRMED_MATCH_STATUS
 
 logger = structlog.get_logger(__name__)
 
@@ -87,19 +90,57 @@ def _opportunity_text(opportunity: Opportunity) -> str:
     return "\n".join(p for p in parts if p)
 
 
+@dataclass(slots=True)
+class MatchOutcome:
+    """Resultado de clasificar una convocatoria, con la traza del LLM.
+
+    ``match_opportunity`` sólo devuelve las filas; el backfill (T5) necesita
+    además saber *si* se le preguntó al LLM y *si* contestó, porque ``None`` de
+    ``classify_faculty_llm`` no es un veredicto: es un proveedor caído, un
+    cooldown por 429 o una respuesta que no pasó la validación. Sin esa traza
+    el lote no puede distinguir "el LLM dijo que no hay perfil" de "no hay
+    LLM" y acabaría escribiendo matches de puro coseno.
+    """
+
+    matches: list[OpportunityAxisMatch] = field(default_factory=list)
+    # ``llm_requested``: se intentó clasificar con el LLM en esta oportunidad.
+    llm_requested: bool = False
+    # ``llm_answered``: el LLM devolvió un veredicto válido (dict).
+    llm_answered: bool = False
+
+
 async def match_opportunity(
     db: Session,
     opportunity_id: str,
     *,
     skip_llm: bool = False,
 ) -> list[OpportunityAxisMatch]:
+    """Clasifica una convocatoria y devuelve sus matches (sin la traza)."""
+    outcome = await classify_opportunity(db, opportunity_id, skip_llm=skip_llm)
+    return outcome.matches
+
+
+async def classify_opportunity(
+    db: Session,
+    opportunity_id: str,
+    *,
+    skip_llm: bool = False,
+    require_llm: bool = False,
+) -> MatchOutcome:
+    """Clasifica una convocatoria y devuelve las filas con la traza del LLM.
+
+    ``require_llm=True`` (lo usa el backfill) desactiva el fallback por coseno:
+    si el LLM no contestó, no se escribe ninguna fila. Las reglas por
+    convocatoria son las mismas que sin el flag; sólo desaparece el camino que
+    convertía el ruido del embedding en un match.
+    """
     settings = get_settings()
     if not settings.faculty_match_enabled:
-        return []
+        return MatchOutcome()
 
     opp = db.get(Opportunity, opportunity_id)
     if not opp:
-        return []
+        return MatchOutcome()
 
     org_id = opp.organization_id
     # opportunity must be visible - but for matching we still need org context
@@ -112,13 +153,13 @@ async def match_opportunity(
 
         org = db.scalar(select(Organization).limit(1))
         if not org:
-            return []
+            return MatchOutcome()
         org_id = org.id
 
     # Load profiles and faculty keys (F1..F4 <-> UUID lookup for overrides and LLM rerank)
     profiles = list(db.scalars(select(FacultyProfile)))
     if not profiles:
-        return []
+        return MatchOutcome()
     faculty_key_by_id = {f.id: f.key for f in db.scalars(select(Faculty))}
 
     # Build opportunity embedding
@@ -173,7 +214,7 @@ async def match_opportunity(
             opportunity_id=opp.id,
             source=source_name,
         )
-        return []
+        return MatchOutcome()
 
     # The LLM classifies every opportunity when enabled: no cosine entry gate.
     llm_enabled = not skip_llm and bool(getattr(settings, "llm_classification_enabled", False))
@@ -235,9 +276,11 @@ async def match_opportunity(
                 faculty=raw_faculty,
             )
 
-    if not assignments:
+    if not assignments and not require_llm:
         # LLM off, unavailable, or pointing at a faculty without profiles: keep the
-        # historical cosine-gated behaviour untouched.
+        # historical cosine-gated behaviour untouched. ``require_llm`` skips this
+        # fallback on purpose: it is the path that turns hash-embedding noise into
+        # a suggested match (S5).
         best_by_faculty: dict[str, tuple[FacultyProfile, float, float]] = {}
         for profile, score, thr in scored:
             if score < thr:
@@ -310,7 +353,11 @@ async def match_opportunity(
         llm_enabled=llm_enabled,
         llm_hit=llm_result is not None,
     )
-    return results
+    return MatchOutcome(
+        matches=results,
+        llm_requested=llm_enabled,
+        llm_answered=llm_result is not None,
+    )
 
 
 async def match_batch(db: Session, opportunity_ids: list[str]) -> dict:
@@ -320,3 +367,165 @@ async def match_batch(db: Session, opportunity_ids: list[str]) -> dict:
         total += len(matches)
     db.commit()
     return {"processed": len(opportunity_ids), "matches": total}
+
+
+# ── T5 (S2): backfill reanudable en background ──────────────────────────────
+# Los 2.331 matches de producción se quedaron como ``suggested`` (L3) y el
+# clasificador nuevo los re-deriva por lotes. El lote no puede degradar al gate
+# por coseno: si el proveedor no contesta, escribe cero filas y se detiene.
+BACKFILL_DEFAULT_LIMIT = 25
+# Veredictos nulos consecutivos que se toleran antes de declarar el LLM caído.
+# Con 3 se absorben fallos de validación puntuales sin escribir el lote entero
+# a punta de coseno.
+BACKFILL_LLM_FAILURE_LIMIT = 3
+_CURSOR_SEPARATOR = "|"
+
+
+def faculty_backfill_cursor(updated_at: datetime, opportunity_id: str) -> str:
+    """Cursor opaco ``<updated_at>|<opportunity_id>`` de una fila ya visitada."""
+    return f"{updated_at.isoformat()}{_CURSOR_SEPARATOR}{opportunity_id}"
+
+
+def parse_faculty_backfill_cursor(raw: str | None) -> tuple[datetime, str] | None:
+    """Reverso de ``faculty_backfill_cursor``; ``ValueError`` si no parsea."""
+    if raw is None:
+        return None
+    stamp, _, opportunity_id = raw.strip().partition(_CURSOR_SEPARATOR)
+    if not stamp or not opportunity_id:
+        raise ValueError(f"invalid cursor: {raw!r}")
+    try:
+        parsed = datetime.fromisoformat(stamp)
+    except ValueError as exc:
+        raise ValueError(f"invalid cursor: {raw!r}") from exc
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+    return parsed, opportunity_id
+
+
+def backfill_candidates_query(
+    organization_id: str,
+    *,
+    limit: int = BACKFILL_DEFAULT_LIMIT,
+    after: tuple[datetime, str] | None = None,
+):
+    """Convocatorias sin ninguna clasificación confirmada, en orden estable.
+
+    El criterio es "no hay match ``confirmed``": o no hay fila ninguna, o todas
+    son ``suggested``/``rejected``. Así el backlog heredado (2.331 filas
+    ``suggested``) entra completo sin tocar lo que una persona ya decidió.
+
+    Orden ``(updated_at, id)`` ascendente más ``after`` como cursor: un lote
+    reanudable recorre el catálogo una vez, y una fila que ya se visitó no
+    vuelve a la cabeza de la cola (``match_opportunity`` no toca
+    ``opportunities.updated_at``, así que sin el cursor la segunda llamada
+    volvería a empezar por las mismas filas y las demás se morirían de hambre).
+    """
+    confirmed_exists = (
+        select(OpportunityAxisMatch.id)
+        .where(
+            OpportunityAxisMatch.opportunity_id == Opportunity.id,
+            OpportunityAxisMatch.status == CONFIRMED_MATCH_STATUS,
+        )
+        .exists()
+    )
+    stmt = select(Opportunity).where(
+        or_(
+            Opportunity.organization_id == organization_id,
+            Opportunity.organization_id.is_(None),
+        ),
+        ~confirmed_exists,
+    )
+    if after is not None:
+        after_updated_at, after_id = after
+        stmt = stmt.where(
+            or_(
+                Opportunity.updated_at > after_updated_at,
+                and_(
+                    Opportunity.updated_at == after_updated_at,
+                    Opportunity.id > after_id,
+                ),
+            )
+        )
+    return stmt.order_by(Opportunity.updated_at.asc(), Opportunity.id.asc()).limit(limit)
+
+
+async def rederive_faculty_batch(
+    db: Session,
+    organization_id: str,
+    *,
+    limit: int = BACKFILL_DEFAULT_LIMIT,
+    after: tuple[datetime, str] | None = None,
+) -> dict:
+    """Re-deriva la clasificación por facultad de un lote del backlog (S2).
+
+    Devuelve ``processed`` (convocatorias clasificadas), ``matched`` (las que
+    produjeron al menos un match), ``skipped`` (visitadas sin match: compra
+    comercial, veredicto sin perfil, texto vacío), ``llm_unavailable`` (el LLM
+    dejó de contestar y el lote se detuvo), ``deferred`` (filas de la ventana
+    que quedaron para la siguiente llamada) y ``cursor`` (para reanudar).
+
+    Un veredicto nulo no escribe nada: ``require_llm=True`` apaga el fallback
+    por coseno, que es exactamente el ruido que este lote viene a quitar. Tras
+    ``BACKFILL_LLM_FAILURE_LIMIT`` nulos consecutivos se corta el lote en vez de
+    seguir gastando cuota contra un proveedor caído o en cooldown.
+    """
+    window = list(db.scalars(backfill_candidates_query(organization_id, limit=limit, after=after)))
+    processed = 0
+    matched = 0
+    skipped = 0
+    match_rows = 0
+    llm_misses = 0
+    trailing_misses = 0
+    llm_unavailable = False
+    last_visited: Opportunity | None = None
+
+    for opp in window:
+        outcome = await classify_opportunity(db, opp.id, require_llm=True)
+        processed += 1
+        last_visited = opp
+        match_rows += len(outcome.matches)
+        if outcome.matches:
+            matched += 1
+        else:
+            skipped += 1
+        if outcome.llm_requested and not outcome.llm_answered:
+            llm_misses += 1
+            trailing_misses += 1
+            if trailing_misses >= BACKFILL_LLM_FAILURE_LIMIT:
+                llm_unavailable = True
+                break
+        else:
+            # La compra comercial y el texto vacío no cuentan como caída: el
+            # LLM no se llamó, así que no hay señal de proveedor.
+            trailing_misses = 0
+
+    db.flush()
+
+    deferred = len(window) - processed
+    if llm_unavailable:
+        logger.warning(
+            "faculty_backfill_llm_unavailable",
+            organization_id=organization_id,
+            processed=processed,
+            deferred=deferred,
+            llm_misses=llm_misses,
+        )
+    next_cursor: str | None = None
+    if last_visited is not None and last_visited.updated_at is not None:
+        next_cursor = faculty_backfill_cursor(last_visited.updated_at, last_visited.id)
+    elif after is not None:
+        # Nada se visitó (ventana vacía): conservar el cursor recibido para que
+        # el operador pueda reintentar sin perder el punto de reanudación.
+        next_cursor = faculty_backfill_cursor(after[0], after[1])
+
+    return {
+        "processed": processed,
+        "matched": matched,
+        "skipped": skipped,
+        "llm_unavailable": llm_unavailable,
+        "llm_misses": llm_misses,
+        "matches": match_rows,
+        "deferred": deferred,
+        "cursor": next_cursor,
+        "done": not llm_unavailable and len(window) < limit,
+    }
