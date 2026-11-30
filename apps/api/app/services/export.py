@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import re as _re
 from datetime import UTC, datetime
+from functools import lru_cache as _lru_cache
 from html import unescape as _html_unescape
 
 from app.core.text import repair_mojibake, safe_escape
@@ -23,6 +25,10 @@ from app.models import Opportunity, OpportunityStatus
 from app.core.time import format_bogota, now_bogota
 from app.core.text import repair_mojibake
 from app.core.sectors import SECTOR_TAXONOMY_V1
+
+# ``safe_escape`` is pure and the same entity/URL/country/label strings are escaped
+# from several report sections (card, editorial table, sector table, annex).
+safe_escape = _lru_cache(maxsize=16384)(safe_escape)
 
 
 CSV_HEADERS = [
@@ -596,7 +602,13 @@ def _clean_plain_text(value: str | None) -> str:
     """Decode HTML entities once and repair mojibake for non-HTML exports and search."""
     if not value:
         return ""
-    return repair_mojibake(_html_unescape(str(value))).strip()
+    return _clean_plain_text_cached(str(value))
+
+
+@_lru_cache(maxsize=8192)
+def _clean_plain_text_cached(value: str) -> str:
+    # Same titles/entities/topics are cleaned several times per rendered card.
+    return repair_mojibake(_html_unescape(value)).strip()
 
 
 def _localize_country_es(country: str | None) -> str:
@@ -617,60 +629,184 @@ def _localize_category_es(cat: str | None) -> str:
     return _CATEGORY_ES.get(spaced, raw)
 
 
-def _localize_amount_es(raw: str | None) -> str:
-    import re as _re
+# Static regexes are compiled once at import time: rebuilding the pattern string on
+# every call thrashed ``re``'s 512-entry cache inside the per-opportunity loops.
+_AMOUNT_ZERO_RE = _re.compile(
+    r"^\s*(?:USD|EUR|COP|GBP|BRL|MXN|\$|€|£)?\s*0(?:[.,]0+)?\s*$", _re.IGNORECASE
+)
+_AMOUNT_BUDGET_OF_RE = _re.compile(
+    r"^(?:the\s+)?(?:total\s+)?budget\s+of\s+(?:the\s+)?(?:program|call|project)\s+is\s+"
+    r"(?:around|approximately|up\s+to)?\s*",
+    _re.IGNORECASE,
+)
+_AMOUNT_CONTRACT_PACKAGE_RE = _re.compile(
+    r"^(?:the\s+)?amount\s+for\s+this\s+contract\s+package\s+is\s+", _re.IGNORECASE
+)
+_AMOUNT_FUNDING_PREFIX_RE = _re.compile(
+    r"^(?:total\s+funding|maximum\s+award|award\s+ceiling)\s*[:\-]?\s*", _re.IGNORECASE
+)
+_AMOUNT_TRAILING_DOTS_RE = _re.compile(r"\s*\.+$")
+_AMOUNT_WORD_REPLACEMENTS: tuple[tuple[_re.Pattern[str], str], ...] = (
+    (_re.compile(r"\bup\s+to\b", _re.IGNORECASE), "Hasta"),
+    (_re.compile(r"\bat[eé]\b", _re.IGNORECASE), "Hasta"),
+    (_re.compile(r"\bper\s+year\b", _re.IGNORECASE), "al año"),
+    (_re.compile(r"\bper\s+annum\b", _re.IGNORECASE), "al año"),
+    (_re.compile(r"\bper\s+month\b", _re.IGNORECASE), "al mes"),
+    (_re.compile(r"\bmensais\b", _re.IGNORECASE), "mensuales"),
+    (_re.compile(r"\bbillion\b", _re.IGNORECASE), "mil millones"),
+    (_re.compile(r"\bmillions?\b", _re.IGNORECASE), "millones"),
+    (_re.compile(r"\bmilhões\b", _re.IGNORECASE), "millones"),
+    (_re.compile(r"\bthousand\b", _re.IGNORECASE), "mil"),
+    (_re.compile(r"\btotal\s+fund\b", _re.IGNORECASE), "Fondo total"),
+    (_re.compile(r"\bmaximum\b", _re.IGNORECASE), "Máximo"),
+    (_re.compile(r"\bminimum\b", _re.IGNORECASE), "Mínimo"),
+)
+_AMOUNT_WHITESPACE_RE = _re.compile(r"\s+")
+_AMOUNT_HAS_DIGIT_RE = _re.compile(r"\d")
+_AMOUNT_DOLLAR_LETTER_RE = _re.compile(r"^\$[A-Za-z]")
 
+# Word-boundary pattern per Colmayor strength word. Filled eagerly from the
+# catalog and lazily if the catalog is mutated at runtime (same semantics).
+_COLMAYOR_WORD_PATTERNS: dict[str, _re.Pattern[str]] = {
+    str(word): _re.compile(rf"\b{_re.escape(str(word))}\b")
+    for _strength in _COLMAYOR_STRENGTHS
+    for word in _strength["words"]  # type: ignore[index]
+}
+
+# One alternation of every strength word, longest first so a shorter word never
+# shadows a longer one that starts at the same offset. Scanning it once per item
+# replaces the ~35 per-word ``\bword\b`` searches (and the ``re`` cache churn).
+# One alternation of every strength word, longest first so a shorter word never
+# shadows a longer one that starts at the same offset. Scanning it once per item
+# replaces the ~35 per-word ``\bword\b`` searches (and the ``re`` cache churn).
+_COLMAYOR_WORD_ALTERNATION: tuple[object, _re.Pattern[str]] | None = None
+
+
+def _colmayor_catalog_signature() -> tuple[object, ...]:
+    """Cheap fingerprint used to rebuild derived patterns if the catalog changes."""
+    return (
+        len(_COLMAYOR_STRENGTHS),
+        tuple((len(s["stems"]), len(s["words"])) for s in _COLMAYOR_STRENGTHS),  # type: ignore[index]
+    )
+
+
+def _colmayor_word_regex(signature: tuple[object, ...]) -> _re.Pattern[str]:
+    global _COLMAYOR_WORD_ALTERNATION
+    cached = _COLMAYOR_WORD_ALTERNATION
+    if cached is not None and cached[0] == signature:
+        return cached[1]  # type: ignore[return-value]
+    words = sorted(
+        (str(word) for strength in _COLMAYOR_STRENGTHS for word in strength["words"]),  # type: ignore[index]
+        key=len,
+        reverse=True,
+    )
+    pattern = _re.compile(r"\b(?:" + "|".join(_re.escape(word) for word in words) + r")\b")
+    _COLMAYOR_WORD_ALTERNATION = (signature, pattern)
+    return pattern
+
+_NOISY_NUMBER_HEADER_RE = _re.compile(
+    r"^\s*(number|opportunity\s+number|notice)\s*[:：]", _re.IGNORECASE
+)
+_NOISY_PIPE_STATUS_RE = _re.compile(r"^[A-Z0-9\-]+\s*\|\s*[A-Z0-9\-]+\s*\|\s*Status:\s*")
+_NOISY_CALL_RANGE_RE = _re.compile(r"\bcall\s+opens\s+.+\bcall\s+closes\s+")
+_NOISY_POSTED_RE = _re.compile(r"^\s*[A-Z0-9\-]{4,}\s+[A-Z0-9\-]{3,}\s+posted\b", _re.IGNORECASE)
+_NOISY_DOTTED_CLASS_RE = _re.compile(r"^\.[a-z0-9_-]+\s+\.[a-z0-9_-]+")
+_NOISY_PRIZE_ZERO_RE = _re.compile(r"^\s*prize:\s*\$0\b")
+
+_SUMMARY_STYLE_RE = _re.compile(r"<style[\s\S]*?</style>", _re.IGNORECASE)
+_SUMMARY_SCRIPT_RE = _re.compile(r"<script[\s\S]*?</script>", _re.IGNORECASE)
+_SUMMARY_INLINE_CSS_RE = _re.compile(
+    # The repeated selector chain is atomic: after the longest chain no ``{`` can
+    # follow a shorter one, so backtracking into it never changes the match, and
+    # dropping it turns runaway scans over scraped CSS dumps into a linear pass.
+    r"\.[a-z0-9_-]+(?>(?:\s*(?:\.[a-z0-9_-]+|:not\([^)]*\)))*)\s*\{[^}]*\}",
+    _re.IGNORECASE,
+)
+_SUMMARY_JSON_TAIL_RE = _re.compile(
+    r'(?:,null,\{|\{"className":|\\?"children\\?":)[\s\S]*$'
+)
+_SUMMARY_REDIRECT_RE = _re.compile(
+    r"^[\s\S]*?You(?:'ll| will) be redirected back here to continue your work\.\s*",
+    _re.IGNORECASE,
+)
+_SUMMARY_ENCERRADAS_RE = _re.compile(r"^[\s\S]*?Oportunidades encerradas\s*", _re.IGNORECASE)
+_SUMMARY_HELP_CENTER_RE = _re.compile(r"^[\s\S]*?Help Center\s+Opens new tab\s*", _re.IGNORECASE)
+_SUMMARY_TAG_RE = _re.compile(r"<[^>]+>")
+_SUMMARY_STATUS_RE = _re.compile(r"\bOpportunity status\s*:.*$", _re.IGNORECASE)
+_SUMMARY_FUNDERS_RE = _re.compile(r"\bFunders?\s*:.*$", _re.IGNORECASE)
+_SUMMARY_CIERRE_RE = _re.compile(r"^\[Cierre desconocido[^\]]*\]\s*", _re.IGNORECASE)
+_SUMMARY_PENDIENTE_RE = _re.compile(
+    r"\s*Resumen pendiente de contenido suficiente\.?\s*", _re.IGNORECASE
+)
+_SUMMARY_NO_DETAILS_RE = _re.compile(
+    r"\s*(?:Sin embargo,?\s*)?No se (?:proporcionan|especifican|detallan|incluyen) detalles[^.]*\.?",
+    _re.IGNORECASE,
+)
+_SUMMARY_WHITESPACE_RE = _re.compile(r"\s+")
+
+
+def _localize_amount_es(raw: str | None) -> str:
+    if not raw:
+        return _localize_amount_cached("")
+    return _localize_amount_cached(str(raw))
+
+
+@_lru_cache(maxsize=4096)
+def _localize_amount_cached(raw: str) -> str:
     s = _clean_plain_text(raw)
     if not s:
         return ""
-    if _re.match(r"^\s*(?:USD|EUR|COP|GBP|BRL|MXN|\$|€|£)?\s*0(?:[.,]0+)?\s*$", s, _re.IGNORECASE):
+    if _AMOUNT_ZERO_RE.match(s):
         return ""
-    s = _re.sub(
-        r"^(?:the\s+)?(?:total\s+)?budget\s+of\s+(?:the\s+)?(?:program|call|project)\s+is\s+(?:around|approximately|up\s+to)?\s*",
-        "Hasta ",
-        s,
-        flags=_re.IGNORECASE,
-    )
-    s = _re.sub(
-        r"^(?:the\s+)?amount\s+for\s+this\s+contract\s+package\s+is\s+", "", s, flags=_re.IGNORECASE
-    )
-    s = _re.sub(
-        r"^(?:total\s+funding|maximum\s+award|award\s+ceiling)\s*[:\-]?\s*",
-        "",
-        s,
-        flags=_re.IGNORECASE,
-    )
-    s = _re.sub(r"\s*\.+$", "", s).strip()
-    for pat, rep in (
-        (r"\bup\s+to\b", "Hasta"),
-        (r"\bat[eé]\b", "Hasta"),
-        (r"\bper\s+year\b", "al año"),
-        (r"\bper\s+annum\b", "al año"),
-        (r"\bper\s+month\b", "al mes"),
-        (r"\bmensais\b", "mensuales"),
-        (r"\bbillion\b", "mil millones"),
-        (r"\bmillions?\b", "millones"),
-        (r"\bmilhões\b", "millones"),
-        (r"\bthousand\b", "mil"),
-        (r"\btotal\s+fund\b", "Fondo total"),
-        (r"\bmaximum\b", "Máximo"),
-        (r"\bminimum\b", "Mínimo"),
-    ):
-        s = _re.sub(pat, rep, s, flags=_re.IGNORECASE)
-    return _re.sub(r"\s+", " ", s).strip()
+    s = _AMOUNT_BUDGET_OF_RE.sub("Hasta ", s)
+    s = _AMOUNT_CONTRACT_PACKAGE_RE.sub("", s)
+    s = _AMOUNT_FUNDING_PREFIX_RE.sub("", s)
+    s = _AMOUNT_TRAILING_DOTS_RE.sub("", s).strip()
+    for pattern, rep in _AMOUNT_WORD_REPLACEMENTS:
+        s = pattern.sub(rep, s)
+    return _AMOUNT_WHITESPACE_RE.sub(" ", s).strip()
+
+
+# Grown lazily from the characters actually folded: scanning all 0x110000 code
+# points once cost ~80ms, and only marks that appear can affect a fold.
+_COMBINING_TRANSLATE: dict[int, None] = {}
+_COMBINING_CHECKED: set[int] = set()
+
+
+def _combining_translate_table(value: str) -> dict[int, None]:
+    """``translate`` table dropping the combining code points present in *value*.
+
+    Equivalent to ``"".join(c for c in value if not unicodedata.combining(c))``:
+    every combining code point that can occur in *value* is mapped to ``None`` and
+    everything else is left untouched.
+    """
+    import unicodedata as _ud
+
+    checked = _COMBINING_CHECKED
+    table = _COMBINING_TRANSLATE
+    pending = {ord(check) for check in set(value)} - checked
+    if pending:
+        for code_point in pending:
+            checked.add(code_point)
+            if _ud.combining(chr(code_point)):
+                table[code_point] = None
+    return table
 
 
 def _fold_accents(value: str) -> str:
+    return _fold_accents_cached(value or "")
+
+
+@_lru_cache(maxsize=4096)
+def _fold_accents_cached(value: str) -> str:
     import unicodedata as _ud
 
-    normalized = _ud.normalize("NFKD", (value or "").lower())
-    return "".join(c for c in normalized if not _ud.combining(c))
+    normalized = _ud.normalize("NFKD", value.lower())
+    return normalized.translate(_combining_translate_table(normalized))
 
 
 def _match_colmayor_strengths(item: object) -> tuple[list[dict[str, object]], list[str]]:
     """Return matched Colmayor strength domains (max 3) and keyword tags (max 5)."""
-    import re as _re
-
     chunks = [
         getattr(item, "title", "") or "",
         getattr(item, "summary", "") or "",
@@ -682,6 +818,34 @@ def _match_colmayor_strengths(item: object) -> tuple[list[dict[str, object]], li
     folded = _fold_accents(" ".join(chunks))
     if not folded.strip():
         return [], []
+    scored, kw_tags = _score_colmayor_strengths(folded, _colmayor_catalog_signature())
+    return [entry[1] for entry in scored], list(kw_tags)
+
+
+@_lru_cache(maxsize=4096)
+def _score_colmayor_strengths(
+    folded: str, signature: tuple[object, ...]
+) -> tuple[tuple[tuple[int, dict[str, object], tuple[str, ...]], ...], tuple[str, ...]]:
+    """Score one folded catalog text: one word scan plus the cheap stem ``in`` checks.
+
+    A report renders the same item from several sections (card, editorial table,
+    sector table, annex), so the score is memoized per folded text and catalog
+    fingerprint instead of rescanning ~35 words and ~165 stems every time.
+    """
+    del signature  # cache key only: forces a rescore when the catalog changes
+    catalog_signature = _colmayor_catalog_signature()
+    # Every strength word that appears with word boundaries, in one scan. The
+    # cursor restarts one character after each hit so overlapping candidates are
+    # not skipped, which keeps the found set identical to per-word searches.
+    word_re = _colmayor_word_regex(catalog_signature)
+    matched_words: set[str] = set()
+    cursor = 0
+    while True:
+        match = word_re.search(folded, cursor)
+        if match is None:
+            break
+        matched_words.add(match.group())
+        cursor = match.start() + 1
 
     scored: list[tuple[int, dict[str, object], list[str]]] = []
     for strength in _COLMAYOR_STRENGTHS:
@@ -690,13 +854,12 @@ def _match_colmayor_strengths(item: object) -> tuple[list[dict[str, object]], li
             if stem in folded:
                 hits.append(stem)
         for word in strength["words"]:  # type: ignore[index]
-            if _re.search(rf"\b{_re.escape(word)}\b", folded):
+            if word in matched_words:
                 hits.append(word)
         if hits:
             scored.append((len(hits), strength, hits))
 
     scored.sort(key=lambda entry: (-entry[0], str(entry[1]["key"])))
-    matched_strengths = [entry[1] for entry in scored[:3]]
     kw_tags: list[str] = []
     seen_kw: set[str] = set()
     for _, _, hits in scored[:3]:
@@ -710,25 +873,31 @@ def _match_colmayor_strengths(item: object) -> tuple[list[dict[str, object]], li
                 break
         if len(kw_tags) >= 5:
             break
-    return matched_strengths, kw_tags
+    return (
+        tuple((count, strength, tuple(hits)) for count, strength, hits in scored[:3]),
+        tuple(kw_tags),
+    )
 
 
 def _is_noisy_summary_text(text: str) -> bool:
-    import re as _re
+    return _is_noisy_summary_text_cached(text or "")
 
-    t = (text or "").strip()
+
+@_lru_cache(maxsize=8192)
+def _is_noisy_summary_text_cached(text: str) -> bool:
+    t = text.strip()
     if not t:
         return True
     low = t.lower()
     if low.startswith("sitemap entry") or low == "resumen pendiente de contenido suficiente.":
         return True
-    if _re.match(r"^\s*(number|opportunity\s+number|notice)\s*[:：]", t, _re.IGNORECASE):
+    if _NOISY_NUMBER_HEADER_RE.match(t):
         return True
     if " | Agency:" in t:
         return True
     if any(low.startswith(p) for p in ("convocatoria uniandes:", "findeter ")):
         return True
-    if _re.match(r"^[A-Z0-9\-]+\s*\|\s*[A-Z0-9\-]+\s*\|\s*Status:\s*", t):
+    if _NOISY_PIPE_STATUS_RE.match(t):
         return True
     if t.startswith("Title ") or t.startswith("http"):
         return True
@@ -756,21 +925,26 @@ def _is_noisy_summary_text(text: str) -> bool:
         )
     ):
         return True
-    if _re.search(r"\bcall\s+opens\s+.+\bcall\s+closes\s+", low):
+    if _NOISY_CALL_RANGE_RE.search(low):
         return True
-    if _re.match(r"^\s*[A-Z0-9\-]{4,}\s+[A-Z0-9\-]{3,}\s+posted\b", t, _re.IGNORECASE):
+    if _NOISY_POSTED_RE.match(t):
         return True
-    if _re.match(r"^\.[a-z0-9_-]+\s+\.[a-z0-9_-]+", low):
+    if _NOISY_DOTTED_CLASS_RE.match(low):
         return True
-    if _re.match(r"^\s*prize:\s*\$0\b", low):
+    if _NOISY_PRIZE_ZERO_RE.match(low):
         return True
     return False
 
 
+def _summary_keeps_primary(item: object, primary: str) -> bool:
+    """True when the selection below always answers with the first candidate."""
+    raw_sum = repair_mojibake(str(getattr(item, "summary", "") or "")).strip()
+    raw_sum_clean = bool(raw_sum) and not _is_noisy_summary_text(raw_sum)
+    return bool(raw_sum_clean and len(primary) >= 40 and not primary.endswith(("…", "...")))
+
+
 def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
     """Return the most complete clean summary across summary -> description -> raw_text."""
-    import re as _re
-
     title_clean = _clean_plain_text(getattr(item, "title", "") or "").lower()
     raw_candidates = [
         getattr(item, "summary", "") or "",
@@ -779,42 +953,8 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
     ]
     cleaned_options: list[str] = []
     for raw in raw_candidates:
-        text = repair_mojibake(str(raw))
-        text = _re.sub(r"<style[\s\S]*?</style>", " ", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"<script[\s\S]*?</script>", " ", text, flags=_re.IGNORECASE)
-        text = _re.sub(
-            r"\.[a-z0-9_-]+(?:\s*\.[a-z0-9_-]+|\s*:not\([^)]*\))*\s*\{[^}]*\}",
-            " ",
-            text,
-            flags=_re.IGNORECASE,
-        )
-        text = _re.sub(r",null,\{[\s\S]*$", "", text)
-        text = _re.sub(r'\{"className":[\s\S]*$', "", text)
-        text = _re.sub(r'\\?"children\\?":[\s\S]*$', "", text)
-        text = _re.sub(
-            r"^[\s\S]*?You(?:'ll| will) be redirected back here to continue your work\.\s*",
-            "",
-            text,
-            flags=_re.IGNORECASE,
-        )
-        text = _re.sub(r"^[\s\S]*?Oportunidades encerradas\s*", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"^[\s\S]*?Help Center\s+Opens new tab\s*", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"<[^>]+>", " ", text)
-        text = _html_unescape(text)
-        text = _re.sub(r"\bOpportunity status\s*:.*$", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"\bFunders?\s*:.*$", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(r"^\[Cierre desconocido[^\]]*\]\s*", "", text, flags=_re.IGNORECASE)
-        text = _re.sub(
-            r"\s*Resumen pendiente de contenido suficiente\.?\s*", " ", text, flags=_re.IGNORECASE
-        )
-        text = _re.sub(
-            r"\s*(?:Sin embargo,?\s*)?No se (?:proporcionan|especifican|detallan|incluyen) detalles[^.]*\.?",
-            " ",
-            text,
-            flags=_re.IGNORECASE,
-        )
-        text = _re.sub(r"\s+", " ", text).strip()[:2500]
-        if not text or _is_noisy_summary_text(text):
+        text = _clean_summary_candidate(str(raw))
+        if not text:
             continue
         if title_clean and text.lower().startswith(title_clean):
             stripped = text[len(title_clean) :].lstrip(" :-\u2014|.")
@@ -825,6 +965,10 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
         if text.lower() == title_clean or len(text) < 12:
             continue
         cleaned_options.append(text)
+        # With a usable primary summary the selection below can only answer with
+        # it, so the (often much larger) description/raw_text need no cleaning.
+        if len(cleaned_options) == 1 and _summary_keeps_primary(item, text):
+            break
 
     if cleaned_options:
         raw_sum = repair_mojibake(str(getattr(item, "summary", "") or "")).strip()
@@ -851,6 +995,62 @@ def _clean_summary_text(item: object, *, max_len: int = 1600) -> str:
     entity = repair_mojibake(getattr(item, "entity", "") or "entidad oficial")
     country = _localize_country_es(getattr(item, "country", "") or "Global")
     return f"Convocatoria publicada por {entity} ({country})."
+
+
+@_lru_cache(maxsize=4096)
+def _clean_summary_candidate(raw: str) -> str:
+    """Strip boilerplate from one raw candidate.
+
+    ``_clean_summary_text`` walks summary -> description -> raw_text and the same
+    report renders each item several times (cards, editorial table, annex, CSV),
+    so the result is memoized per distinct raw text: each text is cleaned once.
+    """
+    text = repair_mojibake(raw)
+    low = text.lower()
+    # Each pass below is skipped unless its required literal is present: the old
+    # pipeline ran all of them over every multi-KB candidate. Removals and
+    # space-replacements cannot create new markers, so ``low`` (plus the live
+    # ``text`` for the case-free markers) stays a sound guard for this phase.
+    if "<style" in low:
+        text = _SUMMARY_STYLE_RE.sub(" ", text)
+    if "<script" in low:
+        text = _SUMMARY_SCRIPT_RE.sub(" ", text)
+    if "{" in text and "." in text:
+        text = _SUMMARY_INLINE_CSS_RE.sub(" ", text)
+    # The three JSON-tail cuts were already equivalent to cutting at the leftmost
+    # of their markers, so they collapse into a single leftmost alternation.
+    if ",null,{" in text or '{"className":' in text or "children" in text:
+        text = _SUMMARY_JSON_TAIL_RE.sub("", text)
+    if "redirected back here" in low:
+        text = _SUMMARY_REDIRECT_RE.sub("", text)
+    if "oportunidades encerradas" in low:
+        text = _SUMMARY_ENCERRADAS_RE.sub("", text)
+    if "help center" in low and "opens new tab" in low:
+        text = _SUMMARY_HELP_CENTER_RE.sub("", text)
+    if ">" in text:
+        text = _SUMMARY_TAG_RE.sub(" ", text)
+    text = _html_unescape(text)
+    low = text.lower()
+    if "opportunity status" in low:
+        text = _SUMMARY_STATUS_RE.sub("", text)
+    if "funder" in low:
+        text = _SUMMARY_FUNDERS_RE.sub("", text)
+    if "cierre desconocido" in low:
+        text = _SUMMARY_CIERRE_RE.sub("", text)
+    if "resumen pendiente de contenido suficiente" in low:
+        text = _SUMMARY_PENDIENTE_RE.sub(" ", text)
+    if "no se " in low and "detalles" in low:
+        text = _SUMMARY_NO_DETAILS_RE.sub(" ", text)
+    if "\x1c" in text or "\x1d" in text or "\x1e" in text or "\x1f" in text:
+        text = _SUMMARY_WHITESPACE_RE.sub(" ", text).strip()[:2500]
+    else:
+        # ``str.split`` splits on the same characters as ``\s`` except those four
+        # C0 separators, and ``join`` inserts exactly one space, so this is
+        # byte-identical and never slower than the substitution.
+        text = " ".join(text.split())[:2500]
+    if not text or _is_noisy_summary_text(text):
+        return ""
+    return text
 
 
 def export_csv(opportunities: list[Opportunity]) -> str:
@@ -1057,6 +1257,17 @@ def _sector_of(item: object) -> str | None:
     return None
 
 
+def _folded_sector_lookup() -> dict[str, str]:
+    """Folded label -> canonical taxonomy label (first taxonomy entry wins)."""
+    lookup: dict[str, str] = {}
+    for sector in SECTOR_TAXONOMY_V1:
+        lookup.setdefault(_fold_accents(sector), sector)
+    return lookup
+
+
+_SECTOR_BY_FOLDED = _folded_sector_lookup()
+
+
 def _canonical_sector(label: str) -> str:
     """Map a raw sector label onto ``SECTOR_TAXONOMY_V1`` (accent-tolerant).
 
@@ -1066,17 +1277,7 @@ def _canonical_sector(label: str) -> str:
     """
     if label in SECTOR_TAXONOMY_V1:
         return label
-    import unicodedata as _unicodedata
-
-    def _fold(text: str) -> str:
-        normalized = _unicodedata.normalize("NFKD", text.lower())
-        return "".join(c for c in normalized if not _unicodedata.combining(c))
-
-    folded = _fold(label)
-    for sector in SECTOR_TAXONOMY_V1:
-        if _fold(sector) == folded:
-            return sector
-    return label
+    return _SECTOR_BY_FOLDED.get(_fold_accents(label), label)
 
 
 def _sector_order_key(sector: str) -> tuple[int, str]:
@@ -1624,14 +1825,12 @@ def generate_report_html(title: str, organization: object, opportunities: list[O
     _op_alert = _op_alert_html(_urgent, len(_unvalidated))
 
     def _display_amount(item: Opportunity) -> str:
-        import re as _re
-
         raw = _localize_amount_es(getattr(item, "funding_amount_raw", None))
         if (
             raw
             and len(raw) <= 60
-            and _re.search(r"\d", raw)
-            and not _re.match(r"^\$[A-Za-z]", raw)
+            and _AMOUNT_HAS_DIGIT_RE.search(raw)
+            and not _AMOUNT_DOLLAR_LETTER_RE.match(raw)
             and raw.lower() not in ("none", "\u2014", "-", "n/a", "")
         ):
             return raw
