@@ -474,6 +474,14 @@ export const api = {
     request<OpportunityRevision[]>(`/opportunities/${id}/revisions`),
   opportunityMatches: (id: string) =>
     request<OpportunityMatch[]>(`/opportunities/${id}/matches`),
+  confirmOpportunityMatch: (opportunityId: string, matchId: string) =>
+    request<OpportunityMatch>(`/opportunities/${opportunityId}/matches/${matchId}/confirm`, {
+      method: "POST",
+    }),
+  rejectOpportunityMatch: (opportunityId: string, matchId: string) =>
+    request<OpportunityMatch>(`/opportunities/${opportunityId}/matches/${matchId}/reject`, {
+      method: "POST",
+    }),
   runFacultyMatchesBatch: (limit = 100) =>
     request<{ processed: number; matches: number; alerts_created: number }>(
       `/faculties/matches/run-batch?limit=${limit}`,
