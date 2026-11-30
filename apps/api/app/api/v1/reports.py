@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_organization, get_current_user
@@ -160,6 +160,12 @@ def delete_report(
     if report:
         if report.file_path:
             delete_object(report.file_path)
+        # report_share_links.report_id is a plain foreign key (no ON DELETE
+        # CASCADE), so deleting a report that was ever shared raised an
+        # IntegrityError and the API answered 500 "Internal server error".
+        # Remove the dependants first: a deleted report must not leave live
+        # public share URLs pointing at nothing.
+        db.execute(delete(ReportShareLink).where(ReportShareLink.report_id == report.id))
         audit(db, "delete_report", "report", user, report.id)
         db.delete(report)
         db.commit()
