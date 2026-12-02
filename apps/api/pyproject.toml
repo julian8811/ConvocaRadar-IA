@@ -43,7 +43,7 @@ convocaradar-repair-data = "app.db.repair_existing_data:main"
 dev = [
   "pytest>=8.3.2",
   "pytest-asyncio>=0.23.8",
-  "factory-boy>=3.3.0",
+  "factory-boy>=3.3.3",
   "coverage>=7.6.1",
   "ruff>=0.6.2"
 ]
