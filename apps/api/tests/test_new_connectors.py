@@ -39,7 +39,10 @@ ASCUN_GARBAGE = "not json"
 def _mock_fetch(monkeypatch, data: tuple[str, str, str]) -> AsyncMock:
     mock = AsyncMock()
     mock.return_value = data
+    # Connectors bind fetch_httpx_text at import time, so patch the connector
+    # module as well as the shared helper.
     monkeypatch.setattr("app.connectors.common.fetch_httpx_text", mock)
+    monkeypatch.setattr("app.connectors.ascun.fetch_httpx_text", mock)
     return mock
 
 
