@@ -12,4 +12,5 @@ for _pw_cache in "/opt/render/.cache/ms-playwright" "/root/.cache/ms-playwright"
         break
     fi
 done
+alembic upgrade head
 exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"

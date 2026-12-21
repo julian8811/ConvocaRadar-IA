@@ -424,10 +424,15 @@ class Report(Base):
 
 class Faculty(Base):
     __tablename__ = "faculties"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "key", name="uq_faculties_org_key"),
+        UniqueConstraint("organization_id", "slug", name="uq_faculties_org_slug"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
-    key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    key: Mapped[str] = mapped_column(String, index=True)
     name: Mapped[str] = mapped_column(String)
-    slug: Mapped[str] = mapped_column(String, unique=True)
+    slug: Mapped[str] = mapped_column(String)
     color: Mapped[str] = mapped_column(String, default="#0e7490")
     icon: Mapped[str] = mapped_column(String, default="briefcase")
     description: Mapped[str] = mapped_column(Text, default="")
@@ -435,8 +440,10 @@ class Faculty(Base):
 
 class InstitutionalAxis(Base):
     __tablename__ = "institutional_axes"
+    __table_args__ = (UniqueConstraint("organization_id", "key", name="uq_institutional_axes_org_key"),)
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
-    key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    key: Mapped[str] = mapped_column(String, index=True)
     label: Mapped[str] = mapped_column(String)
     description: Mapped[str] = mapped_column(Text, default="")
 
@@ -444,6 +451,7 @@ class InstitutionalAxis(Base):
 class FacultyProfile(Base):
     __tablename__ = "faculty_profiles"
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     faculty_id: Mapped[str] = mapped_column(ForeignKey("faculties.id"), index=True)
     axis_id: Mapped[str] = mapped_column(ForeignKey("institutional_axes.id"), index=True)
     description: Mapped[str] = mapped_column(Text, default="")

@@ -293,6 +293,7 @@ def create_faculty_bulletin(
     faculty = db.scalar(
         select(Faculty).where(
             Faculty.id == payload.faculty_id,
+            Faculty.organization_id == organization.id,
         )
     )
     if not faculty:

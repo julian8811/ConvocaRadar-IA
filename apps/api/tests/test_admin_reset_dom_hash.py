@@ -37,6 +37,9 @@ def _client_with_admin() -> TestClient:
             db.commit()
         admin = db.scalar(select(User).where(User.email == "admin@convocaradar.io"))
         admin_id = str(admin.id)
+        for source in db.scalars(select(Source).where(Source.organization_id.is_(None))):
+            source.organization_id = org.id
+        db.commit()
     finally:
         db.close()
     token = create_access_token(admin_id, extra={"scope": "access", "password_changed_at": 0})

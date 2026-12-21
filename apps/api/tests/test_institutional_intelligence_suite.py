@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import base64
-import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -396,15 +395,6 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
     assert qc.json()["title"] == "Beca Innovación Social Antioquia 2026"
 
     # 2. Institutional SSO OIDC (config + login + callback with mocked httpx)
-    def _fake_id_token(email: str, name: str) -> str:
-        hdr = base64.urlsafe_b64encode(b'{"alg":"none"}').decode().rstrip("=")
-        pld = (
-            base64.urlsafe_b64encode(json.dumps({"email": email, "name": name}).encode())
-            .decode()
-            .rstrip("=")
-        )
-        return f"{hdr}.{pld}.sig"
-
     with patch.dict(
         "os.environ",
         {
@@ -412,6 +402,7 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
             "SSO_CLIENT_ID": "test-client-123",
             "SSO_CLIENT_SECRET": "test-secret-456",
             "SSO_ALLOWED_DOMAINS": "colmayor.edu.co",
+            "SSO_DEFAULT_ORG_ID": ctx.org_id,
         },
     ):
         get_settings.cache_clear()
@@ -438,11 +429,17 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
                     return False
 
                 async def post(self, *args, **kwargs):
-                    token = _fake_id_token(self.email_to_return, "Docente Colmayor")
                     return SimpleNamespace(
                         status_code=200,
                         raise_for_status=lambda: None,
-                        json=lambda: {"id_token": token, "access_token": "acc"},
+                        json=lambda: {"id_token": "unverified.jwt.payload", "access_token": "acc"},
+                    )
+
+                async def get(self, *args, **kwargs):
+                    email = self.email_to_return
+                    return SimpleNamespace(
+                        status_code=200,
+                        json=lambda: {"email": email, "name": "Docente Colmayor"},
                     )
 
             # Disallowed domain -> 403
@@ -461,13 +458,40 @@ def test_pillar4_quick_capture_sso_and_public_share_links(ctx):
                 )
                 assert ok_cb.status_code == 302
                 assert "convocaradar_token=" in ok_cb.headers.get("set-cookie", "")
+
+            db = SessionLocal()
+            try:
+                provisioned = db.scalar(select(User).where(User.email == "docente.sso@colmayor.edu.co"))
+                assert provisioned is not None
+                assert provisioned.organization_id == ctx.org_id
+                db.add(
+                    Organization(
+                        name="Otra Institución",
+                        slug="otra-institucion-sso",
+                        type="university",
+                        country="Colombia",
+                    )
+                )
+                db.commit()
+            finally:
+                db.close()
+
+            os.environ.pop("SSO_DEFAULT_ORG_ID", None)
+            get_settings.cache_clear()
+            with patch(
+                "httpx.AsyncClient", return_value=FakeSsoClient("nuevo.sso@colmayor.edu.co")
+            ):
+                ambiguous = ctx.client.get(
+                    f"/api/v1/auth/sso/callback?code=c3&state={state}", follow_redirects=False
+                )
+                assert ambiguous.status_code == 403
         finally:
             get_settings.cache_clear()
 
     # 3. Faculty bulletin + expiring share links (404 revoked / 410 expired / 200 public)
     db = SessionLocal()
     try:
-        fac = db.scalar(select(Faculty))
+        fac = db.scalar(select(Faculty).where(Faculty.organization_id == ctx.org_id))
         assert fac is not None
         fac_id = fac.id
     finally:

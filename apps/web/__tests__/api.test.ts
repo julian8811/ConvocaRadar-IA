@@ -733,3 +733,29 @@ describe("runSource() uses a long timeout, not the 12s default", () => {
     expect(captured[0].init.method).toBe("POST");
   });
 });
+
+describe("document upload CSRF", () => {
+  it("sends X-CSRF-Protection on opportunity document upload", async () => {
+    const captured: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init: RequestInit = {}) => {
+        captured.push({ url, init });
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: "doc-1", filename: "bases.pdf" }), { status: 200 }),
+        );
+      }),
+    );
+
+    const { uploadOpportunityDocument } = await loadApiModule();
+    const file = new File(["pdf"], "bases.pdf", { type: "application/pdf" });
+    await uploadOpportunityDocument("opp-123", file);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].url).toMatch(/\/opportunities\/opp-123\/documents$/);
+    expect(captured[0].init.method).toBe("POST");
+    expect(captured[0].init.credentials).toBe("include");
+    const headers = new Headers(captured[0].init.headers);
+    expect(headers.get("X-CSRF-Protection")).toBe("1");
+  });
+});

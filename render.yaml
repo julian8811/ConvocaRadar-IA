@@ -18,6 +18,8 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      - key: SCHEDULER_ENABLED
+        value: "true"
       - key: APP_NAME
         value: ConvocaRadar IA
       - key: DATABASE_URL
@@ -30,6 +32,8 @@ services:
         value: https://convocaradar-ia.onrender.com
       - key: FRONTEND_URL
         value: https://convocaradar-web.vercel.app
+      # Local disk on Render is ephemeral. Without an external S3/MinIO
+      # bucket, uploaded documents do not survive a restart or redeploy.
       - key: STORAGE_BACKEND
         value: local
       - key: STORAGE_DIR

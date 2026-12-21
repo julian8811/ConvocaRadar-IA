@@ -106,12 +106,14 @@ def test_seed_faculties_sync_uses_configured_dimensions():
     from app.db.seed_faculties import seed_faculties_sync
     from app.models import Faculty, FacultyProfile, InstitutionalAxis
 
-    _org_id()
+    org_id = _org_id()
     db = _get_db()
     try:
-        seed_faculties_sync(db)
+        seed_faculties_sync(db, organization_id=org_id)
         expected_dims = get_settings().embedding_dimensions or 1024
-        profiles = list(db.scalars(select(FacultyProfile)))
+        profiles = list(
+            db.scalars(select(FacultyProfile).where(FacultyProfile.organization_id == org_id))
+        )
         assert len(profiles) == 24
         assert all(p.embedding is not None and len(p.embedding) == expected_dims for p in profiles)
         sample = profiles[0]

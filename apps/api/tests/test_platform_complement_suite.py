@@ -267,7 +267,7 @@ class TestWave2CollaborationAndRbac:
         db = SessionLocal()
         try:
             org = db.scalar(select(Organization).where(Organization.slug == ORG_SLUG))
-            fac = db.scalar(select(Faculty).limit(1))
+            fac = db.scalar(select(Faculty).where(Faculty.organization_id == org.id).limit(1))
             assert org is not None
             opp = _create_opp(
                 db, org.id, title="Fondo Innovación Territorial", close_days=4, amount=120000.0

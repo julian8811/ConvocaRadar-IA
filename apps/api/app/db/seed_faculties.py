@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.ai import build_local_hash_vector
 from app.core.config import get_settings
-from app.models import Faculty, InstitutionalAxis, FacultyProfile
+from app.models import Faculty, InstitutionalAxis, FacultyProfile, Organization
 
 
 def _load_seed() -> dict:
@@ -20,12 +20,24 @@ def _load_seed() -> dict:
     return json.loads(path.read_text())
 
 
-async def seed_faculties(db: Session) -> dict:
+def _resolve_organization_id(db: Session, organization_id: str | None) -> str | None:
+    if organization_id:
+        return organization_id
+    org = db.scalar(select(Organization).order_by(Organization.created_at.asc()))
+    return org.id if org else None
+
+
+async def seed_faculties(db: Session, organization_id: str | None = None) -> dict:
+    org_id = _resolve_organization_id(db, organization_id)
+    if not org_id:
+        return {"faculties": 0, "axes": 0, "created": 0, "updated": 0}
     data = _load_seed()
     # Upsert faculties
     faculty_map: dict[str, Faculty] = {}
     for f in data["faculties"]:
-        existing = db.scalar(select(Faculty).where(Faculty.key == f["key"]))
+        existing = db.scalar(
+            select(Faculty).where(Faculty.organization_id == org_id, Faculty.key == f["key"])
+        )
         if existing:
             existing.name = f["name"]
             existing.slug = f["slug"]
@@ -34,20 +46,38 @@ async def seed_faculties(db: Session) -> dict:
             existing.description = f["description"]
             faculty_map[f["key"]] = existing
         else:
-            obj = Faculty(key=f["key"], name=f["name"], slug=f["slug"], color=f["color"], icon=f["icon"], description=f["description"])
+            obj = Faculty(
+                organization_id=org_id,
+                key=f["key"],
+                name=f["name"],
+                slug=f["slug"],
+                color=f["color"],
+                icon=f["icon"],
+                description=f["description"],
+            )
             db.add(obj)
             db.flush()
             faculty_map[f["key"]] = obj
 
     axis_map: dict[str, InstitutionalAxis] = {}
     for a in data["axes"]:
-        existing = db.scalar(select(InstitutionalAxis).where(InstitutionalAxis.key == a["key"]))
+        existing = db.scalar(
+            select(InstitutionalAxis).where(
+                InstitutionalAxis.organization_id == org_id,
+                InstitutionalAxis.key == a["key"],
+            )
+        )
         if existing:
             existing.label = a["label"]
             existing.description = a["description"]
             axis_map[a["key"]] = existing
         else:
-            obj = InstitutionalAxis(key=a["key"], label=a["label"], description=a["description"])
+            obj = InstitutionalAxis(
+                organization_id=org_id,
+                key=a["key"],
+                label=a["label"],
+                description=a["description"],
+            )
             db.add(obj)
             db.flush()
             axis_map[a["key"]] = obj
@@ -79,17 +109,31 @@ async def seed_faculties(db: Session) -> dict:
                 existing.source_url = source_url
                 updated += 1
         else:
-            obj = FacultyProfile(faculty_id=fac.id, axis_id=ax.id, description=p["description"], embedding=vec, threshold=p.get("threshold", 0.35), color=fac.color, version=1, source_url=source_url)
+            obj = FacultyProfile(
+                organization_id=org_id,
+                faculty_id=fac.id,
+                axis_id=ax.id,
+                description=p["description"],
+                embedding=vec,
+                threshold=p.get("threshold", 0.35),
+                color=fac.color,
+                version=1,
+                source_url=source_url,
+            )
             db.add(obj)
             created += 1
     db.commit()
     return {"faculties": len(faculty_map), "axes": len(axis_map), "created": created, "updated": updated}
 
 
-def seed_faculties_sync(db: Session) -> dict:
+def seed_faculties_sync(db: Session, organization_id: str | None = None) -> dict:
     """Sync version for use in seed.py bootstrap - uses zero vectors initially."""
     import json
     from pathlib import Path
+
+    org_id = _resolve_organization_id(db, organization_id)
+    if not org_id:
+        return {"faculties": 0, "axes": 0, "created": 0, "updated": 0}
 
     # Find seed JSON
     candidates = [
@@ -115,22 +159,42 @@ def seed_faculties_sync(db: Session) -> dict:
 
     faculty_map: dict[str, Faculty] = {}
     for f in data["faculties"]:
-        existing = db.scalar(select(Faculty).where(Faculty.key == f["key"]))
+        existing = db.scalar(
+            select(Faculty).where(Faculty.organization_id == org_id, Faculty.key == f["key"])
+        )
         if existing:
             faculty_map[f["key"]] = existing
         else:
-            obj = Faculty(key=f["key"], name=f["name"], slug=f["slug"], color=f["color"], icon=f["icon"], description=f["description"])
+            obj = Faculty(
+                organization_id=org_id,
+                key=f["key"],
+                name=f["name"],
+                slug=f["slug"],
+                color=f["color"],
+                icon=f["icon"],
+                description=f["description"],
+            )
             db.add(obj)
             db.flush()
             faculty_map[f["key"]] = obj
 
     axis_map: dict[str, InstitutionalAxis] = {}
     for a in data["axes"]:
-        existing = db.scalar(select(InstitutionalAxis).where(InstitutionalAxis.key == a["key"]))
+        existing = db.scalar(
+            select(InstitutionalAxis).where(
+                InstitutionalAxis.organization_id == org_id,
+                InstitutionalAxis.key == a["key"],
+            )
+        )
         if existing:
             axis_map[a["key"]] = existing
         else:
-            obj = InstitutionalAxis(key=a["key"], label=a["label"], description=a["description"])
+            obj = InstitutionalAxis(
+                organization_id=org_id,
+                key=a["key"],
+                label=a["label"],
+                description=a["description"],
+            )
             db.add(obj)
             db.flush()
             axis_map[a["key"]] = obj
@@ -150,7 +214,17 @@ def seed_faculties_sync(db: Session) -> dict:
                 existing.embedding = vec
                 updated += 1
             continue
-        obj = FacultyProfile(faculty_id=fac.id, axis_id=ax.id, description=p["description"], embedding=vec, threshold=p.get("threshold", 0.35), color=fac.color, version=1, source_url=source_url)
+        obj = FacultyProfile(
+            organization_id=org_id,
+            faculty_id=fac.id,
+            axis_id=ax.id,
+            description=p["description"],
+            embedding=vec,
+            threshold=p.get("threshold", 0.35),
+            color=fac.color,
+            version=1,
+            source_url=source_url,
+        )
         db.add(obj)
         created += 1
     db.commit()

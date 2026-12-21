@@ -234,11 +234,13 @@ def build_opportunity_query(
             fac = None
             # need to resolve via subquery; join Faculty for filtering
             stmt = stmt.join(Faculty, Faculty.id == OpportunityAxisMatch.faculty_id).where(
-                (Faculty.key == faculty) | (Faculty.slug == faculty) | (Faculty.id == faculty)
+                Faculty.organization_id == organization_id,
+                (Faculty.key == faculty) | (Faculty.slug == faculty) | (Faculty.id == faculty),
             )
         if axis:
             stmt = stmt.join(InstitutionalAxis, InstitutionalAxis.id == OpportunityAxisMatch.axis_id).where(
-                (InstitutionalAxis.key == axis) | (InstitutionalAxis.id == axis)
+                InstitutionalAxis.organization_id == organization_id,
+                (InstitutionalAxis.key == axis) | (InstitutionalAxis.id == axis),
             )
         if min_match_score is not None:
             stmt = stmt.where(OpportunityAxisMatch.final_score >= min_match_score)

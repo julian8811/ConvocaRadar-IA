@@ -12,19 +12,31 @@ router = APIRouter()
 
 @router.get("/faculties")
 def list_faculties(organization: Organization = Depends(get_current_organization), db: Session = Depends(get_db)):
-    faculties = list(db.scalars(select(Faculty).order_by(Faculty.key)))
+    faculties = list(
+        db.scalars(
+            select(Faculty).where(Faculty.organization_id == organization.id).order_by(Faculty.key)
+        )
+    )
     return {"faculties": [{"id": f.id, "key": f.key, "name": f.name, "slug": f.slug, "color": f.color, "icon": f.icon, "description": f.description} for f in faculties]}
 
 
 @router.get("/axes")
 def list_axes(organization: Organization = Depends(get_current_organization), db: Session = Depends(get_db)):
-    axes = list(db.scalars(select(InstitutionalAxis).order_by(InstitutionalAxis.key)))
+    axes = list(
+        db.scalars(
+            select(InstitutionalAxis)
+            .where(InstitutionalAxis.organization_id == organization.id)
+            .order_by(InstitutionalAxis.key)
+        )
+    )
     return {"axes": [{"id": a.id, "key": a.key, "label": a.label, "description": a.description} for a in axes]}
 
 
 @router.get("/faculty-profiles")
 def list_faculty_profiles(organization: Organization = Depends(get_current_organization), db: Session = Depends(get_db)):
-    profiles = list(db.scalars(select(FacultyProfile)))
+    profiles = list(
+        db.scalars(select(FacultyProfile).where(FacultyProfile.organization_id == organization.id))
+    )
     out = []
     for p in profiles:
         out.append({"id": p.id, "faculty_id": p.faculty_id, "axis_id": p.axis_id, "description": p.description, "threshold": p.threshold, "color": p.color, "version": p.version, "source_url": p.source_url})
@@ -52,11 +64,17 @@ class ProfileUpdate(BaseModel):
 
 
 @router.put("/faculty-profiles/{profile_id}")
-async def update_profile(profile_id: str, payload: ProfileUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
+async def update_profile(
+    profile_id: str,
+    payload: ProfileUpdate,
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user),
+    organization: Organization = Depends(get_current_organization),
+):
     if user.role != Role.admin.value:
         raise HTTPException(status_code=403, detail="Admin only")
     profile = db.get(FacultyProfile, profile_id)
-    if not profile:
+    if not profile or profile.organization_id != organization.id:
         raise HTTPException(status_code=404, detail="Profile not found")
     if payload.threshold is not None:
         if not 0 <= payload.threshold <= 1:

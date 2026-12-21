@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 import time
 from functools import lru_cache
 from typing import cast
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -176,7 +177,46 @@ def is_private_url(url: str) -> bool:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast
+    return _ip_is_blocked(ip)
+
+
+def _ip_is_blocked(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def hostname_resolves_to_private_address(host: str) -> bool:
+    """Return True when DNS maps ``host`` to a private or link-local address.
+
+    Literal IPs are evaluated directly. Resolution failures fail closed.
+    """
+    hostname = host.strip().lower().rstrip(".")
+    if not hostname:
+        return True
+    try:
+        return _ip_is_blocked(ipaddress.ip_address(hostname))
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except OSError:
+        return True
+    if not infos:
+        return True
+    for info in infos:
+        address = info[4][0]
+        try:
+            if _ip_is_blocked(ipaddress.ip_address(address)):
+                return True
+        except ValueError:
+            return True
+    return False
 
 
 def is_public_http_url(url: str | None) -> bool:
@@ -185,6 +225,33 @@ def is_public_http_url(url: str | None) -> bool:
         return False
     parsed = urlparse(url)
     return parsed.scheme in {"http", "https"} and not is_private_url(url)
+
+
+def is_safe_public_fetch_url(url: str | None) -> bool:
+    """Public HTTP(S) URL whose hostname does not resolve to a private address."""
+    if not is_public_http_url(url):
+        return False
+    host = urlparse(url or "").hostname
+    if not host:
+        return False
+    return not hostname_resolves_to_private_address(host)
+
+
+async def fetch_public_http_url(client: httpx.AsyncClient, url: str, *, max_hops: int = 5) -> httpx.Response:
+    """GET a public URL, revalidating every redirect hop against SSRF rules."""
+    current = url
+    for _ in range(max_hops):
+        if not is_safe_public_fetch_url(current):
+            raise ValueError("URL is not a safe public HTTP(S) destination")
+        response = await client.get(current, follow_redirects=False)
+        if response.is_redirect:
+            location = response.headers.get("location")
+            if not location:
+                raise ValueError("Redirect response missing Location header")
+            current = urljoin(current, location)
+            continue
+        return response
+    raise ValueError("Too many redirects")
 
 
 def validate_source_url(source: object) -> None:

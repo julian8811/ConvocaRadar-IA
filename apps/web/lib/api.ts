@@ -305,6 +305,7 @@ export async function uploadOpportunityDocument(opportunityId: string, file: Fil
   const response = await fetch(`${API_URL}/opportunities/${opportunityId}/documents`, {
     method: "POST",
     credentials: "include",
+    headers: { "X-CSRF-Protection": "1" },
     body: form,
   });
   if (!response.ok) {

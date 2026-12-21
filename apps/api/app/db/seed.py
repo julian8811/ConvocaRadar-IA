@@ -7,11 +7,12 @@ from app.db.session import SessionLocal, create_all
 from app.models import Organization, OrganizationProfile, Role, Source, User
 
 
-def _seed_faculties_if_needed(db) -> None:
+def _seed_faculties_if_needed(db, organization=None) -> None:
     try:
         from app.db.seed_faculties import seed_faculties_sync
 
-        seed_faculties_sync(db)
+        org_id = organization.id if organization is not None else None
+        seed_faculties_sync(db, organization_id=org_id)
     except Exception:
         pass
 
@@ -112,9 +113,9 @@ def seed_default_sources(
       (or as unowned when ``bootstrap_mode=True``).
     - If a source exists and is unowned (organization_id IS NULL), claim it
       under the calling org AND update its metadata.
-    - If a source exists and is owned by another org, SKIP it — do not steal
-      — unless ``force=True`` is passed (admin opt-in), in which case
-      the org-ownership check is bypassed and the source is reassigned.
+    - If a source exists and is owned by another org, SKIP it — do not steal.
+      ``force=True`` refreshes sources owned by the calling organization or
+      still unowned; it never reassigns another organization's sources.
 
     When ``bootstrap_mode=True`` all sources are created WITHOUT an organization_id
     (``NULL``). This is used during the initial startup seed so that ANY org
@@ -6299,8 +6300,15 @@ def seed_default_sources(
     for definition in source_definitions:
         source = db.scalar(select(Source).where(Source.key == definition["key"]))
         if source:
-            # Only mutate sources we own (organization_id IS NULL) — or
-            # every source when the admin passes ?force=true.
+            owned_by_other = (
+                source.organization_id is not None
+                and source.organization_id != organization.id
+            )
+            if owned_by_other:
+                skipped += 1
+                continue
+            # Claim unowned sources, or refresh sources we already own when
+            # the admin passes ?force=true.
             if force or source.organization_id is None:
                 source.organization_id = organization.id
                 source.name = definition["name"]
@@ -6316,7 +6324,6 @@ def seed_default_sources(
                 source.tier = _assign_tier(definition)
                 updated += 1
             else:
-                # Source is owned by another org — do not steal.
                 skipped += 1
             continue
         db.add(
@@ -6395,7 +6402,7 @@ def seed() -> None:
         seed_default_sources(db, organization, bootstrap_mode=True)
 
         _seed_admin_user(db, organization)
-        _seed_faculties_if_needed(db)
+        _seed_faculties_if_needed(db, organization)
 
         db.commit()
     finally:

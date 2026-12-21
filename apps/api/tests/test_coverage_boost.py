@@ -92,7 +92,8 @@ def test_matrix_and_profile_update():
     # Profile update
     db = SessionLocal()
     try:
-        prof = db.scalar(select(FacultyProfile))
+        org = db.scalar(select(Organization).where(Organization.slug == "convocaradar-local"))
+        prof = db.scalar(select(FacultyProfile).where(FacultyProfile.organization_id == org.id))
         pid = prof.id
     finally:
         db.close()

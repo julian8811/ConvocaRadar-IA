@@ -175,6 +175,10 @@ class Settings(BaseSettings):
     sso_allowed_domains: str = ""
     sso_redirect_uri: str = ""
     sso_discovery_url: str = ""
+    # When set, newly provisioned SSO users join this organization. If unset
+    # and the deployment has exactly one organization, that org is used.
+    # Multiple organizations without this value reject auto-provisioning.
+    sso_default_org_id: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
     @property

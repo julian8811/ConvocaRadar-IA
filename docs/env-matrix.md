@@ -26,7 +26,7 @@ de `.env` (plantilla `.env.production.example`). Solo NOMBRES de claves, jamás 
 | `REGISTRATION_MODE` | api (`open` por defecto) | api (`domain`/`closed` en server) |
 | `REGISTRATION_ALLOWED_DOMAINS` | api (vacío por defecto) | api (dominios institucionales en server) |
 
-Cobertura: 5/5 `${VAR}` del compose dev y 15/15 del compose server están en la tabla.
+Cobertura: 5/5 `${VAR}` del compose dev y 17/17 del compose server están en la tabla.
 Además, `api` y `worker` cargan el `.env` completo vía `env_file` en ambos composes
 (claves runtime de la app: `DATABASE_URL`, `JWT_SECRET`, `LLM_*`, `SCRAPING_*`, etc.).
 `NEXT_PUBLIC_ENV=production` en el server es literal del compose, no variable.

@@ -117,6 +117,18 @@ let nextConfig: NextConfig = {
         basePath: false,
         permanent: false,
       },
+      {
+        source: "/reset",
+        destination: "/observatorio/reset-password",
+        basePath: false,
+        permanent: false,
+      },
+      {
+        source: "/reset-password",
+        destination: "/observatorio/reset-password",
+        basePath: false,
+        permanent: false,
+      },
     ];
   },
   // Browser traffic can use a same-origin public URL such as /api/v1, while

@@ -332,10 +332,9 @@ def reseed_default_sources_admin(
 ) -> dict[str, int]:
     """Reseed the default source catalog for the calling org.
 
-    By default (``force=false``), sources already owned by another org are
-    SKIPPED — the seed will not steal them. Pass ``?force=true`` as an
-    explicit admin opt-in to bypass the org-ownership safety check and
-    reassign/update every source.
+    Sources already owned by another organization are skipped, including
+    when ``force=true``. Force only refreshes sources owned by the calling
+    organization or still unowned.
     """
     before_total = (
         db.scalar(
@@ -427,7 +426,7 @@ def score_all_opportunities_admin(
 def rescore_all_opportunities_admin(
     limit: int = 10,
     organization: Organization = Depends(get_current_organization),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     """Recalculate scores for ALL opportunities using the new multi-dimensional
@@ -688,6 +687,7 @@ def clear_source_errors(
         default="",
         description="Clear only sources whose last_error contains this text (case-insensitive). Empty = all.",
     ),
+    organization: Organization = Depends(get_current_organization),
     user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -700,7 +700,10 @@ def clear_source_errors(
     With ``error_pattern``, only sources whose ``last_error`` contains the
     given text are cleared (e.g. ``?error_pattern=entity_name``).
     """
-    scope = select(Source).where(Source.enabled.is_(True))
+    scope = select(Source).where(
+        Source.enabled.is_(True),
+        Source.organization_id == organization.id,
+    )
     if error_pattern:
         scope = scope.where(Source.last_error.ilike(f"%{error_pattern}%"))
     sources = list(db.scalars(scope))
@@ -725,6 +728,7 @@ def reset_source_dom_hash(
         alias="all",
         description="Reset every source. Required when source_key is omitted.",
     ),
+    organization: Organization = Depends(get_current_organization),
     user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -744,7 +748,7 @@ def reset_source_dom_hash(
             status_code=400,
             detail="Pass ?source_key=<key> (repeatable) or ?all=true",
         )
-    scope = select(Source)
+    scope = select(Source).where(Source.organization_id == organization.id)
     if source_key:
         scope = scope.where(Source.key.in_(source_key))
     sources = list(db.scalars(scope))

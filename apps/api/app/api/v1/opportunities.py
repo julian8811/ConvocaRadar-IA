@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_organization, get_current_profile, get_current_user
+from app.api.deps import get_current_organization, get_current_profile, get_current_user, require_roles
 from app.core.config import get_settings
 from app.core.storage import delete_object, put_bytes, read_bytes
 from app.db.session import get_db
@@ -399,23 +399,23 @@ async def quick_capture_opportunity(
 
     from app.services.decision_ai import extract_pdf_text_bytes
     from app.services.opportunity import create_heuristic_extraction, create_opportunity
-    from app.services.validation import is_public_http_url
+    from app.services.validation import fetch_public_http_url, is_safe_public_fetch_url
 
     clean_url = (payload.url or "").strip() or None
     fetched_title = ""
     fetched_text = ""
 
     if clean_url:
-        if not is_public_http_url(clean_url):
+        if not is_safe_public_fetch_url(clean_url):
             raise HTTPException(status_code=400, detail="Quick capture URL must be a valid public HTTP(S) URL")
         if not (payload.raw_text or "").strip():
             try:
                 async with httpx.AsyncClient(
                     timeout=12.0,
-                    follow_redirects=True,
+                    follow_redirects=False,
                     headers={"User-Agent": "ConvocaRadar-QuickCapture/1.0"},
                 ) as client:
-                    resp = await client.get(clean_url)
+                    resp = await fetch_public_http_url(client, clean_url)
                     resp.raise_for_status()
                     ctype = (resp.headers.get("content-type") or "").lower()
                     if "pdf" in ctype or resp.content[:4] == b"%PDF":
@@ -720,7 +720,7 @@ async def reanalyze_all_opportunities(
     force: bool = False,
     limit: int = Query(default=100, ge=1, le=500),
     organization: Organization = Depends(get_current_organization),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_roles("admin", "manager")),
     profile: OrganizationProfile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ) -> dict[str, int]:

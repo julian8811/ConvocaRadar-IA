@@ -99,10 +99,15 @@ async def match_opportunity(
         org_id = org.id
 
     # Load profiles and faculty keys (F1..F4 <-> UUID lookup for overrides and LLM rerank)
-    profiles = list(db.scalars(select(FacultyProfile)))
+    profiles = list(
+        db.scalars(select(FacultyProfile).where(FacultyProfile.organization_id == org_id))
+    )
     if not profiles:
         return []
-    faculty_key_by_id = {f.id: f.key for f in db.scalars(select(Faculty))}
+    faculty_key_by_id = {
+        f.id: f.key
+        for f in db.scalars(select(Faculty).where(Faculty.organization_id == org_id))
+    }
 
     # Build opportunity embedding
     text = _opportunity_text(opp)
