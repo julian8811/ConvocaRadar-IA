@@ -42,7 +42,9 @@ async def faculty_match_task(db, opportunity_ids: list[str]) -> dict:
         for m in matches:
             profile = db.scalar(
                 select(FacultyProfile).where(
-                    FacultyProfile.faculty_id == m.faculty_id, FacultyProfile.axis_id == m.axis_id
+                    FacultyProfile.organization_id == m.organization_id,
+                    FacultyProfile.faculty_id == m.faculty_id,
+                    FacultyProfile.axis_id == m.axis_id,
                 )
             )
             # Use profile threshold or fallback

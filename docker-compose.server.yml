@@ -58,6 +58,9 @@ services:
       S3_BUCKET: ${S3_BUCKET:-convocaradar}
       S3_REGION: ${S3_REGION:-auto}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?must be set}
+      # Production registration stays closed unless the operator overrides it.
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-closed}
+      REGISTRATION_ALLOWED_DOMAINS: ${REGISTRATION_ALLOWED_DOMAINS:-}
       # No bootstrap scrape on api boot (config default is true): the worker owns
       # the sweep and on-demand seeding lives at POST /api/v1/admin/bootstrap-data.
       BOOTSTRAP_SOURCES_ON_STARTUP: "false"

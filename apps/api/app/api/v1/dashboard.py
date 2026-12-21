@@ -509,7 +509,11 @@ def get_dashboard_roi(
     won_count = stage_counts["won"]
     conversion_rate = round((won_count / submitted_count) * 100, 1) if submitted_count else 0.0
 
-    faculties = list(db.scalars(select(Faculty).order_by(Faculty.key)))
+    faculties = list(
+        db.scalars(
+            select(Faculty).where(Faculty.organization_id == organization.id).order_by(Faculty.key)
+        )
+    )
     # Build the mapping explicitly: `dict(rows)` made the value type collapse to
     # the Row type, so `.get(fac.id, 0)` below looked like a bytes lookup.
     match_counts: dict[str, int] = {

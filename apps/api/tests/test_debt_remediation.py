@@ -558,8 +558,11 @@ def test_golden_precision_recall_real_cosine():
     # ensure profiles seeded
     db = SessionLocal()
     try:
-        seed_faculties_sync(db)
-        profiles = list(db.scalars(select(FacultyProfile)))
+        org_id = _org_id()
+        seed_faculties_sync(db, organization_id=org_id)
+        profiles = list(
+            db.scalars(select(FacultyProfile).where(FacultyProfile.organization_id == org_id))
+        )
         assert len(profiles) == 24
     finally:
         db.close()

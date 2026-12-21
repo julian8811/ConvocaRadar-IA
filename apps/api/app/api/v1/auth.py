@@ -108,14 +108,13 @@ def _password_changed_at_epoch(user: User) -> int:
 def _password_reset_url(token: str) -> str:
     """Build the user-facing reset URL the endpoint logs at info level.
 
-    Centralized so the frontend route (``/reset?token=...``) and the
-    backend stay in sync — the design §"reset_version" links the two.
+    The Next.js app lives under ``/observatorio/reset-password``. ``FRONTEND_URL``
+    is the public origin; the helper appends the base path when it is missing.
     """
     from app.core.config import get_settings
+    from app.core.frontend import password_reset_url
 
-    settings = get_settings()
-    base = settings.frontend_url.rstrip("/")
-    return f"{base}/reset?token={token}"
+    return password_reset_url(token, get_settings().frontend_url)
 
 
 def _set_token_cookie(response: Response, token: str) -> None:
@@ -536,18 +535,29 @@ def sso_login(request: Request):
     return RedirectResponse(url=f"{auth_url}?{params}", status_code=302)
 
 
-def _decode_jwt_payload_unverified(token_str: str) -> dict:
-    import base64
-    import json
+def _sso_provisioning_organization(db: Session, settings) -> Organization:
+    """Resolve the organization for a newly provisioned SSO user.
 
-    parts = (token_str or "").split(".")
-    if len(parts) < 2:
-        return {}
-    padded = parts[1] + "=" * (-len(parts[1]) % 4)
-    try:
-        return json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
-    except Exception:
-        return {}
+    Uses ``SSO_DEFAULT_ORG_ID`` when configured. If unset and exactly one
+    organization exists, that organization is used. Multiple organizations
+    without an explicit default reject the signup.
+    """
+    configured = (settings.sso_default_org_id or "").strip()
+    if configured:
+        org = db.get(Organization, configured)
+        if org is None:
+            raise HTTPException(
+                status_code=403,
+                detail="SSO default organization is not configured correctly",
+            )
+        return org
+    orgs = list(db.scalars(select(Organization).order_by(Organization.created_at.asc())))
+    if len(orgs) == 1:
+        return orgs[0]
+    raise HTTPException(
+        status_code=403,
+        detail="SSO provisioning requires SSO_DEFAULT_ORG_ID when multiple organizations exist",
+    )
 
 
 @router.get("/auth/sso/callback")
@@ -594,16 +604,18 @@ async def sso_callback(
             )
             token_resp.raise_for_status()
             token_data = token_resp.json()
-            claims: dict = {}
-            if token_data.get("id_token"):
-                claims.update(_decode_jwt_payload_unverified(str(token_data["id_token"])))
-            if token_data.get("access_token") and not claims.get("email"):
-                u_resp = await client.get(
-                    userinfo_url,
-                    headers={"Authorization": f"Bearer {token_data['access_token']}"},
-                )
-                if u_resp.status_code == 200:
-                    claims.update(u_resp.json())
+            access_token = str(token_data.get("access_token") or "").strip()
+            if not access_token:
+                raise HTTPException(status_code=400, detail="SSO provider did not return an access token")
+            u_resp = await client.get(
+                userinfo_url,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if u_resp.status_code != 200:
+                raise HTTPException(status_code=400, detail="SSO userinfo request failed")
+            claims = u_resp.json()
+            if not isinstance(claims, dict):
+                raise HTTPException(status_code=400, detail="SSO userinfo response was unusable")
     except HTTPException:
         raise
     except Exception as exc:
@@ -620,26 +632,7 @@ async def sso_callback(
 
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        org = db.scalar(select(Organization).order_by(Organization.created_at.asc()))
-        if org is None:
-            org = Organization(
-                name="Institución Universitaria",
-                slug="institucion-universitaria",
-                type="university",
-                country="Colombia",
-            )
-            db.add(org)
-            db.flush()
-            db.add(
-                OrganizationProfile(
-                    organization_id=org.id,
-                    country="Colombia",
-                    organization_type="university",
-                    areas_of_interest=["investigación", "innovación", "tecnología"],
-                    funding_types=["grant", "cofinancing"],
-                    preferred_currencies=["COP", "USD"],
-                )
-            )
+        org = _sso_provisioning_organization(db, settings)
         display_name = str(claims.get("name") or email.split("@", 1)[0]).strip()
         user = User(
             email=email,

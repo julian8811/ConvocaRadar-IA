@@ -98,7 +98,12 @@ def list_alerts(
     stmt = select(Alert).where(Alert.organization_id == organization.id)
     if faculty:
         from app.models import Faculty
-        fac = db.scalar(select(Faculty).where((Faculty.key == faculty) | (Faculty.slug == faculty) | (Faculty.id == faculty)))
+        fac = db.scalar(
+            select(Faculty).where(
+                Faculty.organization_id == organization.id,
+                (Faculty.key == faculty) | (Faculty.slug == faculty) | (Faculty.id == faculty),
+            )
+        )
         if fac:
             stmt = stmt.where(Alert.faculty_id == fac.id)
         else:

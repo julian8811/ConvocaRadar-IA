@@ -976,12 +976,9 @@ def test_admin_reseed_default_sources() -> None:
 
 
 def test_admin_reseed_default_sources_with_force_true() -> None:
-    """?force=true re-claims and updates every source, even org-owned ones.
+    """?force=true refreshes sources owned by the calling org or still unowned.
 
-    PR4-1: the admin endpoint accepts ?force=true as an explicit opt-in
-    to bypass the org-ownership safety check. With force=true, every
-    default source is updated (reassigned and refreshed) — none are
-    skipped.
+    Sources owned by another organization stay skipped even with force=true.
     """
     c = client()
     auth = {"Authorization": f"Bearer {token(c)}"}
@@ -990,10 +987,9 @@ def test_admin_reseed_default_sources_with_force_true() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["total"] >= 38
-    # With force=true, no source is skipped — every source is updated
-    # (or freshly inserted).
-    assert payload["skipped"] == 0, f"force=true must skip 0, got {payload}"
-    assert payload["inserted"] + payload["updated"] == payload["total"]
+    # force=true refreshes sources owned by the calling org or still unowned.
+    # Sources owned by another organization stay skipped.
+    assert payload["inserted"] + payload["updated"] + payload["skipped"] == payload["total"]
 
 
 def test_alert_lifecycle() -> None:

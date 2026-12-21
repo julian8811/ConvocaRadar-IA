@@ -36,6 +36,7 @@ def _opp(title, sector=None, **overrides) -> Any:
         summary="Summary for %s" % title,
         description="",
         close_date=None,
+        open_date=None,
         funding_amount_raw="",
         funding_amount_value=None,
         categories=[],

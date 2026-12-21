@@ -15,7 +15,7 @@ _original_thread_cls = _base_threading.Thread
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, load_only
 
-from app.api.deps import get_current_organization, get_current_user
+from app.api.deps import get_current_organization, get_current_user, require_roles
 from app.db.seed import seed_default_sources
 from app.db.session import get_db, SessionLocal
 from app.models import Opportunity, Organization, Source, SourceRun, Task, User
@@ -537,7 +537,7 @@ def run_source(
 def run_all_sources(
     force: bool = Query(default=False, description="Bypass the scheduling-frequency check"),
     organization: Organization = Depends(get_current_organization),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_roles("admin", "manager")),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Start a background sweep of all enabled sources.

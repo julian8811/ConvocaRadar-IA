@@ -356,7 +356,13 @@ def run_weekly_faculty_bulletins(
     }
 
     recipient = resolve_alert_recipient(db, organization_id)
-    faculties = list(db.scalars(select(Faculty).order_by(Faculty.key.asc())))
+    faculties = list(
+        db.scalars(
+            select(Faculty)
+            .where(Faculty.organization_id == organization_id)
+            .order_by(Faculty.key.asc())
+        )
+    )
     generated: list[dict[str, object]] = []
     now = datetime.now(UTC).replace(tzinfo=None)
 

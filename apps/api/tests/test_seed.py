@@ -5,8 +5,8 @@ The seed function must:
 - Claim unowned sources (organization_id IS NULL) and update their metadata.
 - SKIP sources owned by a different org (do not steal).
 - Return a stats dict that includes a `skipped` count.
-- When `force=True`, override the org-ownership check and update everything
-  (admin opt-in path).
+- When `force=True`, refresh sources owned by the calling org or still unowned.
+  Sources owned by another org stay skipped.
 
 These tests use the same DB as the rest of the suite (test_convocaradar.db)
 and rely on the per-test unique-slug pattern to avoid collisions.
@@ -248,7 +248,7 @@ def test_seed_default_sources_claims_unowned_source() -> None:
 
 
 def test_seed_default_sources_force_overrides_org_ownership() -> None:
-    """With force=True, even org-owned sources are reassigned and updated."""
+    """force=True must not reassign a source owned by another organization."""
     _delete_source_by_key("horizon-europe-sedia")
 
     org_a_id, _ = _make_org("force-a", "Org Force A")
@@ -265,16 +265,16 @@ def test_seed_default_sources_force_overrides_org_ownership() -> None:
     db = SessionLocal()
     try:
         org_b = db.scalar(select(Organization).where(Organization.id == org_b_id))
-        seed_default_sources(db, org_b, force=True)
+        stats = seed_default_sources(db, org_b, force=True)
         db.commit()
     finally:
         db.close()
 
-    # Assert: OUR specific source is now owned by org_b AND metadata updated.
     after = _get_source(source_id)
     assert after is not None
-    assert after.organization_id == org_b_id, "force=True must reassign organization_id"
-    assert after.name != "Original Name", "force=True must update metadata"
+    assert after.organization_id == org_a_id, "force=True must not steal another org's source"
+    assert after.name == "Original Name", "force=True must not rewrite another org's source"
+    assert stats["skipped"] >= 1
 
 
 def test_seed_default_sources_returns_skipped_key_with_zero_when_no_owners() -> None:

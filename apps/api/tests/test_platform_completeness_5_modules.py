@@ -231,7 +231,7 @@ def test_module_b_admin_member_invite_reset_delete_and_rbac(ctx):
     inv_data = inv.json()
     new_id = inv_data["member"]["id"]
     assert inv_data["temp_password"] is not None
-    assert "/reset?token=" in inv_data["reset_url"]
+    assert "/observatorio/reset-password?token=" in inv_data["reset_url"]
 
     # Duplicate email returns 409
     dup = ctx.client.post(
@@ -246,7 +246,7 @@ def test_module_b_admin_member_invite_reset_delete_and_rbac(ctx):
         f"/api/v1/organizations/current/members/{new_id}/reset-link", headers=ctx.adm
     )
     assert rst.status_code == 200
-    assert "/reset?token=" in rst.json()["reset_url"]
+    assert "/observatorio/reset-password?token=" in rst.json()["reset_url"]
 
     # Delete created member succeeds
     dl = ctx.client.delete(f"/api/v1/organizations/current/members/{new_id}", headers=ctx.adm)
@@ -257,7 +257,7 @@ def test_module_c_two_level_endorsement_and_letter_pdf_docx(ctx):
     db = SessionLocal()
     try:
         opp = _create_opp(db, ctx.org_id, title="Convocatoria Aval 2 Niveles")
-        fac = db.scalar(select(Faculty))
+        fac = db.scalar(select(Faculty).where(Faculty.organization_id == ctx.org_id))
         opp_id = opp.id
         fac_id = fac.id if fac else None
     finally:

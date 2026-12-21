@@ -151,7 +151,10 @@ def get_pipeline_board(
         u.id: u
         for u in db.scalars(select(User).where(User.organization_id == organization.id))
     }
-    faculties = {f.id: f for f in db.scalars(select(Faculty))}
+    faculties = {
+        f.id: f
+        for f in db.scalars(select(Faculty).where(Faculty.organization_id == organization.id))
+    }
 
     # Also compute checklist counts per opportunity
     opp_ids = [o.id for o in opps]
@@ -513,8 +516,9 @@ def _member_reset_url(user: User) -> str:
         {"organization_id": user.organization_id, "password_changed_at": pca},
         scope="password_reset",
     )
-    base = get_settings().frontend_url.rstrip("/")
-    return f"{base}/reset?token={token}"
+    from app.core.frontend import password_reset_url
+
+    return password_reset_url(token, get_settings().frontend_url)
 
 
 @router.post("/organizations/current/members", response_model=OrgMemberInviteRead, status_code=201)
@@ -703,7 +707,10 @@ def list_endorsements(
         u.id: u.name
         for u in db.scalars(select(User).where(User.organization_id == organization.id))
     }
-    faculties = {f.id: f.name for f in db.scalars(select(Faculty))}
+    faculties = {
+        f.id: f.name
+        for f in db.scalars(select(Faculty).where(Faculty.organization_id == organization.id))
+    }
     return [
         _serialize_endorsement(
             r,
